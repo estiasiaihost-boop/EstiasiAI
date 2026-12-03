@@ -1,0 +1,355 @@
+// Dependency-free Node server. It serves the quiz page and holds the OpenAI key (never sent to the browser).
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createAI } from './ai.js';
+import { LIMITS, TASK_CATEGORIES, TASK_LIMITS } from './constants.js';
+import { AuthError } from './auth.js';
+import { buildGoalProfile } from './finish.js';
+import { decideClassification } from './flow.js';
+import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
+import crypto from 'node:crypto';
+import { postsForUser, validatePost } from './posts.js';
+import { computeStats } from './stats.js';
+import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
+import { validateGoalText, validateProfile, clean } from './validate.js';
+
+const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; img-src 'self' data: https://lh3.googleusercontent.com; " +
+    "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; " +
+    "frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+};
+const MAX_BODY = 32 * 1024;
+
+function send(res, status, body, headers = {}) {
+  const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
+  res.writeHead(status, {
+    ...SECURITY_HEADERS,
+    'Content-Type': isJson ? 'application/json; charset=utf-8' : headers['Content-Type'] || 'text/plain; charset=utf-8',
+    ...headers,
+  });
+  res.end(isJson ? JSON.stringify(body) : body);
+}
+
+class HttpError extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let tooBig = false;
+    req.on('data', (c) => {
+      if (tooBig) return; // discard the rest; the 413 response closes the connection
+      size += c.length;
+      if (size > MAX_BODY) {
+        tooBig = true;
+        chunks.length = 0;
+        reject(new HttpError(413, 'body_too_large'));
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (tooBig) return;
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      } catch {
+        reject(new HttpError(400, 'invalid_json'));
+      }
+    });
+    req.on('error', () => reject(new HttpError(400, 'read_error')));
+  });
+}
+
+/** Per-IP limit on AI calls so a stranger cannot run up the OpenAI bill. */
+function makeLimiter({ windowMs, max }, now) {
+  const hits = new Map();
+  return (ip) => {
+    const t = now().getTime();
+    const recent = (hits.get(ip) || []).filter((x) => t - x < windowMs);
+    if (recent.length >= max) {
+      hits.set(ip, recent);
+      return false;
+    }
+    recent.push(t);
+    hits.set(ip, recent);
+    return true;
+  };
+}
+
+const profileForAi = (p) => ({ country: p.country, ageGroup: p.ageGroup, situation: p.situation }); // the name never leaves the server
+
+export function createApp({
+  ai, db = null, auth = null, adminToken = '', webConfig = null,
+  now = () => new Date(), rateLimit = { windowMs: 10 * 60 * 1000, max: 40 }, log = console.error,
+} = {}) {
+  const allow = makeLimiter(rateLimit, now);
+
+  async function currentUser(req, { required = true } = {}) {
+    const header = req.headers.authorization;
+    if (!header) {
+      if (required) throw new HttpError(401, 'login_required');
+      return null;
+    }
+    if (!auth) throw new HttpError(503, 'auth_not_configured');
+    const m = /^Bearer (.+)$/.exec(header);
+    try {
+      if (!m) throw new AuthError('bad_token');
+      return await auth.verify(m[1]);
+    } catch (e) {
+      if (e instanceof AuthError) throw new HttpError(401, e.code === 'certs_unavailable' ? 'auth_unavailable' : 'invalid_login');
+      throw e;
+    }
+  }
+  const needDb = () => {
+    if (!db) throw new HttpError(503, 'db_not_configured');
+    return db;
+  };
+  const query = (req) => new URL(req.url, 'http://localhost').searchParams;
+  const checkId = (id) => {
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new HttpError(404, 'not_found');
+    return id;
+  };
+
+  // [method, path (string or RegExp with one capture = :id), needs a JSON body?, handler]
+  const routes = [
+    ['GET', '/api/config', false, async (ctx) => send(ctx.res, 200, {
+      aiAvailable: Boolean(ai), provider: ai?.provider || null, maxFollowups: LIMITS.maxAiFollowups, maxSkills: LIMITS.maxSkills,
+      auth: { mode: auth?.mode || 'none', firebase: auth?.mode === 'firebase' ? webConfig : null },
+      dbAvailable: Boolean(db), categories: TASK_CATEGORIES, taskLimits: TASK_LIMITS,
+    })],
+
+    ['GET', '/api/me', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      return send(res, 200, { ok: true, name: doc?.profile?.name || user.name, hasProfile: Boolean(doc?.goalProfile), profile: doc?.profile || null, goal: doc?.goal || null });
+    }],
+
+    ['POST', '/api/classify', true, async ({ req, res, body }) => {
+      const goal = validateGoalText(body.goal);
+      // Only country, age group and situation are needed here; the name is not collected yet.
+      const profile = validateProfile({ name: 'x', ...body.profile });
+      const errors = [...goal.errors, ...profile.errors.filter((e) => e.field !== 'profile.name')];
+      if (errors.length) return send(res, 400, { ok: false, errors });
+      const clarifyRounds = body.clarification ? 1 : 0;
+      if (!ai) return send(res, 503, { ok: false, error: 'ai_not_configured' });
+      if (!allow(req.socket.remoteAddress)) throw new HttpError(429, 'rate_limited');
+
+      let classification;
+      let aiFallback = false;
+      try {
+        classification = await ai.classify({ goal: goal.value, clarification: clean(body.clarification, LIMITS.answerMax), profile: profileForAi(profile.value) });
+      } catch (e) {
+        if (!(e instanceof AiError)) throw e;
+        log(`classify fell back: ${e.code}`);
+        classification = fallbackClassification();
+        aiFallback = true;
+      }
+      return send(res, 200, { ok: true, goal: goal.value, classification, decision: decideClassification(classification, { clarifyRounds }), aiFallback });
+    }],
+
+    ['POST', '/api/followups', true, async ({ req, res, body }) => {
+      const goal = validateGoalText(body.goal);
+      const profile = validateProfile({ name: 'x', ...body.profile });
+      const c = body.classification || {};
+      const errors = [...goal.errors, ...profile.errors.filter((e) => e.field !== 'profile.name')];
+      if (errors.length) return send(res, 400, { ok: false, errors });
+      if (!ai) return send(res, 503, { ok: false, error: 'ai_not_configured' });
+      if (!allow(req.socket.remoteAddress)) throw new HttpError(429, 'rate_limited');
+
+      let result;
+      let aiFallback = false;
+      try {
+        result = await ai.followups({ goal: goal.value, classification: c, profile: profileForAi(profile.value) });
+      } catch (e) {
+        if (!(e instanceof AiError)) throw e;
+        log(`followups fell back: ${e.code}`);
+        result = fallbackFollowups();
+        aiFallback = true;
+      }
+      return send(res, 200, { ok: true, ...result, aiFallback });
+    }],
+
+    // The quiz result. If the person is logged in it is also saved (their profile decides which posts they see).
+    ['POST', '/api/finish', true, async ({ req, res, body }) => {
+      const user = await currentUser(req, { required: false });
+      const result = buildGoalProfile(body, now());
+      if (!result.ok) return send(res, 400, result);
+      let saved = false;
+      if (user && db) {
+        const gp = result.goalProfile;
+        await db.saveUser(user.uid, {
+          profile: { name: gp.profile.name, country: gp.profile.country, ageGroup: gp.profile.ageGroup, situation: gp.profile.situation },
+          goal: { text: gp.goal.text, domain: gp.goal.classification.domain, goalType: gp.goal.classification.goalType },
+          goalProfile: gp,
+        });
+        saved = true;
+      }
+      return send(res, 200, { ...result, saved });
+    }],
+
+    ['GET', '/api/tasks', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const today = resolveToday(q.get('today'), now());
+      const from = isIsoDate(q.get('from')) ? q.get('from') : today;
+      const to = isIsoDate(q.get('to')) ? q.get('to') : from;
+      if (to < from || Date.parse(to) - Date.parse(from) > TASK_LIMITS.rangeDaysMax * 86400000) throw new HttpError(400, 'bad_range');
+      const tasks = await needDb().listTasks(user.uid, from, to);
+      return send(res, 200, { ok: true, today, tasks: tasks.map((t) => ({ ...t, status: effectiveStatus(t, today) })) });
+    }],
+
+    ['POST', '/api/tasks', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(body.today, now());
+      const v = validateTaskInput({ date: today, ...body }, { today });
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      if ((await database.countTasksOnDate(user.uid, v.value.date)) >= TASK_LIMITS.perDayMax) {
+        return send(res, 400, { ok: false, errors: [{ field: 'date', message: `You can add up to ${TASK_LIMITS.perDayMax} tasks a day.` }] });
+      }
+      let category = v.value.category;
+      if (!category) {
+        // Over the AI limit? Use the keyword rules instead of failing the task.
+        category = await categorizeTask(ai && allow(req.socket.remoteAddress) ? ai : null, v.value.title, log);
+      }
+      const task = await database.insertTask(user.uid, { title: v.value.title, date: v.value.date, minutes: v.value.minutes, category, status: 'pending' });
+      return send(res, 201, { ok: true, task });
+    }],
+
+    ['PATCH', /^\/api\/tasks\/([^/]+)$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body.today, now());
+      const v = validateTaskInput(body, { today, partial: true });
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const task = await needDb().updateTask(user.uid, checkId(id), v.value);
+      if (!task) throw new HttpError(404, 'not_found');
+      return send(res, 200, { ok: true, task });
+    }],
+
+    ['DELETE', /^\/api\/tasks\/([^/]+)$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      if (!(await needDb().deleteTask(user.uid, checkId(id)))) throw new HttpError(404, 'not_found');
+      return send(res, 200, { ok: true });
+    }],
+
+    // The four graphs. Numbers are worked out here in code, never by the AI.
+    ['GET', '/api/stats', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const today = resolveToday(q.get('today'), now());
+      const days = [7, 14, 30, 90].includes(Number(q.get('days'))) ? Number(q.get('days')) : 14;
+      const tasks = await needDb().listTasks(user.uid, addDays(today, -365), today);
+      return send(res, 200, { ok: true, ...computeStats(tasks, { today, days }) });
+    }],
+
+    ['GET', '/api/posts/my-feed', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(query(req).get('today'), now());
+      const doc = await database.getUser(user.uid);
+      return send(res, 200, { ok: true, posts: postsForUser(await database.listPosts(), doc, today) });
+    }],
+
+    // Sponsors are added by the owner only, with a secret token (ADMIN_TOKEN).
+    ['POST', '/api/admin/posts', true, async ({ req, res, body }) => {
+      const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
+      const real = Buffer.from(adminToken || '');
+      if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+      const v = validatePost(body);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      return send(res, 201, { ok: true, post: await needDb().insertPost(v.value) });
+    }],
+  ];
+
+  async function api(req, res, route) {
+    let matched = null;
+    let pathMatch = false;
+    for (const [method, pattern, , handler] of routes) {
+      const m = typeof pattern === 'string' ? (pattern === route ? [] : null) : pattern.exec(route);
+      if (!m) continue;
+      pathMatch = true;
+      if (method === req.method) {
+        matched = { handler, hasBody: routes.find((r) => r[3] === handler)[2], id: m[1] };
+        break;
+      }
+    }
+    if (!matched) throw new HttpError(pathMatch ? 405 : 404, pathMatch ? 'method_not_allowed' : 'not_found');
+    const body = matched.hasBody ? await readJson(req) : {};
+    return matched.handler({ req, res, body, id: matched.id });
+  }
+
+  function serveStatic(req, res, pathname) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed');
+    let rel;
+    try {
+      rel = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+    } catch {
+      throw new HttpError(400, 'bad_path');
+    }
+    const file = path.resolve(PUBLIC_DIR, `.${rel}`);
+    if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) throw new HttpError(404, 'not_found');
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new HttpError(404, 'not_found');
+    const type = MIME[path.extname(file)];
+    if (!type) throw new HttpError(404, 'not_found');
+    return send(res, 200, req.method === 'HEAD' ? '' : fs.readFileSync(file), { 'Content-Type': type });
+  }
+
+  return http.createServer(async (req, res) => {
+    try {
+      const { pathname } = new URL(req.url, 'http://localhost');
+      if (pathname.startsWith('/api/')) return await api(req, res, pathname);
+      return serveStatic(req, res, pathname);
+    } catch (e) {
+      if (e instanceof HttpError) {
+        // After an oversized upload, close the connection once the answer is sent.
+        return send(res, e.status, { ok: false, error: e.code }, e.status === 413 ? { Connection: 'close' } : {});
+      }
+      log(`server error: ${e?.message}`);
+      return send(res, 500, { ok: false, error: 'server_error' });
+    }
+  });
+}
+
+// ---- run directly: node src/server.js
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const env = process.env;
+  const ai = createAI(env, (m) => console.error(m));
+  let db = null;
+  if (env.MONGODB_URI) db = await (await import('./db/mongo.js')).createMongoDb({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB || undefined });
+  else if (env.DB === 'memory') db = (await import('./db/memory.js')).createMemoryDb();
+
+  const authMod = await import('./auth.js');
+  let auth = null;
+  let webConfig = null;
+  if (env.DEV_AUTH === '1' && env.NODE_ENV !== 'production') auth = authMod.createDevVerifier();
+  else if (env.FIREBASE_PROJECT_ID) {
+    auth = authMod.createFirebaseVerifier({ projectId: env.FIREBASE_PROJECT_ID });
+    webConfig = { apiKey: env.FIREBASE_API_KEY, authDomain: env.FIREBASE_AUTH_DOMAIN, projectId: env.FIREBASE_PROJECT_ID, appId: env.FIREBASE_APP_ID };
+  }
+  const port = Number(env.PORT) || 3000;
+  const host = env.HOST || '127.0.0.1';
+  createApp({ ai, db, auth, webConfig, adminToken: env.ADMIN_TOKEN || '' }).listen(port, host, () => {
+    console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
+    console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
+  });
+}
