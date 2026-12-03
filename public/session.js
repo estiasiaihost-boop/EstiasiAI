@@ -11,8 +11,16 @@ const NICE = {
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
   'auth/too-many-requests': 'Too many attempts. Please wait a bit and try again.',
   'auth/network-request-failed': 'Could not reach the login service. Check your connection.',
+  'auth/missing-email': 'Please enter your email and password.',
+  'auth/missing-password': 'Please enter your email and password.',
+  'auth/operation-not-allowed': 'This login method is not switched on in Firebase yet (Authentication > Sign-in method).',
+  'auth/unauthorized-domain': 'This website address is not in Firebase Authorized domains yet.',
+  'auth/invalid-api-key': 'The Firebase API key on the server is wrong.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'The Firebase API key on the server is wrong.',
+  'auth/configuration-not-found': 'Firebase Authentication is not set up yet (open Authentication and click Get started).',
 };
-const niceError = (e) => new Error(NICE[e?.code] || 'Login did not work. Please try again.');
+// Unknown problems show their Firebase code, so the real cause can be found.
+const niceError = (e) => new Error(NICE[e?.code] || `Login did not work (${e?.code || 'unknown error'}). Please try again.`);
 
 export async function createSession(config) {
   const mode = config.auth.mode;
