@@ -1,0 +1,55 @@
+// MongoDB (Atlas or local) adapter. Needs the official driver: npm install mongodb.
+// Every task query is filtered by uid, so one user can never read or change another user's tasks.
+export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
+  if (!uri) throw new Error('MONGODB_URI is not set');
+  const { MongoClient, ObjectId } = await import('mongodb');
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+  await client.connect();
+  const db = client.db(dbName);
+  const users = db.collection('users');
+  const tasks = db.collection('tasks');
+  const posts = db.collection('posts');
+  await tasks.createIndex({ uid: 1, date: 1 });
+
+  const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
+  const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, status: d.status };
+  const toPost = (d) => { const { _id, ...rest } = d; return { id: String(_id), ...rest }; };
+
+  return {
+    kind: 'mongodb',
+    async getUser(uid) {
+      return (await users.findOne({ _id: uid })) || null;
+    },
+    async saveUser(uid, patch) {
+      await users.updateOne({ _id: uid }, { $set: patch, $setOnInsert: { createdAt: new Date().toISOString() } }, { upsert: true });
+    },
+    async listTasks(uid, from, to) {
+      const rows = await tasks.find({ uid, date: { $gte: from, $lte: to } }).sort({ date: 1, _id: 1 }).limit(5000).toArray();
+      return rows.map(toTask);
+    },
+    countTasksOnDate: (uid, date) => tasks.countDocuments({ uid, date }),
+    async insertTask(uid, task) {
+      const r = await tasks.insertOne({ uid, ...task });
+      return toTask({ _id: r.insertedId, ...task });
+    },
+    async updateTask(uid, id, patch) {
+      const _id = oid(id);
+      if (!_id) return null;
+      const r = await tasks.findOneAndUpdate({ _id, uid }, { $set: patch }, { returnDocument: 'after' });
+      return toTask(r && r.value !== undefined ? r.value : r); // driver v5 wraps the document in {value}
+    },
+    async deleteTask(uid, id) {
+      const _id = oid(id);
+      if (!_id) return false;
+      return (await tasks.deleteOne({ _id, uid })).deletedCount === 1;
+    },
+    async listPosts() {
+      return (await posts.find({}).limit(500).toArray()).map(toPost);
+    },
+    async insertPost(post) {
+      const r = await posts.insertOne({ ...post });
+      return { id: String(r.insertedId), ...post };
+    },
+    close: () => client.close(),
+  };
+}
