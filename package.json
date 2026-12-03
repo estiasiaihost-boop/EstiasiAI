@@ -1,0 +1,18 @@
+{
+  "name": "estiasiai",
+  "version": "0.1.0",
+  "description": "EstiasiAI: goal quiz, daily tasks and four progress graphs (Firebase login, MongoDB)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "DEV_AUTH=1 DB=memory AI_PROVIDER=mock ADMIN_TOKEN=demo-admin node src/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "mongodb": "^6.10.0"
+  }
+}
