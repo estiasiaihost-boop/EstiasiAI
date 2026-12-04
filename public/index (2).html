@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EstiasiAI</title>
+  <meta name="description" content="Practice A/L past papers, see your weak lessons and track your daily tasks.">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/papers.css">
+</head>
+<body>
+  <header class="top">
+    <div class="topbar">
+      <div class="brand">EstiasiAI</div>
+      <div class="who" id="who" hidden></div>
+    </div>
+    <div class="tagline">Practice past papers. Know your weak lessons.</div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
+  <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden>
+    <div class="progress-bar" id="progress-bar"></div>
+    <div class="progress-label" id="progress-label"></div>
+  </div>
+  <main id="app" aria-live="polite"></main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

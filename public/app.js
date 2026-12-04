@@ -1,11 +1,14 @@
 // EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
 import { h } from './dom.js';
 import { renderDashboard } from './dashboard.js';
+import { renderPapers } from './papers.js';
 import { startQuiz, stopQuiz } from './quiz.js';
 import { createSession } from './session.js';
 
 const app = document.getElementById('app');
 const who = document.getElementById('who');
+const tabsEl = document.getElementById('tabs');
+let leaveTab = () => {}; // stops the timers of the tab we are leaving
 let session = null;
 let config = null;
 let routeId = 0; // ignore answers that arrive after the person already moved on
@@ -16,6 +19,10 @@ function showError(message) {
 
 function renderLogin() {
   stopQuiz();
+  leaveTab();
+  tabsEl.hidden = true;
+  document.body.dataset.theme = '';
+  app.classList.remove('wide');
   who.hidden = true;
   const msg = h('div', { class: 'error', role: 'alert', hidden: true });
   const fail = (e) => { msg.hidden = false; msg.textContent = e.message; };
@@ -70,9 +77,27 @@ async function route(user) {
     if (mine === routeId) showError(e.message);
     return;
   }
-  const toDashboard = (gp) => { stopQuiz(); renderDashboard(app, { session, config, name: gp?.profile?.name || me.name }); };
-  if (me.hasProfile) toDashboard();
-  else startQuiz({ session, onDone: toDashboard });
+  // Two sections: Past Papers (first) and My Tasks (the daily task tracker, with its goal quiz the first time).
+  let hasProfile = me.hasProfile;
+  const openTab = (tab) => {
+    leaveTab();
+    stopQuiz();
+    leaveTab = () => {};
+    document.body.dataset.theme = tab === 'papers' ? 'papers' : '';
+    app.classList.toggle('wide', tab === 'papers');
+    [...tabsEl.children].forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); });
+    if (tab === 'papers') { leaveTab = renderPapers(app, { session }); return; }
+    const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '' }); };
+    if (hasProfile) toDashboard();
+    else startQuiz({ session, onDone: toDashboard });
+  };
+  tabsEl.replaceChildren(...[['papers', 'Past Papers'], ['tasks', 'My Tasks']].map(([id, label]) => {
+    const b = h('button', { type: 'button', 'data-tab': id }, label);
+    b.addEventListener('click', () => openTab(id));
+    return b;
+  }));
+  tabsEl.hidden = false;
+  openTab('papers');
 }
 
 (async function boot() {
