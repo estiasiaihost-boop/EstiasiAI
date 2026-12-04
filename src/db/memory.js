@@ -3,6 +3,9 @@ export function createMemoryDb() {
   const users = new Map();
   const tasks = [];
   const posts = [];
+  const papers = new Map();
+  const paperQuestions = [];
+  const attempts = [];
   let n = 0;
   const copy = (x) => (x ? { ...x } : x);
   return {
@@ -34,6 +37,22 @@ export function createMemoryDb() {
       tasks.splice(i, 1);
       return true;
     },
+    // ---- past papers
+    async upsertPaper(paper, questions) {
+      papers.set(paper.id, { ...paper });
+      for (let i = paperQuestions.length - 1; i >= 0; i -= 1) if (paperQuestions[i].paperId === paper.id) paperQuestions.splice(i, 1);
+      questions.forEach((q) => paperQuestions.push({ ...q, id: `${paper.id}-${q.number}`, paperId: paper.id }));
+      return { ...paper };
+    },
+    async listPapers({ subject, year, medium, type } = {}) {
+      return [...papers.values()].filter((p) => (!subject || p.subject.toLowerCase() === String(subject).toLowerCase())
+        && (!year || p.year === Number(year)) && (!medium || p.medium === medium) && (!type || p.type === type))
+        .sort((a, b) => b.year - a.year || a.subject.localeCompare(b.subject)).map(copy);
+    },
+    async getPaper(id) { return copy(papers.get(id)) || null; },
+    async listQuestions(paperId) { return paperQuestions.filter((q) => q.paperId === paperId).sort((a, b) => a.number - b.number).map(copy); },
+    async saveAttempt(uid, attempt) { n += 1; attempts.push({ id: `a${n}`, uid, ...attempt }); return { id: `a${n}` }; },
+    async listAttempts(uid) { return attempts.filter((a) => a.uid === uid).slice(-300).map(({ uid: _u, ...a }) => ({ ...a })); },
     async listPosts() { return posts.map(copy); },
     async insertPost(post) { n += 1; const row = { id: `p${n}`, ...post }; posts.push(row); return { ...row }; },
   };

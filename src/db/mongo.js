@@ -9,10 +9,15 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const users = db.collection('users');
   const tasks = db.collection('tasks');
   const posts = db.collection('posts');
+  const papers = db.collection('papers');
+  const questions = db.collection('questions');
+  const attempts = db.collection('attempts');
   await tasks.createIndex({ uid: 1, date: 1 });
+  await questions.createIndex({ paperId: 1, number: 1 });
+  await attempts.createIndex({ uid: 1, createdAt: -1 });
 
   const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
-  const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, status: d.status };
+  const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
   const toPost = (d) => { const { _id, ...rest } = d; return { id: String(_id), ...rest }; };
 
   return {
@@ -42,6 +47,38 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
       const _id = oid(id);
       if (!_id) return false;
       return (await tasks.deleteOne({ _id, uid })).deletedCount === 1;
+    },
+    // ---- past papers (_id of a paper is its readable id, e.g. biology-2024-english-mcq)
+    async upsertPaper(paper, qs) {
+      const { id, ...rest } = paper;
+      await papers.replaceOne({ _id: id }, rest, { upsert: true });
+      await questions.deleteMany({ paperId: id });
+      if (qs.length) await questions.insertMany(qs.map((q) => ({ _id: `${id}-${q.number}`, paperId: id, ...q })));
+      return paper;
+    },
+    async listPapers({ subject, year, medium, type } = {}) {
+      const f = {};
+      if (subject) f.subject = String(subject).slice(0, 40);
+      if (year) f.year = Number(year);
+      if (medium) f.medium = medium;
+      if (type) f.type = type;
+      return (await papers.find(f).collation({ locale: 'en', strength: 2 }).sort({ year: -1, subject: 1 }).limit(500).toArray()).map(({ _id, ...p }) => ({ id: _id, ...p }));
+    },
+    async getPaper(id) {
+      const p = await papers.findOne({ _id: id });
+      if (!p) return null;
+      const { _id, ...rest } = p;
+      return { id: _id, ...rest };
+    },
+    async listQuestions(paperId) {
+      return (await questions.find({ paperId }).sort({ number: 1 }).limit(200).toArray()).map(({ _id, ...q }) => ({ id: _id, ...q }));
+    },
+    async saveAttempt(uid, attempt) {
+      const r = await attempts.insertOne({ uid, ...attempt });
+      return { id: String(r.insertedId) };
+    },
+    async listAttempts(uid) {
+      return (await attempts.find({ uid }).sort({ createdAt: -1 }).limit(300).toArray()).map(({ _id, uid: _u, ...a }) => ({ id: String(_id), ...a }));
     },
     async listPosts() {
       return (await posts.find({}).limit(500).toArray()).map(toPost);
