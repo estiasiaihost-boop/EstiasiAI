@@ -10,6 +10,7 @@ import { buildGoalProfile } from './finish.js';
 import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
+import { MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
@@ -33,6 +34,7 @@ const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 };
 const MAX_BODY = 32 * 1024;
+const MAX_BIG_BODY = 1024 * 1024; // paper imports (up to 100 questions)
 
 function send(res, status, body, headers = {}) {
   const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
@@ -52,7 +54,7 @@ class HttpError extends Error {
   }
 }
 
-function readJson(req) {
+function readJson(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -60,7 +62,7 @@ function readJson(req) {
     req.on('data', (c) => {
       if (tooBig) return; // discard the rest; the 413 response closes the connection
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         tooBig = true;
         chunks.length = 0;
         reject(new HttpError(413, 'body_too_large'));
@@ -227,12 +229,15 @@ export function createApp({
       if ((await database.countTasksOnDate(user.uid, v.value.date)) >= TASK_LIMITS.perDayMax) {
         return send(res, 400, { ok: false, errors: [{ field: 'date', message: `You can add up to ${TASK_LIMITS.perDayMax} tasks a day.` }] });
       }
-      let category = v.value.category;
-      if (!category) {
+      let { category, onGoal } = v.value;
+      if (!category || onGoal === undefined) {
         // Over the AI limit? Use the keyword rules instead of failing the task.
-        category = await categorizeTask(ai && allow(req.socket.remoteAddress) ? ai : null, v.value.title, log);
+        const goalText = (await database.getUser(user.uid))?.goal?.text;
+        const guess = await categorizeTask(ai && allow(req.socket.remoteAddress) ? ai : null, v.value.title, goalText, log);
+        category = category || guess.category;
+        if (onGoal === undefined) onGoal = guess.onGoal;
       }
-      const task = await database.insertTask(user.uid, { title: v.value.title, date: v.value.date, minutes: v.value.minutes, category, status: 'pending' });
+      const task = await database.insertTask(user.uid, { title: v.value.title, date: v.value.date, minutes: v.value.minutes, category, onGoal, status: 'pending' });
       return send(res, 201, { ok: true, task });
     }],
 
@@ -270,6 +275,68 @@ export function createApp({
       return send(res, 200, { ok: true, posts: postsForUser(await database.listPosts(), doc, today) });
     }],
 
+    // ---------------------------------------------------------------- past papers (MCQ)
+    ['GET', '/api/papers', false, async ({ req, res }) => {
+      await currentUser(req);
+      const q = query(req);
+      const medium = MEDIUMS.includes(q.get('medium')) ? q.get('medium') : undefined;
+      const papers = await needDb().listPapers({ subject: q.get('subject') || undefined, year: q.get('year') || undefined, medium, type: 'mcq' });
+      return send(res, 200, { ok: true, papers });
+    }],
+
+    // Questions WITHOUT answers or explanations.
+    ['GET', /^\/api\/papers\/([^/]+)\/questions$/, false, async ({ req, res, id }) => {
+      await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper) throw new HttpError(404, 'not_found');
+      return send(res, 200, { ok: true, paper, questions: (await database.listQuestions(paper.id)).map(publicQuestion) });
+    }],
+
+    // "See answer": practice mode. The student chooses to look, so we tell them.
+    ['POST', /^\/api\/papers\/([^/]+)\/reveal$/, true, async ({ req, res, body, id }) => {
+      await currentUser(req);
+      const qs = await needDb().listQuestions(checkId(id));
+      const q = qs.find((x) => x.id === body.questionId);
+      if (!q) throw new HttpError(404, 'not_found');
+      return send(res, 200, { ok: true, questionId: q.id, correctAnswer: q.answer, explanation: q.explanation });
+    }],
+
+    // Marking is done here in code (never by the AI). The attempt is saved for the progress numbers.
+    ['POST', /^\/api\/papers\/([^/]+)\/submit$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper) throw new HttpError(404, 'not_found');
+      const qs = await database.listQuestions(paper.id);
+      const v = validateSubmission(body, qs.map((q) => q.id));
+      if (v.error) return send(res, 400, { ok: false, error: v.error });
+      const result = markMcq(qs, v.answers, v.subset);
+      const today = resolveToday(body.today, now());
+      await database.saveAttempt(user.uid, {
+        paperId: paper.id, subject: paper.subject, year: paper.year, medium: paper.medium, mode: v.subset ? 'retry' : 'full',
+        total: result.total, correct: result.correct, percent: result.percent, byLesson: result.byLesson,
+        wrongIds: result.review.filter((r) => !r.isCorrect).map((r) => r.id), seconds: v.seconds, date: today, createdAt: now().toISOString(),
+      });
+      return send(res, 200, { ok: true, paper, ...result, seconds: v.seconds });
+    }],
+
+    ['GET', '/api/papers-summary', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(query(req).get('today'), now());
+      return send(res, 200, { ok: true, ...summarizeAttempts(await needDb().listAttempts(user.uid), today) });
+    }],
+
+    // The owner uploads a paper as JSON (see data/sample-biology-2025.json). Same paper id = replaced.
+    ['POST', '/api/admin/papers', 'big', async ({ req, res, body }) => {
+      const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
+      const real = Buffer.from(adminToken || '');
+      if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+      const v = validatePaperImport(body);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
+    }],
+
     // Sponsors are added by the owner only, with a secret token (ADMIN_TOKEN).
     ['POST', '/api/admin/posts', true, async ({ req, res, body }) => {
       const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
@@ -294,7 +361,7 @@ export function createApp({
       }
     }
     if (!matched) throw new HttpError(pathMatch ? 405 : 404, pathMatch ? 'method_not_allowed' : 'not_found');
-    const body = matched.hasBody ? await readJson(req) : {};
+    const body = matched.hasBody ? await readJson(req, matched.hasBody === 'big' ? MAX_BIG_BODY : MAX_BODY) : {};
     return matched.handler({ req, res, body, id: matched.id });
   }
 
