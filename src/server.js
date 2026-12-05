@@ -11,7 +11,7 @@ import { buildGoalProfile } from './finish.js';
 import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
-import { MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
+import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
@@ -128,6 +128,13 @@ export function createApp({
     return db;
   };
   const query = (req) => new URL(req.url, 'http://localhost').searchParams;
+  // All questions of a subject (optionally one medium) from every uploaded paper, each marked with its paper's year and id.
+  const subjectQuestions = async (database, subject, medium) => {
+    const list = await database.listPapers({ subject, medium: MEDIUMS.includes(medium) ? medium : undefined, type: 'mcq' });
+    const out = [];
+    for (const p of list) for (const q of await database.listQuestions(p.id)) out.push({ ...q, year: p.year });
+    return out;
+  };
   const needAdmin = (req) => {
     const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
     const real = Buffer.from(adminToken || '');
@@ -300,11 +307,12 @@ export function createApp({
 
     // Questions WITHOUT answers or explanations.
     ['GET', /^\/api\/papers\/([^/]+)\/questions$/, false, async ({ req, res, id }) => {
-      await currentUser(req);
+      const user = await currentUser(req);
       const database = needDb();
       const paper = await database.getPaper(checkId(id));
       if (!paper) throw new HttpError(404, 'not_found');
-      return send(res, 200, { ok: true, paper, questions: (await database.listQuestions(paper.id)).map(publicQuestion) });
+      const mine = (await database.listProgress(user.uid)).filter((x) => x.paperId === paper.id && x.status === 'correct');
+      return send(res, 200, { ok: true, paper, seconds: paper.questionCount * SECONDS_PER_QUESTION, correctIds: mine.map((x) => x.questionId), questions: (await database.listQuestions(paper.id)).map(publicQuestion) });
     }],
 
     // "See answer": practice mode. The student chooses to look, so we tell them.
@@ -332,13 +340,63 @@ export function createApp({
         total: result.total, correct: result.correct, percent: result.percent, byLesson: result.byLesson,
         wrongIds: result.review.filter((r) => !r.isCorrect).map((r) => r.id), seconds: v.seconds, date: today, createdAt: now().toISOString(),
       });
+      await database.saveProgress(user.uid, progressEntries(result.review, qs), paper.subject);
       return send(res, 200, { ok: true, paper, ...result, seconds: v.seconds });
     }],
 
     ['GET', '/api/papers-summary', false, async ({ req, res }) => {
       const user = await currentUser(req);
       const today = resolveToday(query(req).get('today'), now());
-      return send(res, 200, { ok: true, ...summarizeAttempts(await needDb().listAttempts(user.uid), today) });
+      const database = needDb();
+      const summary = summarizeAttempts(await database.listAttempts(user.uid), today);
+      return send(res, 200, { ok: true, ...applyProgress(summary, await database.listPapers({ type: 'mcq' }), await database.listProgress(user.uid)) });
+    }],
+
+    // ---------------------------------------------------------------- lesson by lesson (questions of one lesson from every paper)
+    ['GET', '/api/lessons', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const subject = String(q.get('subject') || '').slice(0, 40);
+      const qs = await subjectQuestions(needDb(), subject, q.get('medium'));
+      return send(res, 200, { ok: true, subject, lessons: lessonTable(qs, await needDb().listProgress(user.uid)) });
+    }],
+
+    // mode=full: every question of the lesson. mode=wrong: only the ones this student got wrong and has not got right since.
+    ['GET', '/api/lessons/quiz', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const subject = String(q.get('subject') || '').slice(0, 40);
+      const lesson = String(q.get('lesson') || '').slice(0, 80);
+      const wrongOnly = q.get('mode') === 'wrong';
+      const progress = await needDb().listProgress(user.uid);
+      const status = new Map(progress.map((x) => [x.questionId, x.status]));
+      let qs = (await subjectQuestions(needDb(), subject, q.get('medium'))).filter((x) => x.lesson === lesson);
+      if (wrongOnly) qs = qs.filter((x) => status.get(x.id) === 'wrong');
+      if (!qs.length) throw new HttpError(404, 'not_found');
+      return send(res, 200, {
+        ok: true, subject, lesson, mode: wrongOnly ? 'wrong' : 'full', seconds: qs.length * SECONDS_PER_QUESTION,
+        correctIds: qs.filter((x) => status.get(x.id) === 'correct').map((x) => x.id),
+        questions: qs.map((x) => ({ ...publicQuestion(x), year: x.year })),
+      });
+    }],
+
+    ['POST', '/api/lessons/submit', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const subject = String(body.subject || '').slice(0, 40);
+      const lesson = String(body.lesson || '').slice(0, 80);
+      const all = (await subjectQuestions(database, subject, null)).filter((x) => x.lesson === lesson);
+      if (!all.length) throw new HttpError(404, 'not_found');
+      const v = validateSubmission(body, all.map((x) => x.id));
+      if (v.error) return send(res, 400, { ok: false, error: v.error });
+      const result = markMcq(all, v.answers, v.subset || all.map((x) => x.id));
+      await database.saveAttempt(user.uid, {
+        paperId: null, subject, lesson, mode: body.mode === 'wrong' ? 'lesson-wrong' : 'lesson', total: result.total, correct: result.correct, percent: result.percent,
+        byLesson: result.byLesson, wrongIds: result.review.filter((r) => !r.isCorrect).map((r) => r.id), seconds: v.seconds,
+        date: resolveToday(body.today, now()), createdAt: now().toISOString(),
+      });
+      await database.saveProgress(user.uid, progressEntries(result.review, all), subject);
+      return send(res, 200, { ok: true, ...result, seconds: v.seconds });
     }],
 
     // The owner sees every uploaded paper and can delete one (its questions go too; students' old scores stay).
