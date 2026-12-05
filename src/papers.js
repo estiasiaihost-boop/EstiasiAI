@@ -3,6 +3,14 @@
 import { addDays } from './tasks.js';
 import { clean, err } from './validate.js';
 
+/** Question text keeps its line breaks (A - ..., B - ... lines) and loses a leading "12. " because the app shows the number itself. */
+function cleanQuestion(value, max) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n')
+    .replace(/^\d{1,3}[.)]\s+/, '').slice(0, max);
+}
+
 export const MEDIUMS = ['English', 'Sinhala', 'Tamil'];
 export const PAPER_LIMITS = { maxQuestions: 100, textMax: 1200, optionMax: 400, explainMax: 1500, lessonMax: 60, subjectMax: 40 };
 
@@ -28,7 +36,7 @@ export function validatePaperImport(body) {
   const questions = [];
   list.slice(0, PAPER_LIMITS.maxQuestions).forEach((q, i) => {
     const n = i + 1;
-    const text = clean(q?.text, PAPER_LIMITS.textMax);
+    const text = cleanQuestion(q?.text, PAPER_LIMITS.textMax);
     const options = Array.isArray(q?.options) ? q.options.map((o) => clean(o, PAPER_LIMITS.optionMax)) : [];
     const lesson = clean(q?.lesson, PAPER_LIMITS.lessonMax);
     const answer = Number(q?.answer);
@@ -120,5 +128,21 @@ export function summarizeAttempts(attempts, today) {
   const weakLessons = [...lessons.values()].filter((l) => l.total >= 3)
     .map((l) => ({ ...l, percent: Math.round((l.correct / l.total) * 100) }))
     .sort((a, b) => a.percent - b.percent).slice(0, 3);
-  return { attempts: attempts.length, averagePercent: avg, streakDays: streak, weakLessons };
+  // Per paper and per subject, for the subject page (mark = last score, done = best score so far).
+  const byPaper = {};
+  const bySubject = {};
+  for (const a of [...attempts].sort((x, y) => String(x.createdAt || x.date).localeCompare(String(y.createdAt || y.date)))) {
+    const p = byPaper[a.paperId] || { attempts: 0, mark: 0, done: 0 };
+    p.attempts += 1; p.mark = a.percent; p.done = Math.max(p.done, a.percent);
+    byPaper[a.paperId] = p;
+    const s = bySubject[a.subject] || { attempts: 0, seconds: 0, papers: new Set(), sum: 0 };
+    s.attempts += 1; s.seconds += a.seconds || 0; s.papers.add(a.paperId); s.sum += a.percent;
+    bySubject[a.subject] = s;
+  }
+  const subjects = {};
+  for (const [name, s] of Object.entries(bySubject)) {
+    const best = [...s.papers].map((id) => byPaper[id].done);
+    subjects[name] = { attempts: s.attempts, papersDone: s.papers.size, averageDone: Math.round(best.reduce((x, y) => x + y, 0) / best.length), hours: Math.round((s.seconds / 3600) * 10) / 10 };
+  }
+  return { attempts: attempts.length, averagePercent: avg, streakDays: streak, weakLessons, byPaper, bySubject: subjects };
 }
