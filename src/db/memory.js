@@ -6,6 +6,7 @@ export function createMemoryDb() {
   const papers = new Map();
   const paperQuestions = [];
   const attempts = [];
+  const progress = new Map(); // `${uid}|${questionId}` -> { questionId, paperId, subject, lesson, status }
   let n = 0;
   const copy = (x) => (x ? { ...x } : x);
   return {
@@ -49,6 +50,15 @@ export function createMemoryDb() {
         && (!year || p.year === Number(year)) && (!medium || p.medium === medium) && (!type || p.type === type))
         .sort((a, b) => b.year - a.year || a.subject.localeCompare(b.subject)).map(copy);
     },
+    async saveProgress(uid, entries, subject) {
+      for (const e of entries) {
+        const key = `${uid}|${e.questionId}`;
+        const old = progress.get(key);
+        if (e.correct) progress.set(key, { questionId: e.questionId, paperId: e.paperId, subject, lesson: e.lesson, status: 'correct' });
+        else if (!old) progress.set(key, { questionId: e.questionId, paperId: e.paperId, subject, lesson: e.lesson, status: 'wrong' });
+      }
+    },
+    async listProgress(uid) { return [...progress.entries()].filter(([k]) => k.startsWith(`${uid}|`)).map(([, v]) => ({ ...v })); },
     async deletePaper(id) {
       const had = papers.delete(id);
       for (let i = paperQuestions.length - 1; i >= 0; i -= 1) if (paperQuestions[i].paperId === id) paperQuestions.splice(i, 1);
