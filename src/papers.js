@@ -54,7 +54,10 @@ export function validatePaperImport(body) {
 }
 
 /** What a student may see before answering: no correct answer, no explanation. */
-export const publicQuestion = (q) => ({ id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson });
+export const publicQuestion = (q) => ({ id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, paperId: q.paperId });
+
+/** 144 seconds per question (a 50 question paper = 2 hours). */
+export const SECONDS_PER_QUESTION = 144;
 
 /**
  * answers: { [questionId]: 1..5 }. subset: optional list of question ids (used by "retry incorrect").
@@ -131,7 +134,7 @@ export function summarizeAttempts(attempts, today) {
   // Per paper and per subject, for the subject page (mark = last score, done = best score so far).
   const byPaper = {};
   const bySubject = {};
-  for (const a of [...attempts].sort((x, y) => String(x.createdAt || x.date).localeCompare(String(y.createdAt || y.date)))) {
+  for (const a of [...attempts].filter((x) => x.paperId).sort((x, y) => String(x.createdAt || x.date).localeCompare(String(y.createdAt || y.date)))) {
     const p = byPaper[a.paperId] || { attempts: 0, mark: 0, done: 0 };
     p.attempts += 1; p.mark = a.percent; p.done = Math.max(p.done, a.percent);
     byPaper[a.paperId] = p;
@@ -139,10 +142,59 @@ export function summarizeAttempts(attempts, today) {
     s.attempts += 1; s.seconds += a.seconds || 0; s.papers.add(a.paperId); s.sum += a.percent;
     bySubject[a.subject] = s;
   }
+  for (const a of attempts.filter((x) => !x.paperId)) { // lesson quizzes: only the time counts here
+    const s = bySubject[a.subject] || { attempts: 0, seconds: 0, papers: new Set(), sum: 0 };
+    s.seconds += a.seconds || 0;
+    bySubject[a.subject] = s;
+  }
   const subjects = {};
   for (const [name, s] of Object.entries(bySubject)) {
     const best = [...s.papers].map((id) => byPaper[id].done);
-    subjects[name] = { attempts: s.attempts, papersDone: s.papers.size, averageDone: Math.round(best.reduce((x, y) => x + y, 0) / best.length), hours: Math.round((s.seconds / 3600) * 10) / 10 };
+    subjects[name] = { attempts: s.attempts, papersDone: s.papers.size, averageDone: best.length ? Math.round(best.reduce((x, y) => x + y, 0) / best.length) : 0, hours: Math.round((s.seconds / 3600) * 10) / 10 };
   }
   return { attempts: attempts.length, averagePercent: avg, streakDays: streak, weakLessons, byPaper, bySubject: subjects };
 }
+
+/**
+ * Done % of a paper = questions answered correctly (in ANY mode, year or lesson) / questions in the paper.
+ * Replaces the "best score" numbers of the summary and the subject averages with these.
+ */
+export function applyProgress(summary, papers, progress) {
+  const correctBy = new Map();
+  for (const x of progress) if (x.status === 'correct') correctBy.set(x.paperId, (correctBy.get(x.paperId) || 0) + 1);
+  const byPaper = { ...summary.byPaper };
+  const perSubject = new Map();
+  for (const p of papers) {
+    const done = p.questionCount ? Math.round(((correctBy.get(p.id) || 0) / p.questionCount) * 100) : 0;
+    const old = byPaper[p.id];
+    if (old || done) byPaper[p.id] = { attempts: old?.attempts || 0, mark: old ? old.mark : null, done };
+    const list = perSubject.get(p.subject) || [];
+    list.push(done); perSubject.set(p.subject, list);
+  }
+  const bySubject = { ...summary.bySubject };
+  for (const [name, list] of perSubject) {
+    const cur = bySubject[name] || { attempts: 0, papersDone: 0, hours: 0 };
+    bySubject[name] = { ...cur, averageDone: Math.round(list.reduce((x, y) => x + y, 0) / list.length) };
+  }
+  return { ...summary, byPaper, bySubject };
+}
+
+/** Lessons of one subject across all its papers, with this student's correct / wrong counts. */
+export function lessonTable(questions, progress) {
+  const status = new Map(progress.map((x) => [x.questionId, x.status]));
+  const lessons = new Map();
+  for (const q of questions) {
+    const l = lessons.get(q.lesson) || { lesson: q.lesson, total: 0, correct: 0, wrong: 0 };
+    l.total += 1;
+    if (status.get(q.id) === 'correct') l.correct += 1;
+    else if (status.get(q.id) === 'wrong') l.wrong += 1;
+    lessons.set(q.lesson, l);
+  }
+  return [...lessons.values()].map((l) => ({ ...l, percent: l.total ? Math.round((l.correct / l.total) * 100) : 0 })).sort((a, b) => a.lesson.localeCompare(b.lesson));
+}
+
+/** Progress rows to save after marking: a correct answer sticks; a wrong one is only noted if the question was never right. */
+export const progressEntries = (review, questions) => {
+  const byId = new Map(questions.map((q) => [q.id, q]));
+  return review.filter((r) => r.yourAnswer !== null).map((r) => ({ questionId: r.id, paperId: byId.get(r.id).paperId, lesson: r.lesson, correct: r.isCorrect }));
+};
