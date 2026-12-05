@@ -93,11 +93,7 @@ async function route(user) {
     document.body.classList.remove('menu-open');
     markMenu(view, subject);
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
-    if (view === 'lesson') {
-      app.replaceChildren(h('div', { class: 'pp' }, h('section', { class: 'pp-hero subject' }, h('div', { class: 'pp-hero-text' }, h('small', {}, 'LESSON BY LESSON'), h('h1', {}, subject), h('p', { class: 'motto' }, 'Practice one lesson at a time. Coming next.'))),
-        h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Lesson quizzes will appear here once the real papers are loaded. For now, practise with Past Paper.'))));
-      return;
-    }
+    if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
     if (view === 'analyze' || view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
     const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '', view: 'task' }); };
     if (hasProfile) toDashboard();
