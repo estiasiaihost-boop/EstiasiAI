@@ -56,6 +56,11 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
       if (qs.length) await questions.insertMany(qs.map((q) => ({ _id: `${id}-${q.number}`, paperId: id, ...q })));
       return paper;
     },
+    async deletePaper(id) {
+      const r = await papers.deleteOne({ _id: id });
+      await questions.deleteMany({ paperId: id });
+      return r.deletedCount > 0;
+    },
     async listPapers({ subject, year, medium, type } = {}) {
       const f = {};
       if (subject) f.subject = String(subject).slice(0, 40);
