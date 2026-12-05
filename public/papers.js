@@ -2,6 +2,7 @@
 // Answers stay on the server until the student submits or presses "See answer". All text goes in as text nodes.
 import { h } from './dom.js';
 import { QUOTES } from './quotes.js';
+import { subjectArt } from './art.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...kids) => {
@@ -14,12 +15,23 @@ const pad = (n) => String(n).padStart(2, '0');
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const clock = (s) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-const SUBJECTS = [['Biology', '🧬'], ['Physics', '⚛️'], ['Chemistry', '🧪'], ['Combined Maths', '📐'], ['SFT', '🔧'], ['ET', '⚙️'], ['ICT', '💻'], ['Commerce', '📊']];
+const MOTTOS = {
+  Biology: 'One Gen Z can make the future.',
+  Physics: 'Understand the universe, one law at a time.',
+  Chemistry: 'Everything is made of something. Learn what.',
+  'Combined Maths': 'Maths is the universal language.',
+  SFT: 'Build things that work.',
+  ET: 'Power the future.',
+  ICT: 'Think in logic. Build in code.',
+  Accounting: 'Every number tells a story.',
+  'Business Studies': 'Great businesses start with great students.',
+  Economics: 'Understand how the world chooses.',
+};
 const MEDIUMS = ['English', 'Sinhala', 'Tamil'];
 const COUNTDOWN = 5;
 
 /** Returns a cleanup function (stops timers and key listeners) for when the student leaves this tab. */
-export function renderPapers(root, { session }) {
+export function renderPapers(root, { session, subject = 'Biology' }) {
   const today = localDate();
   const timers = new Set();
   let keyHandler = null;
@@ -31,7 +43,7 @@ export function renderPapers(root, { session }) {
     return data;
   };
 
-  const ui = { subject: 'Biology', medium: 'English', year: '', mode: 'full', lesson: '' };
+  const ui = { subject, medium: 'English', year: '', mode: 'full', lesson: '' };
   let papers = [];
   let summary = null;
   let loadError = '';
@@ -50,58 +62,50 @@ export function renderPapers(root, { session }) {
     drawHome();
   }
 
+  function miniRing(percent, label, empty, gold = false) {
+    const R = 26; const C = 2 * Math.PI * R;
+    const arc = svg('circle', { cx: 32, cy: 32, r: R, class: gold ? 'mr-fill gold' : 'mr-fill', 'stroke-dasharray': `${(C * percent) / 100} ${C}`, transform: 'rotate(-90 32 32)', 'stroke-linecap': 'round' });
+    const t = svg('text', { x: 32, y: 37, 'text-anchor': 'middle', class: 'mr-num' }, empty ? '-' : `${percent}%`);
+    return h('div', { class: 'pp-mr' }, svg('svg', { viewBox: '0 0 64 64', class: 'mr', role: 'img', 'aria-label': `${label} ${empty ? 'none yet' : `${percent} percent`}` }, svg('circle', { cx: 32, cy: 32, r: R, class: 'mr-track' }), arc, t), h('span', {}, label));
+  }
+
   function drawHome() {
     const forSubject = papers.filter((p) => p.subject === ui.subject);
-    const years = [...new Set(forSubject.map((p) => p.year))].sort((a, b) => b - a);
-    const lessons = [...new Set(forSubject.flatMap((p) => p.lessons))].sort();
-    if (ui.mode === 'lesson' && !lessons.includes(ui.lesson)) ui.lesson = lessons[0] || '';
-    const shown = forSubject.filter((p) => p.medium === ui.medium && (!ui.year || String(p.year) === ui.year));
+    const mediums = [...new Set(forSubject.map((p) => p.medium))];
+    if (mediums.length && !mediums.includes(ui.medium)) ui.medium = mediums.includes('English') ? 'English' : mediums[0];
+    const shown = forSubject.filter((p) => p.medium === ui.medium).sort((x, y) => y.year - x.year);
+    const mine = summary?.bySubject?.[ui.subject];
+    const byPaper = summary?.byPaper || {};
 
     const stat = (n, label) => h('div', { class: 'pp-stat' }, h('b', {}, n), h('span', {}, label));
-    const weak = summary?.weakLessons || [];
-    const head = h('section', { class: 'pp-hero' },
-      h('div', {}, h('small', {}, 'PAST PAPERS'), h('h1', {}, 'Practice. Find your weak lessons. Improve.')),
-      h('div', { class: 'pp-stats' },
-        stat(summary ? summary.attempts : '-', 'Attempts'),
-        stat(summary?.averagePercent != null ? `${summary.averagePercent}%` : '-', 'Average score'),
-        stat(summary ? summary.streakDays : '-', summary?.streakDays === 1 ? 'Day streak' : 'Day streak')),
-      weak.length ? h('p', { class: 'pp-weak' }, h('b', {}, 'Work on: '), weak.map((w) => `${w.lesson} (${w.percent}%)`).join(' · ')) : null);
+    const weak = (summary?.weakLessons || []).filter((w) => w.subject === ui.subject);
+    const hero = h('section', { class: `pp-hero subject hero-${ui.subject.toLowerCase().replace(/[^a-z]+/g, '')}` },
+      h('div', { class: 'pp-hero-art' }, subjectArt(ui.subject)),
+      h('div', { class: 'pp-hero-text' },
+        h('small', {}, 'PAST PAPERS'), h('h1', {}, ui.subject), h('p', { class: 'motto' }, MOTTOS[ui.subject] || 'Small steps every day.'),
+        h('div', { class: 'pp-stats' },
+          stat(`${mine?.papersDone || 0} / ${forSubject.length}`, 'Papers done'),
+          stat(`${mine?.averageDone || 0}%`, 'Average done'),
+          stat(`${mine?.hours || 0} h`, 'Hours worked')),
+        weak.length ? h('p', { class: 'pp-weak' }, h('b', {}, 'Work on: '), weak.map((w) => `${w.lesson} (${w.percent}%)`).join(' \u00b7 ')) : null));
 
-    const pill = (active, text, onclick, extra = '') => h('button', { type: 'button', class: `pp-pill${active ? ' on' : ''} ${extra}`, 'aria-pressed': String(active), onclick }, text);
-    const subjects = h('div', { class: 'pp-pills', role: 'group', 'aria-label': 'Subject' },
-      SUBJECTS.map(([name, icon]) => {
-        const count = papers.filter((p) => p.subject === name).length;
-        return pill(ui.subject === name, [icon, ` ${name}`, count ? h('i', { class: 'pp-count' }, count) : null], () => { ui.subject = name; ui.year = ''; drawHome(); });
-      }));
-    const seg = (items, current, set, label) => h('div', { class: 'pp-seg', role: 'group', 'aria-label': label },
-      items.map(([v, t]) => h('button', { type: 'button', class: current === v ? 'on' : '', 'aria-pressed': String(current === v), onclick: () => { set(v); drawHome(); } }, t)));
-    const yearSel = h('select', { 'aria-label': 'Year', onchange: (e) => { ui.year = e.target.value; drawHome(); } },
-      h('option', { value: '' }, 'All years'), years.map((y) => h('option', { value: String(y), selected: String(y) === ui.year }, y)));
-    const lessonSel = h('select', { 'aria-label': 'Lesson', onchange: (e) => { ui.lesson = e.target.value; drawHome(); } },
-      lessons.map((l) => h('option', { value: l, selected: l === ui.lesson }, l)));
+    const medium = mediums.length > 1 ? h('div', { class: 'pp-seg', role: 'group', 'aria-label': 'Medium' },
+      mediums.map((m) => h('button', { type: 'button', class: ui.medium === m ? 'on' : '', 'aria-pressed': String(ui.medium === m), onclick: () => { ui.medium = m; drawHome(); } }, m))) : null;
 
-    const controls = h('section', { class: 'pp-card' },
-      h('h2', {}, '1. Subject'), subjects,
-      h('div', { class: 'pp-controls' },
-        h('div', {}, h('label', {}, 'Medium'), seg(MEDIUMS.map((m) => [m, m]), ui.medium, (v) => { ui.medium = v; }, 'Medium')),
-        h('div', {}, h('label', {}, 'Practice'), seg([['full', 'Full paper'], ['lesson', 'By lesson']], ui.mode, (v) => { ui.mode = v; }, 'Practice mode')),
-        h('div', {}, h('label', {}, 'Year'), yearSel),
-        ui.mode === 'lesson' ? h('div', {}, h('label', {}, 'Lesson'), lessonSel) : null));
+    const cards = shown.map((p) => {
+      const m = byPaper[p.id];
+      return h('li', { class: `pp-paper${m?.done === 100 ? ' complete' : ''}` },
+        h('div', { class: 'pp-year' }, p.year, m?.done === 100 ? h('span', { class: 'pp-tick', title: 'All correct' }, '\u2713') : null, h('small', {}, `${p.questionCount} questions`)),
+        h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
+        h('div', { class: 'pp-go' },
+          h('button', { type: 'button', class: 'pp-btn', onclick: () => begin(p) }, 'MCQ'),
+          h('button', { type: 'button', class: 'pp-btn ghost', disabled: true, title: 'Coming soon' }, 'Essay')));
+    });
+    const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
+      : cards.length ? h('ul', { class: 'pp-grid' }, cards)
+        : h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, `No ${ui.subject} papers have been added yet.`));
 
-    const rows = shown.map((p) => h('li', { class: 'pp-row' },
-      h('div', { class: 'pp-year' }, p.year),
-      h('div', { class: 'pp-info' },
-        h('b', {}, `${p.year} A/L ${p.subject}`),
-        h('span', {}, `${p.medium} · ${p.questionCount} questions · ${p.lessons.length} lessons`)),
-      h('div', { class: 'pp-go' },
-        h('button', { type: 'button', class: 'pp-btn', onclick: () => begin(p) }, ui.mode === 'lesson' ? `Practice ${ui.lesson || 'lesson'}` : 'Start MCQ'),
-        h('button', { type: 'button', class: 'pp-btn ghost', disabled: true, title: 'Coming soon' }, 'Essay · soon'))));
-    const list = h('section', { class: 'pp-card' }, h('h2', {}, '2. Choose a paper'),
-      loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
-        : rows.length ? h('ul', { class: 'pp-list' }, rows)
-          : h('p', { class: 'muted' }, forSubject.length ? 'No paper matches these filters.' : `No ${ui.subject} papers have been added yet.`));
-
-    root.replaceChildren(h('div', { class: 'pp' }, head, controls, list));
+    root.replaceChildren(h('div', { class: 'pp' }, hero, medium, list));
   }
 
   // ---------------------------------------------------------------- 5 second countdown with a motivation line
