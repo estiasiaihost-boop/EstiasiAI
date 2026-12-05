@@ -6,7 +6,14 @@ const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const safeLink = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; } };
 
-export function renderDashboard(root, { session, config, name }) {
+// Width is set through the CSS object model: a style="" attribute would be blocked by our strict CSP.
+function alignBar(percent) {
+  const fill = h('i', {});
+  fill.style.width = `${percent}%`;
+  return h('div', { class: 'alignbar', role: 'img', 'aria-label': `${percent} percent of finished time was on your goal` }, fill);
+}
+
+export function renderDashboard(root, { session, config, name, goalText = '', view = 'task' }) {
   const today = localDate();
   let days = 14;
   let timerId = null;
@@ -59,13 +66,16 @@ export function renderDashboard(root, { session, config, name }) {
       if (status !== 200) throw new Error('Could not delete the task.');
       await refresh();
     }));
+    const goalBtn = t.onGoal === null || t.onGoal === undefined ? null
+      : h('button', { type: 'button', class: `mini goalchip${t.onGoal ? ' on' : ''}`, 'aria-pressed': String(t.onGoal), title: 'Does this task help your goal?',
+        onclick: () => patch(t.id, { onGoal: !t.onGoal }) }, t.onGoal ? 'On my goal' : 'Not my goal');
     const actions = t.status === 'pending'
       ? [h('button', { type: 'button', class: 'mini good', onclick: () => patch(t.id, { status: 'done' }) }, 'Done'),
          h('button', { type: 'button', class: 'mini', onclick: () => patch(t.id, { status: 'missed' }) }, 'Missed')]
       : [h('button', { type: 'button', class: 'mini', onclick: () => patch(t.id, { status: 'pending' }) }, 'Undo')];
     return h('li', { class: `task ${t.status}` },
       h('div', { class: 'tmain' }, h('span', { class: 'ttitle' }, t.title), h('span', { class: 'tmeta' }, `${duration(t.minutes)} · ${t.status}`)),
-      h('div', { class: 'tactions' }, cat, actions, del));
+      h('div', { class: 'tactions' }, goalBtn, cat, actions, del));
   }
   let taskSeq = 0;
   let statSeq = 0; // a slow older answer must not overwrite a newer one
@@ -87,7 +97,17 @@ export function renderDashboard(root, { session, config, name }) {
     const { status, data } = await session.call('GET', `/api/stats?${q(`days=${days}`)}`);
     if (my !== statSeq) return;
     if (status !== 200) throw new Error('Could not load your graphs.');
+    const ga = data.goalAlignment;
     graphs.replaceChildren(
+      h('section', { class: 'card wide align' },
+        h('h2', {}, 'Are your days moving you toward your goal?'),
+        ga.percent === null
+          ? h('p', { class: 'muted' }, goalText ? 'Finish a task to see how much of your time goes toward your goal.' : 'Add a goal to see how your time lines up with it.')
+          : h('div', { class: 'alignrow' },
+            h('div', { class: 'alignnum' }, h('b', {}, `${ga.percent}%`), h('span', {}, ' of your finished time')),
+            alignBar(ga.percent),
+            h('p', { class: 'muted' }, `${duration(ga.goalMinutes)} on your goal, ${duration(ga.otherMinutes)} on other things in the last ${days} days.`)),
+        goalText ? h('p', { class: 'muted' }, `Your goal: ${goalText}`) : null),
       h('section', { class: 'card wide' }, h('h2', {}, 'Tasks completed per day'), barChart(data.perDay),
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw done' }), 'Done'), h('span', {}, h('i', { class: 'sw missed' }), 'Missed'))),
       h('section', { class: 'card' }, h('h2', {}, 'Time by category'), categoryBars(data.timeByCategory)),
@@ -101,8 +121,8 @@ export function renderDashboard(root, { session, config, name }) {
   posts.append(postList);
   async function loadPosts() {
     const { status, data } = await session.call('GET', `/api/posts/my-feed?${q()}`);
-    if (status !== 200 || !data.posts?.length) { posts.hidden = true; return; }
     posts.hidden = false;
+    if (status !== 200 || !data.posts?.length) { postList.replaceChildren(h('li', { class: 'muted' }, 'No posts right now.')); return; }
     postList.replaceChildren(...data.posts.map((p) => {
       const link = safeLink(p.contactLink);
       return h('li', { class: 'post' },
@@ -131,14 +151,14 @@ export function renderDashboard(root, { session, config, name }) {
 
   async function refresh() { await Promise.all([loadTasks(), loadStats()]); }
 
-  root.replaceChildren(
-    h('div', { class: 'dash' },
-      h('section', { class: 'card wide' }, h('h1', {}, `Hi ${name.split(' ')[0]}`), h('p', { class: 'muted' }, `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`), errorBox),
-      h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm),
-      h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list),
-      timer, posts,
-      h('div', { class: 'wide rangebar' }, h('h2', {}, 'Your progress'), h('div', { class: 'ranges' }, rangeBtns)),
-      graphs));
-  guard(refresh);
-  guard(loadPosts);
+  const greeting = h('section', { class: 'card wide' }, h('h1', {}, view === 'analyze' ? 'Analyze' : view === 'post' ? 'Posts' : `Hi ${name.split(' ')[0]}`),
+    h('p', { class: 'muted' }, `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`), errorBox);
+  const parts = {
+    task: [greeting, h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm), h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list), timer],
+    post: [greeting, posts],
+    analyze: [greeting, h('div', { class: 'wide rangebar' }, h('h2', {}, 'Your progress'), h('div', { class: 'ranges' }, rangeBtns)), graphs],
+  }[view];
+  root.replaceChildren(h('div', { class: 'dash' }, ...parts));
+  if (view !== 'post') guard(refresh);
+  if (view === 'post') guard(loadPosts);
 }
