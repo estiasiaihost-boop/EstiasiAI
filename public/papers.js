@@ -1,200 +1,324 @@
-// Past papers (MCQ first): import validation, hiding answers from students, marking, and progress numbers.
-// The correct answers live only on the server. The browser gets them only after submitting or pressing "See answer".
-import { addDays } from './tasks.js';
-import { clean, err } from './validate.js';
+// Past Papers (MCQ): choose a paper -> 5 second countdown -> exam -> results -> review.
+// Answers stay on the server until the student submits or presses "See answer". All text goes in as text nodes.
+import { h } from './dom.js';
+import { QUOTES } from './quotes.js';
+import { subjectArt } from './art.js';
 
-/** Question text keeps its line breaks (A - ..., B - ... lines) and loses a leading "12. " because the app shows the number itself. */
-function cleanQuestion(value, max) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
-    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n')
-    .replace(/^\d{1,3}[.)]\s+/, '').slice(0, max);
-}
-
-export const MEDIUMS = ['English', 'Sinhala', 'Tamil'];
-export const PAPER_LIMITS = { maxQuestions: 100, textMax: 1200, optionMax: 400, explainMax: 1500, lessonMax: 60, subjectMax: 40 };
-
-const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-export const paperId = ({ subject, year, medium, type }) => `${slug(subject)}-${year}-${slug(medium)}-${type}`;
-
-/**
- * Import format (answer is 1 to 5, the same way a paper's answer sheet numbers it):
- * { year, subject, medium, type: "mcq", questions: [{ text, options: [5 strings], answer: 1-5, lesson, explanation }] }
- */
-export function validatePaperImport(body) {
-  const b = body && typeof body === 'object' ? body : {};
-  const errors = [];
-  const year = Number(b.year);
-  if (!Number.isInteger(year) || year < 1990 || year > 2100) errors.push(err('year', 'Year must be a number like 2024.'));
-  const subject = clean(b.subject, PAPER_LIMITS.subjectMax);
-  if (!subject) errors.push(err('subject', 'Subject is required.'));
-  if (!MEDIUMS.includes(b.medium)) errors.push(err('medium', `Medium must be one of: ${MEDIUMS.join(', ')}.`));
-  if (b.type !== 'mcq') errors.push(err('type', 'Only "mcq" papers are supported for now.'));
-  const list = Array.isArray(b.questions) ? b.questions : [];
-  if (!list.length || list.length > PAPER_LIMITS.maxQuestions) errors.push(err('questions', `Add 1 to ${PAPER_LIMITS.maxQuestions} questions.`));
-
-  const questions = [];
-  list.slice(0, PAPER_LIMITS.maxQuestions).forEach((q, i) => {
-    const n = i + 1;
-    const text = cleanQuestion(q?.text, PAPER_LIMITS.textMax);
-    const options = Array.isArray(q?.options) ? q.options.map((o) => clean(o, PAPER_LIMITS.optionMax)) : [];
-    const lesson = clean(q?.lesson, PAPER_LIMITS.lessonMax);
-    const answer = Number(q?.answer);
-    const problems = [];
-    if (!text) problems.push('question text is missing');
-    if (options.length < 2 || options.length > 5 || options.some((o) => !o)) problems.push('needs 2 to 5 non-empty options');
-    else if (!Number.isInteger(answer) || answer < 1 || answer > options.length) problems.push(`answer must be 1 to ${options.length}`);
-    if (!lesson) problems.push('lesson is missing');
-    if (problems.length) errors.push(err(`questions.${n}`, `Question ${n}: ${problems.join(', ')}.`));
-    else questions.push({ number: n, text, options, answer: answer - 1, lesson, explanation: clean(q.explanation, PAPER_LIMITS.explainMax) || '' });
-  });
-  if (errors.length) return { errors, value: null };
-  const base = { year, subject, medium: b.medium, type: 'mcq' };
-  return { errors, value: { paper: { id: paperId(base), ...base, questionCount: questions.length, lessons: [...new Set(questions.map((q) => q.lesson))] }, questions } };
-}
-
-/** What a student may see before answering: no correct answer, no explanation. */
-export const publicQuestion = (q) => ({ id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, paperId: q.paperId });
-
-/** 144 seconds per question (a 50 question paper = 2 hours). */
-export const SECONDS_PER_QUESTION = 144;
-
-/**
- * answers: { [questionId]: 1..5 }. subset: optional list of question ids (used by "retry incorrect").
- * Returns the score, the lesson table and a full review (the answers are shown now, after submitting).
- */
-export function markMcq(questions, answers, subset = null) {
-  const picked = subset ? questions.filter((q) => subset.includes(q.id)) : questions;
-  const given = answers && typeof answers === 'object' ? answers : {};
-  const review = picked.map((q) => {
-    const a = given[q.id];
-    const yourAnswer = Number.isInteger(a) && a >= 1 && a <= q.options.length ? a - 1 : null;
-    return {
-      id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, explanation: q.explanation,
-      yourAnswer, correctAnswer: q.answer, isCorrect: yourAnswer === q.answer,
-    };
-  });
-  const correct = review.filter((r) => r.isCorrect).length;
-  const unanswered = review.filter((r) => r.yourAnswer === null).length;
-  const lessons = new Map();
-  for (const r of review) {
-    const l = lessons.get(r.lesson) || { lesson: r.lesson, total: 0, correct: 0 };
-    l.total += 1;
-    if (r.isCorrect) l.correct += 1;
-    lessons.set(r.lesson, l);
-  }
-  const byLesson = [...lessons.values()].map((l) => ({ ...l, percent: Math.round((l.correct / l.total) * 100) })).sort((a, b) => a.percent - b.percent);
-  return {
-    total: review.length, correct, wrong: review.length - correct - unanswered, unanswered,
-    percent: review.length ? Math.round((correct / review.length) * 100) : 0,
-    byLesson, review,
-  };
-}
-
-export function validateSubmission(body, questionIds) {
-  const b = body && typeof body === 'object' ? body : {};
-  const known = new Set(questionIds);
-  const answers = {};
-  if (b.answers && typeof b.answers === 'object') {
-    for (const [id, v] of Object.entries(b.answers)) {
-      if (!known.has(id)) return { error: 'unknown_question' };
-      if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= 5)) return { error: 'bad_answer' };
-      if (v !== null) answers[id] = v;
-    }
-  }
-  let subset = null;
-  if (b.questionIds !== undefined) {
-    if (!Array.isArray(b.questionIds) || !b.questionIds.length || b.questionIds.some((id) => !known.has(id))) return { error: 'unknown_question' };
-    subset = [...new Set(b.questionIds)];
-  }
-  const seconds = Number.isInteger(b.seconds) && b.seconds >= 0 && b.seconds <= 24 * 3600 ? b.seconds : null;
-  return { answers, subset, seconds };
-}
-
-/** Numbers for the student home: papers done, average, day streak and the three weakest lessons. */
-export function summarizeAttempts(attempts, today) {
-  const full = attempts;
-  const avg = full.length ? Math.round(full.reduce((s, a) => s + a.percent, 0) / full.length) : null;
-  const days = new Set(attempts.map((a) => a.date));
-  let streak = 0;
-  let cursor = days.has(today) ? today : addDays(today, -1);
-  while (days.has(cursor)) { streak += 1; cursor = addDays(cursor, -1); }
-  const lessons = new Map();
-  for (const a of attempts) {
-    for (const l of a.byLesson || []) {
-      const key = `${a.subject}|${l.lesson}`;
-      const x = lessons.get(key) || { subject: a.subject, lesson: l.lesson, total: 0, correct: 0 };
-      x.total += l.total; x.correct += l.correct;
-      lessons.set(key, x);
-    }
-  }
-  const weakLessons = [...lessons.values()].filter((l) => l.total >= 3)
-    .map((l) => ({ ...l, percent: Math.round((l.correct / l.total) * 100) }))
-    .sort((a, b) => a.percent - b.percent).slice(0, 3);
-  // Per paper and per subject, for the subject page (mark = last score, done = best score so far).
-  const byPaper = {};
-  const bySubject = {};
-  for (const a of [...attempts].filter((x) => x.paperId).sort((x, y) => String(x.createdAt || x.date).localeCompare(String(y.createdAt || y.date)))) {
-    const p = byPaper[a.paperId] || { attempts: 0, mark: 0, done: 0 };
-    p.attempts += 1; p.mark = a.percent; p.done = Math.max(p.done, a.percent);
-    byPaper[a.paperId] = p;
-    const s = bySubject[a.subject] || { attempts: 0, seconds: 0, papers: new Set(), sum: 0 };
-    s.attempts += 1; s.seconds += a.seconds || 0; s.papers.add(a.paperId); s.sum += a.percent;
-    bySubject[a.subject] = s;
-  }
-  for (const a of attempts.filter((x) => !x.paperId)) { // lesson quizzes: only the time counts here
-    const s = bySubject[a.subject] || { attempts: 0, seconds: 0, papers: new Set(), sum: 0 };
-    s.seconds += a.seconds || 0;
-    bySubject[a.subject] = s;
-  }
-  const subjects = {};
-  for (const [name, s] of Object.entries(bySubject)) {
-    const best = [...s.papers].map((id) => byPaper[id].done);
-    subjects[name] = { attempts: s.attempts, papersDone: s.papers.size, averageDone: best.length ? Math.round(best.reduce((x, y) => x + y, 0) / best.length) : 0, hours: Math.round((s.seconds / 3600) * 10) / 10 };
-  }
-  return { attempts: attempts.length, averagePercent: avg, streakDays: streak, weakLessons, byPaper, bySubject: subjects };
-}
-
-/**
- * Done % of a paper = questions answered correctly (in ANY mode, year or lesson) / questions in the paper.
- * Replaces the "best score" numbers of the summary and the subject averages with these.
- */
-export function applyProgress(summary, papers, progress) {
-  const correctBy = new Map();
-  for (const x of progress) if (x.status === 'correct') correctBy.set(x.paperId, (correctBy.get(x.paperId) || 0) + 1);
-  const byPaper = { ...summary.byPaper };
-  const perSubject = new Map();
-  for (const p of papers) {
-    const done = p.questionCount ? Math.round(((correctBy.get(p.id) || 0) / p.questionCount) * 100) : 0;
-    const old = byPaper[p.id];
-    if (old || done) byPaper[p.id] = { attempts: old?.attempts || 0, mark: old ? old.mark : null, done };
-    const list = perSubject.get(p.subject) || [];
-    list.push(done); perSubject.set(p.subject, list);
-  }
-  const bySubject = { ...summary.bySubject };
-  for (const [name, list] of perSubject) {
-    const cur = bySubject[name] || { attempts: 0, papersDone: 0, hours: 0 };
-    bySubject[name] = { ...cur, averageDone: Math.round(list.reduce((x, y) => x + y, 0) / list.length) };
-  }
-  return { ...summary, byPaper, bySubject };
-}
-
-/** Lessons of one subject across all its papers, with this student's correct / wrong counts. */
-export function lessonTable(questions, progress) {
-  const status = new Map(progress.map((x) => [x.questionId, x.status]));
-  const lessons = new Map();
-  for (const q of questions) {
-    const l = lessons.get(q.lesson) || { lesson: q.lesson, total: 0, correct: 0, wrong: 0 };
-    l.total += 1;
-    if (status.get(q.id) === 'correct') l.correct += 1;
-    else if (status.get(q.id) === 'wrong') l.wrong += 1;
-    lessons.set(q.lesson, l);
-  }
-  return [...lessons.values()].map((l) => ({ ...l, percent: l.total ? Math.round((l.correct / l.total) * 100) : 0 })).sort((a, b) => a.lesson.localeCompare(b.lesson));
-}
-
-/** Progress rows to save after marking: a correct answer sticks; a wrong one is only noted if the question was never right. */
-export const progressEntries = (review, questions) => {
-  const byId = new Map(questions.map((q) => [q.id, q]));
-  return review.filter((r) => r.yourAnswer !== null).map((r) => ({ questionId: r.id, paperId: byId.get(r.id).paperId, lesson: r.lesson, correct: r.isCorrect }));
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, ...kids) => {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  for (const kid of kids) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
 };
+const pad = (n) => String(n).padStart(2, '0');
+const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const clock = (s) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const MOTTOS = {
+  Biology: 'One Gen Z can make the future.',
+  Physics: 'Understand the universe, one law at a time.',
+  Chemistry: 'Everything is made of something. Learn what.',
+  'Combined Maths': 'Maths is the universal language.',
+  SFT: 'Build things that work.',
+  ET: 'Power the future.',
+  ICT: 'Think in logic. Build in code.',
+  Accounting: 'Every number tells a story.',
+  'Business Studies': 'Great businesses start with great students.',
+  Economics: 'Understand how the world chooses.',
+};
+const MEDIUMS = ['English', 'Sinhala', 'Tamil'];
+const COUNTDOWN = 5;
+
+/** Returns a cleanup function (stops timers and key listeners) for when the student leaves this tab. */
+export function renderPapers(root, { session, subject = 'Biology', view = 'papers' }) {
+  const today = localDate();
+  const timers = new Set();
+  let keyHandler = null;
+  const every = (fn, ms) => { const id = setInterval(fn, ms); timers.add(id); return id; };
+  const stopTimers = () => { timers.forEach(clearInterval); timers.clear(); if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; } };
+  const call = async (method, path, body) => {
+    const { status, data } = await session.call(method, path, body);
+    if (status >= 400 || !data?.ok) throw new Error(status === 401 ? 'Please log in again.' : status === 404 ? 'That paper was not found.' : 'Something went wrong. Please try again.');
+    return data;
+  };
+
+  const ui = { subject, medium: 'English', year: '', mode: 'full', lesson: '' };
+  let papers = [];
+  let summary = null;
+  let loadError = '';
+  let seq = 0; // a slow old answer must not draw over the screen the student is on now
+
+  // ---------------------------------------------------------------- home
+  async function home() {
+    stopTimers();
+    if (view === 'lessons') return lessonsHome();
+    const my = ++seq;
+    root.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Loading papers...')));
+    try {
+      const [p, s] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`)]);
+      if (my !== seq) return;
+      papers = p.papers; summary = s; loadError = '';
+    } catch (e) { if (my !== seq) return; loadError = e.message; }
+    drawHome();
+  }
+
+  function miniRing(percent, label, empty, gold = false) {
+    const R = 26; const C = 2 * Math.PI * R;
+    const arc = svg('circle', { cx: 32, cy: 32, r: R, class: gold ? 'mr-fill gold' : 'mr-fill', 'stroke-dasharray': `${(C * percent) / 100} ${C}`, transform: 'rotate(-90 32 32)', 'stroke-linecap': 'round' });
+    const t = svg('text', { x: 32, y: 37, 'text-anchor': 'middle', class: 'mr-num' }, empty ? '-' : `${percent}%`);
+    return h('div', { class: 'pp-mr' }, svg('svg', { viewBox: '0 0 64 64', class: 'mr', role: 'img', 'aria-label': `${label} ${empty ? 'none yet' : `${percent} percent`}` }, svg('circle', { cx: 32, cy: 32, r: R, class: 'mr-track' }), arc, t), h('span', {}, label));
+  }
+
+  function drawHome() {
+    const forSubject = papers.filter((p) => p.subject === ui.subject);
+    const mediums = [...new Set(forSubject.map((p) => p.medium))];
+    if (mediums.length && !mediums.includes(ui.medium)) ui.medium = mediums.includes('English') ? 'English' : mediums[0];
+    const shown = forSubject.filter((p) => p.medium === ui.medium).sort((x, y) => y.year - x.year);
+    const mine = summary?.bySubject?.[ui.subject];
+    const byPaper = summary?.byPaper || {};
+
+    const stat = (n, label) => h('div', { class: 'pp-stat' }, h('b', {}, n), h('span', {}, label));
+    const weak = (summary?.weakLessons || []).filter((w) => w.subject === ui.subject);
+    const hero = h('section', { class: `pp-hero subject hero-${ui.subject.toLowerCase().replace(/[^a-z]+/g, '')}` },
+      h('div', { class: 'pp-hero-art' }, subjectArt(ui.subject)),
+      h('div', { class: 'pp-hero-text' },
+        h('small', {}, 'PAST PAPERS'), h('h1', {}, ui.subject), h('p', { class: 'motto' }, MOTTOS[ui.subject] || 'Small steps every day.'),
+        h('div', { class: 'pp-stats' },
+          stat(`${mine?.papersDone || 0} / ${forSubject.length}`, 'Papers done'),
+          stat(`${mine?.averageDone || 0}%`, 'Average done'),
+          stat(`${mine?.hours || 0} h`, 'Hours worked')),
+        weak.length ? h('p', { class: 'pp-weak' }, h('b', {}, 'Work on: '), weak.map((w) => `${w.lesson} (${w.percent}%)`).join(' \u00b7 ')) : null));
+
+    const medium = mediums.length > 1 ? h('div', { class: 'pp-seg', role: 'group', 'aria-label': 'Medium' },
+      mediums.map((m) => h('button', { type: 'button', class: ui.medium === m ? 'on' : '', 'aria-pressed': String(ui.medium === m), onclick: () => { ui.medium = m; drawHome(); } }, m))) : null;
+
+    const cards = shown.map((p) => {
+      const m = byPaper[p.id];
+      return h('li', { class: `pp-paper${m?.done === 100 ? ' complete' : ''}` },
+        h('div', { class: 'pp-year' }, p.year, m?.done === 100 ? h('span', { class: 'pp-tick', title: 'All correct' }, '\u2713') : null, h('small', {}, `${p.questionCount} questions`)),
+        h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
+        h('div', { class: 'pp-go' },
+          h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ'),
+          h('button', { type: 'button', class: 'pp-btn ghost', disabled: true, title: 'Coming soon' }, 'Essay')));
+    });
+    const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
+      : cards.length ? h('ul', { class: 'pp-grid' }, cards)
+        : h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, `No ${ui.subject} papers have been added yet.`));
+
+    root.replaceChildren(h('div', { class: 'pp' }, hero, medium, list));
+  }
+
+  // ---------------------------------------------------------------- lesson by lesson
+  async function lessonsHome() {
+    const my = ++seq;
+    root.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Loading lessons...')));
+    let rows = []; let err = '';
+    try { rows = (await call('GET', `/api/lessons?subject=${encodeURIComponent(ui.subject)}`)).lessons; } catch (e) { err = e.message; }
+    if (my !== seq) return;
+    const done = rows.reduce((n, l) => n + l.correct, 0); const total = rows.reduce((n, l) => n + l.total, 0);
+    const hero = h('section', { class: `pp-hero subject hero-${ui.subject.toLowerCase().replace(/[^a-z]+/g, '')}` },
+      h('div', { class: 'pp-hero-art' }, subjectArt(ui.subject)),
+      h('div', { class: 'pp-hero-text' }, h('small', {}, 'LESSON BY LESSON'), h('h1', {}, ui.subject), h('p', { class: 'motto' }, MOTTOS[ui.subject] || 'Small steps every day.'),
+        h('div', { class: 'pp-stats' },
+          h('div', { class: 'pp-stat' }, h('b', {}, rows.length), h('span', {}, 'Lessons')),
+          h('div', { class: 'pp-stat' }, h('b', {}, `${done} / ${total}`), h('span', {}, 'Questions correct')))));
+    const cards = rows.map((l) => h('li', { class: 'pp-paper' },
+      h('div', { class: 'pp-lname' }, l.lesson),
+      h('div', { class: 'pp-rings' }, miniRing(l.percent, 'Correct'), h('div', { class: 'pp-mr' }, h('b', { class: 'pp-n' }, `${l.correct}/${l.total}`), h('span', {}, 'Questions'))),
+      h('div', { class: 'pp-go' },
+        h('button', { type: 'button', class: 'pp-btn', onclick: () => startLesson(l, 'full') }, 'Full quiz'),
+        h('button', { type: 'button', class: 'pp-btn ghost', disabled: !l.wrong, title: l.wrong ? '' : 'No wrong answers yet', onclick: () => startLesson(l, 'wrong') }, l.wrong ? `Wrong quiz (${l.wrong})` : 'Wrong quiz'))));
+    root.replaceChildren(h('div', { class: 'pp' }, hero,
+      err ? h('div', { class: 'error', role: 'alert' }, err)
+        : cards.length ? h('ul', { class: 'pp-grid' }, cards)
+          : h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, `No ${ui.subject} questions have been added yet.`))));
+  }
+  function startLesson(l, mode) {
+    begin({
+      paper: { id: null, subject: ui.subject, questionCount: 0 }, title: `${ui.subject} \u00b7 ${l.lesson}${mode === 'wrong' ? ' (wrong quiz)' : ''}`,
+      url: `/api/lessons/quiz?subject=${encodeURIComponent(ui.subject)}&lesson=${encodeURIComponent(l.lesson)}&mode=${mode}`,
+      lessonCtx: { subject: ui.subject, lesson: l.lesson, mode },
+    });
+  }
+
+  // ---------------------------------------------------------------- 5 second countdown with a motivation line
+  function begin({ paper, title, url, lessonCtx = null }) {
+    stopTimers();
+    let left = COUNTDOWN;
+    let loaded = null; let failed = '';
+    call('GET', url).then((d) => { loaded = d; }, (e) => { failed = e.message; });
+
+    const R = 52; const C = 2 * Math.PI * R;
+    const arc = svg('circle', { cx: 60, cy: 60, r: R, class: 'pp-ring-fill', 'stroke-dasharray': `${C} ${C}`, transform: 'rotate(-90 60 60)', 'stroke-linecap': 'round' });
+    const num = svg('text', { x: 60, y: 74, 'text-anchor': 'middle', class: 'pp-ring-num' }, left);
+    const ring = svg('svg', { viewBox: '0 0 120 120', class: 'pp-ring', role: 'img', 'aria-label': 'Starting soon' }, svg('circle', { cx: 60, cy: 60, r: R, class: 'pp-ring-track' }), arc, num);
+    const note = h('p', { class: 'muted', role: 'status' }, '');
+    const go = () => {
+      if (failed) { note.textContent = failed; return; }
+      if (!loaded) { note.textContent = 'Getting your questions...'; return; }
+      const qs = loaded.questions;
+      if (!qs.length) { note.textContent = 'There are no questions here.'; return; }
+      stopTimers();
+      exam({ paper, title, questions: qs, retry: false, limit: loaded.seconds || qs.length * 144, correctIds: loaded.correctIds || [], lessonCtx });
+    };
+    const draw = () => { num.textContent = String(left); arc.setAttribute('stroke-dasharray', `${C * (left / COUNTDOWN)} ${C}`); };
+    draw();
+    every(() => { left -= 1; if (left <= 0) { left = 0; draw(); go(); if (!failed && !loaded) return; } else draw(); }, 1000);
+    root.replaceChildren(h('div', { class: 'pp' }, h('section', { class: 'pp-card pp-count-screen' },
+      h('p', { class: 'muted' }, `${title} \u00b7 MCQ`), h('h2', {}, 'Get ready'), ring,
+      h('blockquote', {}, QUOTES[Math.floor(Math.random() * QUOTES.length)]), note,
+      h('div', { class: 'actions center' },
+        h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => { left = 0; draw(); go(); } }, 'Skip'),
+        h('button', { type: 'button', class: 'pp-btn ghost', onclick: home }, 'Cancel')))));
+  }
+
+  // ---------------------------------------------------------------- the exam
+  function exam({ paper, title, questions, retry, limit, correctIds = [], lessonCtx = null }) {
+    stopTimers();
+    const answers = {}; // questionId -> 1..5
+    const shownAnswer = new Map(); // questionId -> { correctAnswer, explanation }
+    let current = 0; let seconds = 0; let confirming = '';
+    let busy = false;
+    const total = limit || questions.length * 144; // 144 seconds per question
+    const already = new Set(correctIds);
+
+    // Counts down from the allowed time; after zero it counts the extra time in amber.
+    const timerEl = h('span', { class: 'pp-timer', role: 'timer' }, clock(total));
+    const tick = () => {
+      const over = seconds > total;
+      timerEl.textContent = over ? `+${clock(seconds - total)}` : clock(total - seconds);
+      timerEl.classList.toggle('over', over);
+    };
+    every(() => { seconds += 1; tick(); }, 1000);
+
+    const bar = h('i', {});
+    const barWrap = h('div', { class: 'pp-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': questions.length }, bar);
+    const meta = h('p', { class: 'muted' });
+    const body = h('div', {});
+    const nav = h('div', { class: 'pp-nav', role: 'group', 'aria-label': 'Question navigator' });
+    const errorBox = h('div', { class: 'error', role: 'alert', hidden: true });
+
+    const answeredCount = () => Object.keys(answers).length;
+
+    function draw() {
+      const q = questions[current];
+      const n = answeredCount();
+      bar.style.width = `${Math.round((n / questions.length) * 100)}%`;
+      barWrap.setAttribute('aria-valuenow', String(n));
+      meta.textContent = `Answered ${n} of ${questions.length}`;
+      const rev = shownAnswer.get(q.id);
+      const opts = q.options.map((text, i) => {
+        const cls = ['pp-opt'];
+        if (answers[q.id] === i + 1) cls.push('picked');
+        if (rev && rev.correctAnswer === i) cls.push('right');
+        else if (rev && answers[q.id] === i + 1) cls.push('wrong');
+        return h('button', { type: 'button', class: cls.join(' '), 'aria-pressed': String(answers[q.id] === i + 1), onclick: () => pick(i + 1) },
+          h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text));
+      });
+      const last = current === questions.length - 1;
+      body.replaceChildren(...[
+        h('section', { class: 'pp-card' },
+          h('div', { class: 'pp-qhead' }, h('span', { class: 'pp-tag' }, q.lesson), h('b', {}, `Question ${current + 1} of ${questions.length}${q.year ? ` \u00b7 ${q.year}` : ''}`), already.has(q.id) ? h('span', { class: 'pp-ok' }, '\u2713 Already correct') : null),
+          h('p', { class: 'pp-qtext' }, q.text),
+          h('div', { class: 'pp-opts' }, opts),
+          rev ? h('div', { class: 'pp-explain' }, h('b', {}, `Correct answer: ${LETTERS[rev.correctAnswer]}`), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
+          h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn ghost', onclick: reveal }, rev ? 'Answer shown' : 'See answer'))),
+        h('div', { class: 'pp-step' },
+          h('button', { type: 'button', class: 'pp-btn ghost', disabled: current === 0, onclick: () => go(current - 1) }, '← Previous'),
+          h('button', { type: 'button', class: 'pp-btn', onclick: () => (last ? finish() : go(current + 1)) }, last ? 'Finish paper' : 'Next →')),
+        confirming === 'finish' ? h('div', { class: 'pp-confirm', role: 'alert' },
+          h('p', {}, `${questions.length - n} question${questions.length - n === 1 ? '' : 's'} not answered yet. Finish anyway?`),
+          h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn', onclick: submit }, 'Yes, finish'), h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => { confirming = ''; draw(); } }, 'Keep going'))) : null,
+        confirming === 'leave' ? h('div', { class: 'pp-confirm', role: 'alert' },
+          h('p', {}, 'Leave this paper? Your answers will be lost.'),
+          h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn danger', onclick: home }, 'Leave'), h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => { confirming = ''; draw(); } }, 'Stay'))) : null].filter(Boolean));
+      nav.replaceChildren(...questions.map((x, i) => h('button', {
+        type: 'button', class: `pp-dot${answers[x.id] ? ' done' : ''}${already.has(x.id) ? ' ok' : ''}${i === current ? ' now' : ''}`, 'aria-label': `Question ${i + 1}${answers[x.id] ? ', answered' : ''}`, 'aria-current': i === current ? 'true' : null, onclick: () => go(i),
+      }, i + 1)));
+    }
+    const go = (i) => { current = Math.max(0, Math.min(questions.length - 1, i)); confirming = ''; draw(); };
+    const pick = (v) => { const q = questions[current]; answers[q.id] = v; draw(); };
+    async function reveal() {
+      const q = questions[current];
+      if (shownAnswer.has(q.id)) return;
+      errorBox.hidden = true;
+      try {
+        const d = await call('POST', `/api/papers/${encodeURIComponent(q.paperId || paper.id)}/reveal`, { questionId: q.id });
+        shownAnswer.set(q.id, { correctAnswer: d.correctAnswer, explanation: d.explanation });
+        draw();
+      } catch (e) { errorBox.textContent = e.message; errorBox.hidden = false; }
+    }
+    function finish() { if (answeredCount() < questions.length) { confirming = 'finish'; draw(); } else submit(); }
+    async function submit() {
+      if (busy) return;
+      busy = true; errorBox.hidden = true;
+      try {
+        const d = lessonCtx
+          ? await call('POST', '/api/lessons/submit', { ...lessonCtx, answers, seconds, today, questionIds: questions.map((q) => q.id) })
+          : await call('POST', `/api/papers/${encodeURIComponent(paper.id)}/submit`, {
+            answers, seconds, today, ...(retry || questions.length !== paper.questionCount ? { questionIds: questions.map((q) => q.id) } : {}),
+          });
+        stopTimers();
+        results({ paper, title, result: d, questions, seconds, lessonCtx, limit: total });
+      } catch (e) { errorBox.textContent = e.message; errorBox.hidden = false; confirming = ''; draw(); } finally { busy = false; }
+    }
+
+    keyHandler = (ev) => {
+      if (ev.target.closest?.('input, textarea, select')) return;
+      if (/^[1-5]$/.test(ev.key) && Number(ev.key) <= questions[current].options.length) pick(Number(ev.key));
+      else if (ev.key === 'ArrowRight') go(current + 1);
+      else if (ev.key === 'ArrowLeft') go(current - 1);
+    };
+    document.addEventListener('keydown', keyHandler);
+
+    root.replaceChildren(h('div', { class: 'pp pp-exam' },
+      h('div', { class: 'pp-top' },
+        h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => { confirming = 'leave'; draw(); } }, '← Leave'),
+        h('b', { class: 'pp-title' }, `${title}${retry ? ' · retry' : ''}`), timerEl),
+      barWrap, meta, errorBox, nav, body));
+    draw(); tick();
+  }
+
+  // ---------------------------------------------------------------- results and review
+  function results({ paper, title, result, questions, seconds, lessonCtx = null, limit }) {
+    stopTimers();
+    const retryIds = result.review.filter((r) => !r.isCorrect).map((r) => r.id);
+    const weakest = result.byLesson.find((l) => l.percent < 100);
+    const lessonRows = result.byLesson.map((l) => {
+      const fill = h('i', {}); fill.style.width = `${l.percent}%`;
+      return h('li', { class: 'pp-lrow' }, h('div', { class: 'pp-lhead' }, h('b', {}, l.lesson), h('span', {}, `${l.correct}/${l.total} · ${l.percent}%`)), h('div', { class: 'pp-bar slim' }, fill));
+    });
+    const stat = (n, label) => h('div', { class: 'pp-stat dark' }, h('b', {}, n), h('span', {}, label));
+    root.replaceChildren(h('div', { class: 'pp' },
+      h('section', { class: 'pp-card pp-score' },
+        h('p', { class: 'muted' }, `${title} · MCQ`), h('h2', {}, 'Paper completed'),
+        h('div', { class: 'pp-big' }, `${result.percent}%`),
+        h('div', { class: 'pp-stats center' }, stat(result.correct, 'Correct'), stat(result.wrong, 'Wrong'), stat(result.unanswered, 'Not answered'), stat(clock(seconds), limit && seconds > limit ? `Time (${clock(seconds - limit)} extra)` : 'Time')),
+        weakest ? h('p', { class: 'pp-weak' }, `Start with ${weakest.lesson}: ${weakest.percent}% this time.`) : h('p', { class: 'pp-weak' }, 'Perfect score. Try another paper!')),
+      h('section', { class: 'pp-card' }, h('h2', {}, 'Lesson performance'), h('ul', { class: 'pp-list' }, lessonRows)),
+      h('div', { class: 'pp-stack' },
+        h('button', { type: 'button', class: 'pp-btn', disabled: !retryIds.length, onclick: () => exam({ paper, title, questions: questions.filter((q) => retryIds.includes(q.id)), retry: true, lessonCtx }) },
+          retryIds.length ? `Retry ${retryIds.length} incorrect question${retryIds.length === 1 ? '' : 's'}` : 'Nothing to retry'),
+        h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => review({ paper, title, result, questions, seconds, lessonCtx, limit }) }, 'Review all answers'),
+        h('button', { type: 'button', class: 'pp-btn ghost', onclick: home }, lessonCtx ? 'Back to lessons' : 'Back to papers'))));
+  }
+
+  function review(ctx, only = 'all') {
+    const { result } = ctx;
+    const items = result.review.filter((r) => only === 'all' || !r.isCorrect);
+    const chip = (v, t) => h('button', { type: 'button', class: `pp-pill${only === v ? ' on' : ''}`, onclick: () => review(ctx, v) }, t);
+    root.replaceChildren(h('div', { class: 'pp' },
+      h('div', { class: 'pp-top' }, h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => results(ctx) }, '← Results'), h('b', { class: 'pp-title' }, 'Answer review')),
+      h('div', { class: 'pp-pills' }, chip('all', `All (${result.review.length})`), chip('wrong', `Wrong or blank (${result.review.filter((r) => !r.isCorrect).length})`)),
+      items.map((r) => h('section', { class: 'pp-card' },
+        h('div', { class: 'pp-qhead' }, h('span', { class: 'pp-tag' }, r.lesson), h('b', {}, `Question ${r.number}`), h('span', { class: r.isCorrect ? 'pp-ok' : 'pp-no' }, r.isCorrect ? 'Correct' : r.yourAnswer === null ? 'Not answered' : 'Wrong')),
+        h('p', { class: 'pp-qtext' }, r.text),
+        h('div', { class: 'pp-opts' }, r.options.map((text, i) => h('div', { class: `pp-opt static${i === r.correctAnswer ? ' right' : i === r.yourAnswer ? ' wrong' : ''}` },
+          h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text), i === r.yourAnswer ? h('em', {}, ' your answer') : null))),
+        r.explanation ? h('p', { class: 'pp-explain' }, r.explanation) : null))));
+  }
+
+  home();
+  return stopTimers;
+}
