@@ -49,6 +49,11 @@ export function createMemoryDb() {
         && (!year || p.year === Number(year)) && (!medium || p.medium === medium) && (!type || p.type === type))
         .sort((a, b) => b.year - a.year || a.subject.localeCompare(b.subject)).map(copy);
     },
+    async deletePaper(id) {
+      const had = papers.delete(id);
+      for (let i = paperQuestions.length - 1; i >= 0; i -= 1) if (paperQuestions[i].paperId === id) paperQuestions.splice(i, 1);
+      return had;
+    },
     async getPaper(id) { return copy(papers.get(id)) || null; },
     async listQuestions(paperId) { return paperQuestions.filter((q) => q.paperId === paperId).sort((a, b) => a.number - b.number).map(copy); },
     async saveAttempt(uid, attempt) { n += 1; attempts.push({ id: `a${n}`, uid, ...attempt }); return { id: `a${n}` }; },
