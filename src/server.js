@@ -1,4 +1,5 @@
 // Dependency-free Node server. It serves the quiz page and holds the OpenAI key (never sent to the browser).
+import { STREAMS } from './streams.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -127,6 +128,11 @@ export function createApp({
     return db;
   };
   const query = (req) => new URL(req.url, 'http://localhost').searchParams;
+  const needAdmin = (req) => {
+    const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
+    const real = Buffer.from(adminToken || '');
+    if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+  };
   const checkId = (id) => {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new HttpError(404, 'not_found');
     return id;
@@ -143,7 +149,15 @@ export function createApp({
     ['GET', '/api/me', false, async ({ req, res }) => {
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
-      return send(res, 200, { ok: true, name: doc?.profile?.name || user.name, hasProfile: Boolean(doc?.goalProfile), profile: doc?.profile || null, goal: doc?.goal || null });
+      return send(res, 200, { ok: true, name: doc?.profile?.name || user.name, hasProfile: Boolean(doc?.goalProfile), profile: doc?.profile || null, goal: doc?.goal || null, stream: doc?.stream || null, subjects: STREAMS[doc?.stream] || null });
+    }],
+
+    // The welcome question: which stream. It decides the three subjects in the menu.
+    ['POST', '/api/stream', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      if (typeof body.stream !== 'string' || !Object.hasOwn(STREAMS, body.stream)) return send(res, 400, { ok: false, error: 'bad_stream' });
+      await needDb().saveUser(user.uid, { stream: body.stream });
+      return send(res, 200, { ok: true, stream: body.stream, subjects: STREAMS[body.stream] });
     }],
 
     ['POST', '/api/classify', true, async ({ req, res, body }) => {
@@ -327,11 +341,21 @@ export function createApp({
       return send(res, 200, { ok: true, ...summarizeAttempts(await needDb().listAttempts(user.uid), today) });
     }],
 
+    // The owner sees every uploaded paper and can delete one (its questions go too; students' old scores stay).
+    ['GET', '/api/admin/papers', false, async ({ req, res }) => {
+      needAdmin(req);
+      return send(res, 200, { ok: true, papers: await needDb().listPapers({}) });
+    }],
+    ['DELETE', /^\/api\/admin\/papers\/([^/]+)$/, false, async ({ req, res, id }) => {
+      needAdmin(req);
+      const removed = await needDb().deletePaper(checkId(id));
+      if (!removed) throw new HttpError(404, 'not_found');
+      return send(res, 200, { ok: true, deleted: id });
+    }],
+
     // The owner uploads a paper as JSON (see data/sample-biology-2025.json). Same paper id = replaced.
     ['POST', '/api/admin/papers', 'big', async ({ req, res, body }) => {
-      const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
-      const real = Buffer.from(adminToken || '');
-      if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+      needAdmin(req);
       const v = validatePaperImport(body);
       if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
       return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
