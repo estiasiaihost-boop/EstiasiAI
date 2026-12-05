@@ -1,117 +1,164 @@
-// EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
+// The daily screen: add a task, tick it off, focus timer, sponsored posts and the four graphs.
 import { h } from './dom.js';
-import { renderDashboard } from './dashboard.js';
-import { renderPapers } from './papers.js';
-import { startQuiz, stopQuiz } from './quiz.js';
-import { createSession } from './session.js';
+import { barChart, cap, categoryBars, duration, ring, streak } from './charts.js';
 
-const app = document.getElementById('app');
-const who = document.getElementById('who');
-const tabsEl = document.getElementById('tabs');
-let leaveTab = () => {}; // stops the timers of the tab we are leaving
-let session = null;
-let config = null;
-let routeId = 0; // ignore answers that arrive after the person already moved on
+const pad = (n) => String(n).padStart(2, '0');
+const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const safeLink = (u) => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch { return null; } };
 
-function showError(message) {
-  app.replaceChildren(h('section', { class: 'card' }, h('h1', {}, 'EstiasiAI is not ready'), h('div', { class: 'error', role: 'alert' }, message)));
+// Width is set through the CSS object model: a style="" attribute would be blocked by our strict CSP.
+function alignBar(percent) {
+  const fill = h('i', {});
+  fill.style.width = `${percent}%`;
+  return h('div', { class: 'alignbar', role: 'img', 'aria-label': `${percent} percent of finished time was on your goal` }, fill);
 }
 
-function renderLogin() {
-  stopQuiz();
-  leaveTab();
-  tabsEl.hidden = true;
-  document.body.dataset.theme = '';
-  app.classList.remove('wide');
-  who.hidden = true;
-  const msg = h('div', { class: 'error', role: 'alert', hidden: true });
-  const fail = (e) => { msg.hidden = false; msg.textContent = e.message; };
-  const busy = (btn, fn) => async (ev) => {
-    ev?.preventDefault?.();
-    msg.hidden = true; btn.disabled = true;
-    try { await fn(); } catch (e) { fail(e); } finally { btn.disabled = false; }
-  };
+export function renderDashboard(root, { session, config, name, goalText = '', view = 'task' }) {
+  const today = localDate();
+  let days = 14;
+  let timerId = null;
 
-  if (session.mode === 'dev') {
-    const name = h('input', { type: 'text', name: 'devname', maxlength: 40, autocomplete: 'off', placeholder: 'any name, e.g. nimal' });
-    const go = h('button', { class: 'primary', type: 'submit' }, 'Continue');
-    const form = h('form', {}, h('label', {}, 'Test login (local testing only)'), name, h('div', { class: 'actions' }, go), msg);
-    form.addEventListener('submit', busy(go, () => session.loginEmail(name.value.trim())));
-    app.replaceChildren(h('section', { class: 'card' }, h('h1', {}, 'Welcome to EstiasiAI'),
-      h('p', { class: 'muted' }, 'This server is in test-login mode. Real login (Firebase) is switched on with FIREBASE_PROJECT_ID.'), form));
-    return;
-  }
+  const q = (extra) => `today=${today}${extra ? `&${extra}` : ''}`;
+  const errorBox = h('div', { class: 'error', role: 'alert', hidden: true });
+  const showError = (m) => { errorBox.hidden = !m; errorBox.textContent = m || ''; };
+  const guard = async (fn) => { try { showError(''); await fn(); } catch (e) { showError(e.message); } };
+  const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
 
-  let signingUp = false;
-  const email = h('input', { type: 'text', name: 'email', autocomplete: 'email', inputmode: 'email' });
-  const pw = h('input', { type: 'password', name: 'password', autocomplete: 'current-password' });
-  const submit = h('button', { class: 'primary', type: 'submit' }, 'Log in');
-  const toggle = h('button', { type: 'button', class: 'link' }, 'New here? Create an account');
-  const google = h('button', { type: 'button', class: 'google' }, 'Continue with Google');
-  const form = h('form', {}, h('label', {}, 'Email'), email, h('label', {}, 'Password'), pw, h('div', { class: 'actions' }, submit, toggle), msg);
-  toggle.addEventListener('click', () => {
-    signingUp = !signingUp;
-    submit.textContent = signingUp ? 'Create account' : 'Log in';
-    toggle.textContent = signingUp ? 'Already have an account? Log in' : 'New here? Create an account';
-    pw.setAttribute('autocomplete', signingUp ? 'new-password' : 'current-password');
+  // ---------------------------------------------------------------- add task
+  const title = h('input', { type: 'text', name: 'title', maxlength: 120, placeholder: 'e.g. Read 20 pages' });
+  const minutes = h('input', { type: 'number', name: 'minutes', min: 1, max: 720, value: 30, inputmode: 'numeric' });
+  const date = h('input', { type: 'date', name: 'date', value: today });
+  const add = h('button', { class: 'primary', type: 'submit' }, 'Add task');
+  const addForm = h('form', { class: 'addform' },
+    h('div', {}, h('label', {}, 'Task'), title),
+    h('div', { class: 'row' }, h('div', {}, h('label', {}, 'Time (minutes)'), minutes), h('div', {}, h('label', {}, 'Date'), date)),
+    h('div', { class: 'actions' }, add), h('p', { class: 'muted' }, 'We pick a category for you. You can change it.'));
+  addForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    add.disabled = true;
+    await guard(async () => {
+      const { status, data } = await session.call('POST', '/api/tasks', { title: title.value, minutes: Number(minutes.value), date: date.value, today });
+      if (status !== 201) throw new Error(firstError(data));
+      title.value = '';
+      await refresh();
+    });
+    add.disabled = false;
+    title.focus();
   });
-  form.addEventListener('submit', busy(submit, () => (signingUp ? session.signUpEmail(email.value.trim(), pw.value) : session.loginEmail(email.value.trim(), pw.value))));
-  google.addEventListener('click', busy(google, () => session.loginGoogle()));
-  app.replaceChildren(h('section', { class: 'card' }, h('h1', {}, 'Welcome to EstiasiAI'),
-    h('p', { class: 'muted' }, 'Log in to add your tasks and see your progress.'), google, h('div', { class: 'or' }, 'or'), form));
-}
 
-async function route(user) {
-  const mine = ++routeId;
-  if (!user) return renderLogin();
-  who.hidden = false;
-  who.replaceChildren(h('span', {}, user.name), h('button', { type: 'button', class: 'link', onclick: () => session.signOut() }, 'Log out'));
-  app.replaceChildren(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Loading...')));
-  let me;
-  try {
-    const { status, data } = await session.call('GET', '/api/me');
-    if (mine !== routeId) return;
-    if (status !== 200) throw new Error(status === 503 ? 'The database is not set up on the server yet.' : 'Could not load your account.');
-    me = data;
-  } catch (e) {
-    if (mine === routeId) showError(e.message);
-    return;
+  // ---------------------------------------------------------------- task list
+  const list = h('ul', { class: 'tasks' });
+  const summary = h('p', { class: 'muted' });
+  async function patch(id, body) {
+    await guard(async () => {
+      const { status, data } = await session.call('PATCH', `/api/tasks/${encodeURIComponent(id)}`, { ...body, today });
+      if (status !== 200) throw new Error(firstError(data));
+      await refresh();
+    });
   }
-  // Two sections: Past Papers (first) and My Tasks (the daily task tracker, with its goal quiz the first time).
-  let hasProfile = me.hasProfile;
-  const openTab = (tab) => {
-    leaveTab();
-    stopQuiz();
-    leaveTab = () => {};
-    document.body.dataset.theme = tab === 'papers' ? 'papers' : '';
-    app.classList.toggle('wide', tab === 'papers');
-    [...tabsEl.children].forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); });
-    if (tab === 'papers') { leaveTab = renderPapers(app, { session }); return; }
-    const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '' }); };
-    if (hasProfile) toDashboard();
-    else startQuiz({ session, onDone: toDashboard });
-  };
-  tabsEl.replaceChildren(...[['papers', 'Past Papers'], ['tasks', 'My Tasks']].map(([id, label]) => {
-    const b = h('button', { type: 'button', 'data-tab': id }, label);
-    b.addEventListener('click', () => openTab(id));
-    return b;
-  }));
-  tabsEl.hidden = false;
-  openTab('papers');
-}
+  function taskRow(t) {
+    const cat = h('select', { 'aria-label': `Category for ${t.title}`, class: `catpick cat-${t.category}` },
+      config.categories.map((c) => h('option', { value: c, selected: c === t.category }, cap(c))));
+    cat.addEventListener('change', () => patch(t.id, { category: cat.value }));
+    const del = h('button', { type: 'button', class: 'mini', 'aria-label': `Delete ${t.title}` }, 'Delete');
+    del.addEventListener('click', () => guard(async () => {
+      const { status } = await session.call('DELETE', `/api/tasks/${encodeURIComponent(t.id)}`);
+      if (status !== 200) throw new Error('Could not delete the task.');
+      await refresh();
+    }));
+    const goalBtn = t.onGoal === null || t.onGoal === undefined ? null
+      : h('button', { type: 'button', class: `mini goalchip${t.onGoal ? ' on' : ''}`, 'aria-pressed': String(t.onGoal), title: 'Does this task help your goal?',
+        onclick: () => patch(t.id, { onGoal: !t.onGoal }) }, t.onGoal ? 'On my goal' : 'Not my goal');
+    const actions = t.status === 'pending'
+      ? [h('button', { type: 'button', class: 'mini good', onclick: () => patch(t.id, { status: 'done' }) }, 'Done'),
+         h('button', { type: 'button', class: 'mini', onclick: () => patch(t.id, { status: 'missed' }) }, 'Missed')]
+      : [h('button', { type: 'button', class: 'mini', onclick: () => patch(t.id, { status: 'pending' }) }, 'Undo')];
+    return h('li', { class: `task ${t.status}` },
+      h('div', { class: 'tmain' }, h('span', { class: 'ttitle' }, t.title), h('span', { class: 'tmeta' }, `${duration(t.minutes)} · ${t.status}`)),
+      h('div', { class: 'tactions' }, goalBtn, cat, actions, del));
+  }
+  let taskSeq = 0;
+  let statSeq = 0; // a slow older answer must not overwrite a newer one
+  async function loadTasks() {
+    const my = ++taskSeq;
+    const { status, data } = await session.call('GET', `/api/tasks?${q(`from=${today}&to=${today}`)}`);
+    if (my !== taskSeq) return;
+    if (status !== 200) throw new Error('Could not load your tasks.');
+    list.replaceChildren(...(data.tasks.length ? data.tasks.map(taskRow) : [h('li', { class: 'muted' }, 'No tasks for today yet. Add your first one above.')]));
+    const done = data.tasks.filter((t) => t.status === 'done').length;
+    summary.textContent = data.tasks.length ? `${done} of ${data.tasks.length} done today` : '';
+  }
 
-(async function boot() {
-  try {
-    config = await (await fetch('/api/config')).json();
-  } catch {
-    return showError('Could not reach the server.');
+  // ---------------------------------------------------------------- graphs
+  const graphs = h('div', { class: 'graphs' });
+  const rangeBtns = [7, 14, 30].map((n) => h('button', { type: 'button', class: `mini${n === days ? ' on' : ''}`, 'aria-pressed': String(n === days), onclick: () => { days = n; rangeBtns.forEach((b, i) => { const on = [7, 14, 30][i] === days; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); guard(loadStats); } }, `${n} days`));
+  async function loadStats() {
+    const my = ++statSeq;
+    const { status, data } = await session.call('GET', `/api/stats?${q(`days=${days}`)}`);
+    if (my !== statSeq) return;
+    if (status !== 200) throw new Error('Could not load your graphs.');
+    const ga = data.goalAlignment;
+    graphs.replaceChildren(
+      h('section', { class: 'card wide align' },
+        h('h2', {}, 'Are your days moving you toward your goal?'),
+        ga.percent === null
+          ? h('p', { class: 'muted' }, goalText ? 'Finish a task to see how much of your time goes toward your goal.' : 'Add a goal to see how your time lines up with it.')
+          : h('div', { class: 'alignrow' },
+            h('div', { class: 'alignnum' }, h('b', {}, `${ga.percent}%`), h('span', {}, ' of your finished time')),
+            alignBar(ga.percent),
+            h('p', { class: 'muted' }, `${duration(ga.goalMinutes)} on your goal, ${duration(ga.otherMinutes)} on other things in the last ${days} days.`)),
+        goalText ? h('p', { class: 'muted' }, `Your goal: ${goalText}`) : null),
+      h('section', { class: 'card wide' }, h('h2', {}, 'Tasks completed per day'), barChart(data.perDay),
+        h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw done' }), 'Done'), h('span', {}, h('i', { class: 'sw missed' }), 'Missed'))),
+      h('section', { class: 'card' }, h('h2', {}, 'Time by category'), categoryBars(data.timeByCategory)),
+      h('section', { class: 'card' }, h('h2', {}, 'Completion'), ring(data.completion)),
+      h('section', { class: 'card' }, h('h2', {}, 'Streak'), streak(data.streak, data.perDay)));
   }
-  if (config.auth.mode === 'none') return showError('Login is not set up on the server. Set FIREBASE_PROJECT_ID (or DEV_AUTH=1 for local testing).');
-  if (!config.dbAvailable) return showError('The database is not set up on the server. Set MONGODB_URI (or DB=memory for local testing).');
-  try {
-    session = await createSession(config);
-  } catch {
-    return showError('Could not load the login service. Check your connection and reload.');
+
+  // ---------------------------------------------------------------- sponsored posts
+  const posts = h('section', { class: 'card', hidden: true }, h('h2', {}, 'Sponsored for you'));
+  const postList = h('ul', { class: 'posts' });
+  posts.append(postList);
+  async function loadPosts() {
+    const { status, data } = await session.call('GET', `/api/posts/my-feed?${q()}`);
+    posts.hidden = false;
+    if (status !== 200 || !data.posts?.length) { postList.replaceChildren(h('li', { class: 'muted' }, 'No posts right now.')); return; }
+    postList.replaceChildren(...data.posts.map((p) => {
+      const link = safeLink(p.contactLink);
+      return h('li', { class: 'post' },
+        h('div', { class: 'phead' }, h('b', {}, p.title), h('span', { class: 'sponsor' }, p.sponsorName)),
+        h('p', {}, p.description),
+        link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer sponsored' }, 'Contact sponsor') : null);
+    }));
   }
-  session.onChange(route);
-})();
+
+  // ---------------------------------------------------------------- focus timer
+  const TOTAL = 25 * 60;
+  let left = TOTAL;
+  const clock = h('div', { class: 'clock', role: 'timer', 'aria-live': 'off' }, '25:00');
+  const start = h('button', { type: 'button', class: 'primary' }, 'Start');
+  const reset = h('button', { type: 'button' }, 'Reset');
+  const draw = () => { clock.textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`; };
+  const stop = () => { clearInterval(timerId); timerId = null; start.textContent = left === TOTAL || left === 0 ? 'Start' : 'Resume'; };
+  start.addEventListener('click', () => {
+    if (timerId) { stop(); start.textContent = 'Resume'; return; }
+    if (left === 0) left = TOTAL;
+    start.textContent = 'Pause';
+    timerId = setInterval(() => { left -= 1; draw(); if (left <= 0) { left = 0; stop(); clock.textContent = 'Done!'; start.textContent = 'Start'; } }, 1000);
+  });
+  reset.addEventListener('click', () => { stop(); left = TOTAL; draw(); start.textContent = 'Start'; });
+  const timer = h('section', { class: 'card' }, h('h2', {}, 'Focus timer'), clock, h('div', { class: 'actions center' }, start, reset), h('p', { class: 'muted center' }, '25 minutes of focus, then a short break.'));
+
+  async function refresh() { await Promise.all([loadTasks(), loadStats()]); }
+
+  const greeting = h('section', { class: 'card wide' }, h('h1', {}, view === 'analyze' ? 'Analyze' : view === 'post' ? 'Posts' : `Hi ${name.split(' ')[0]}`),
+    h('p', { class: 'muted' }, `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`), errorBox);
+  const parts = {
+    task: [greeting, h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm), h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list), timer],
+    post: [greeting, posts],
+    analyze: [greeting, h('div', { class: 'wide rangebar' }, h('h2', {}, 'Your progress'), h('div', { class: 'ranges' }, rangeBtns)), graphs],
+  }[view];
+  root.replaceChildren(h('div', { class: 'dash' }, ...parts));
+  if (view !== 'post') guard(refresh);
+  if (view === 'post') guard(loadPosts);
+}
