@@ -161,3 +161,12 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .side-item { min-height: 46px; font-size: 16px; }
 .pp-doneBar { display: none; }
 @media (prefers-reduced-motion: reduce) { .pp-paper { transition: none; } .pp-paper:hover { transform: none; } }
+
+/* lesson cards, "already correct" marks, countdown timer */
+.pp-lname { font-size: 18px; font-weight: 800; line-height: 1.3; min-height: 2.6em; }
+.pp-n { font-size: 20px; }
+.pp-dot.ok { box-shadow: inset 0 0 0 2px var(--accent); }
+.pp-dot.ok::after { content: '\2713'; font-size: 9px; color: var(--accent); position: absolute; top: 1px; right: 4px; }
+.pp-dot { position: relative; }
+.pp-qhead .pp-ok { background: var(--good-bg); color: var(--good); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
+.pp-timer.over { color: #b26a00; background: #fff3d6; }
