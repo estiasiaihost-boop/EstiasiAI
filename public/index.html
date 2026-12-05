@@ -11,17 +11,20 @@
 <body>
   <header class="top">
     <div class="topbar">
-      <div class="brand">EstiasiAI</div>
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" hidden>☰</button>
+      <div class="brand">Estiasi AI</div>
       <div class="who" id="who" hidden></div>
     </div>
     <div class="tagline">Practice past papers. Know your weak lessons.</div>
   </header>
-  <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
   <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden>
     <div class="progress-bar" id="progress-bar"></div>
     <div class="progress-label" id="progress-label"></div>
   </div>
-  <main id="app" aria-live="polite"></main>
+  <div class="shell">
+    <nav class="side" id="side" aria-label="Menu"></nav>
+    <main id="app" aria-live="polite"></main>
+  </div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>
