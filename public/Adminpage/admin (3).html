@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>EstiasiAI admin</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/Adminpage/admin.css">
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Upload a past paper</h1>
+      <p class="muted">Paste the paper as JSON (see the sample file). Uploading the same subject, year, medium and type again replaces the old paper.</p>
+      <label for="token">Admin token</label>
+      <input type="password" id="token" autocomplete="off">
+      <label for="json">Paper JSON</label>
+      <textarea id="json" rows="14" spellcheck="false"></textarea>
+      <div class="actions"><button class="primary" id="send" type="button">Upload paper</button></div>
+      <div id="out" class="muted" role="status"></div>
+    </section>
+    <section class="card">
+      <h2>Uploaded papers</h2>
+      <p class="muted">Type the admin token above, then press Refresh. Delete removes the paper and its questions.</p>
+      <div class="actions"><button type="button" id="refresh">Refresh list</button></div>
+      <ul id="list" class="adminlist"></ul>
+    </section>
+  </main>
+  <script src="/Adminpage/admin.js" type="module"></script>
+</body>
+</html>
