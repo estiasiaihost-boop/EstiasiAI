@@ -12,9 +12,11 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const papers = db.collection('papers');
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
+  const progress = db.collection('question_progress');
   await tasks.createIndex({ uid: 1, date: 1 });
   await questions.createIndex({ paperId: 1, number: 1 });
   await attempts.createIndex({ uid: 1, createdAt: -1 });
+  await progress.createIndex({ uid: 1, paperId: 1 });
 
   const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
   const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
@@ -55,6 +57,19 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
       await questions.deleteMany({ paperId: id });
       if (qs.length) await questions.insertMany(qs.map((q) => ({ _id: `${id}-${q.number}`, paperId: id, ...q })));
       return paper;
+    },
+    // _id = uid|questionId. A correct answer overwrites; a wrong one is only written when nothing is stored yet.
+    async saveProgress(uid, entries, subject) {
+      if (!entries.length) return;
+      await progress.bulkWrite(entries.map((e) => {
+        const doc = { uid, questionId: e.questionId, paperId: e.paperId, subject, lesson: e.lesson, status: e.correct ? 'correct' : 'wrong', updatedAt: new Date() };
+        return e.correct
+          ? { updateOne: { filter: { _id: `${uid}|${e.questionId}` }, update: { $set: doc }, upsert: true } }
+          : { updateOne: { filter: { _id: `${uid}|${e.questionId}` }, update: { $setOnInsert: doc }, upsert: true } };
+      }), { ordered: false });
+    },
+    async listProgress(uid) {
+      return (await progress.find({ uid }).limit(20000).toArray()).map(({ _id, uid: _u, ...x }) => x);
     },
     async deletePaper(id) {
       const r = await papers.deleteOne({ _id: id });
