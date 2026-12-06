@@ -1,5 +1,6 @@
 // EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
 import { h } from './dom.js';
+import { renderAnalyze } from './analyze.js';
 import { renderDashboard } from './dashboard.js';
 import { renderPapers } from './papers.js';
 import { renderWelcome } from './welcome.js';
@@ -94,7 +95,8 @@ async function route(user) {
     markMenu(view, subject);
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
     if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
-    if (view === 'analyze' || view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
+    if (view === 'analyze') { renderAnalyze(app, { session, subjects, go }); return; }
+    if (view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
     const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '', view: 'task' }); };
     if (hasProfile) toDashboard();
     else startQuiz({ session, onDone: toDashboard });
