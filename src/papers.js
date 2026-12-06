@@ -2,6 +2,7 @@
 // The correct answers live only on the server. The browser gets them only after submitting or pressing "See answer".
 import { addDays } from './tasks.js';
 import { clean, err } from './validate.js';
+import { cleanImage } from './images.js';
 
 /** Question text keeps its line breaks (A - ..., B - ... lines) and loses a leading "12. " because the app shows the number itself. */
 function cleanQuestion(value, max) {
@@ -19,7 +20,7 @@ export const paperId = ({ subject, year, medium, type }) => `${slug(subject)}-${
 
 /**
  * Import format (answer is 1 to 5, the same way a paper's answer sheet numbers it):
- * { year, subject, medium, type: "mcq", questions: [{ text, options: [5 strings], answer: 1-5, lesson, explanation }] }
+ * { year, subject, medium, type: "mcq", questions: [{ text, options: [2-5 strings], answer: 1-5, lesson, explanation, image (optional https link) }] }
  */
 export function validatePaperImport(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -40,13 +41,15 @@ export function validatePaperImport(body) {
     const options = Array.isArray(q?.options) ? q.options.map((o) => clean(o, PAPER_LIMITS.optionMax)) : [];
     const lesson = clean(q?.lesson, PAPER_LIMITS.lessonMax);
     const answer = Number(q?.answer);
+    const image = cleanImage(q?.image);
     const problems = [];
+    if (image === null) problems.push('image link must be https on an allowed host (Cloudinary or R2)');
     if (!text) problems.push('question text is missing');
     if (options.length < 2 || options.length > 5 || options.some((o) => !o)) problems.push('needs 2 to 5 non-empty options');
     else if (!Number.isInteger(answer) || answer < 1 || answer > options.length) problems.push(`answer must be 1 to ${options.length}`);
     if (!lesson) problems.push('lesson is missing');
     if (problems.length) errors.push(err(`questions.${n}`, `Question ${n}: ${problems.join(', ')}.`));
-    else questions.push({ number: n, text, options, answer: answer - 1, lesson, explanation: clean(q.explanation, PAPER_LIMITS.explainMax) || '' });
+    else questions.push({ number: n, text, options, answer: answer - 1, lesson, explanation: clean(q.explanation, PAPER_LIMITS.explainMax) || '', ...(image ? { image } : {}) });
   });
   if (errors.length) return { errors, value: null };
   const base = { year, subject, medium: b.medium, type: 'mcq' };
@@ -54,7 +57,7 @@ export function validatePaperImport(body) {
 }
 
 /** What a student may see before answering: no correct answer, no explanation. */
-export const publicQuestion = (q) => ({ id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, paperId: q.paperId });
+export const publicQuestion = (q) => ({ id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, paperId: q.paperId, ...(q.image ? { image: q.image } : {}) });
 
 /** 144 seconds per question (a 50 question paper = 2 hours). */
 export const SECONDS_PER_QUESTION = 144;
@@ -70,7 +73,7 @@ export function markMcq(questions, answers, subset = null) {
     const a = given[q.id];
     const yourAnswer = Number.isInteger(a) && a >= 1 && a <= q.options.length ? a - 1 : null;
     return {
-      id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, explanation: q.explanation,
+      id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, explanation: q.explanation, ...(q.image ? { image: q.image } : {}),
       yourAnswer, correctAnswer: q.answer, isCorrect: yourAnswer === q.answer,
     };
   });
