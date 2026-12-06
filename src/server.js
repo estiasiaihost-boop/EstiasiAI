@@ -12,6 +12,7 @@ import { buildGoalProfile } from './finish.js';
 import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
+import { lessonAnalysis, paperAnalysis } from './analyze.js';
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
@@ -322,7 +323,7 @@ export function createApp({
       const qs = await needDb().listQuestions(checkId(id));
       const q = qs.find((x) => x.id === body.questionId);
       if (!q) throw new HttpError(404, 'not_found');
-      return send(res, 200, { ok: true, questionId: q.id, correctAnswer: q.answer, explanation: q.explanation });
+      return send(res, 200, { ok: true, questionId: q.id, correctAnswer: q.answer, explanation: q.explanation, ...(q.optionNotes ? { optionNotes: q.optionNotes } : {}) });
     }],
 
     // Marking is done here in code (never by the AI). The attempt is saved for the progress numbers.
@@ -351,6 +352,33 @@ export function createApp({
       const database = needDb();
       const summary = summarizeAttempts(await database.listAttempts(user.uid), today);
       return send(res, 200, { ok: true, ...applyProgress(summary, await database.listPapers({ type: 'mcq' }), await database.listProgress(user.uid)) });
+    }],
+
+    // ---------------------------------------------------------------- Analyze (numbers worked out in code; other students only as averages)
+    ['GET', '/api/analyze/papers', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(query(req).get('today'), now());
+      const database = needDb();
+      const [attempts, progress, peers] = await Promise.all([database.listAttempts(user.uid), database.listProgress(user.uid), database.peerTotals()]);
+      return send(res, 200, { ok: true, ...paperAnalysis(attempts, progress, today, peers, user.uid) });
+    }],
+
+    ['GET', '/api/analyze/lessons', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const database = needDb();
+      const today = resolveToday(q.get('today'), now());
+      const subject = String(q.get('subject') || '').slice(0, 40);
+      const papers = await database.listPapers({ subject, type: 'mcq' });
+      const mediums = MEDIUMS.filter((m) => papers.some((p) => p.medium === m));
+      const [progress, attempts, peerRows] = await Promise.all([database.listProgress(user.uid), database.listAttempts(user.uid), database.peerLessonProgress(subject)]);
+      let medium = q.get('medium');
+      if (!mediums.includes(medium)) { // the medium this student practises most
+        const count = (m) => progress.filter((x) => papers.some((p) => p.id === x.paperId && p.medium === m)).length;
+        medium = mediums.reduce((best, m) => (count(m) > count(best) ? m : best), mediums[0]);
+      }
+      const questions = medium ? await subjectQuestions(database, subject, medium) : [];
+      return send(res, 200, { ok: true, subject, medium: medium || null, mediums, ...lessonAnalysis({ questions, progress, attempts, subject, today, peerRows }) });
     }],
 
     // ---------------------------------------------------------------- lesson by lesson (questions of one lesson from every paper)
