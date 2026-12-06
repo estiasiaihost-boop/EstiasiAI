@@ -17,6 +17,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   await questions.createIndex({ paperId: 1, number: 1 });
   await attempts.createIndex({ uid: 1, createdAt: -1 });
   await progress.createIndex({ uid: 1, paperId: 1 });
+  await progress.createIndex({ subject: 1 });
 
   const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
   const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
@@ -70,6 +71,26 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     },
     async listProgress(uid) {
       return (await progress.find({ uid }).limit(20000).toArray()).map(({ _id, uid: _u, ...x }) => x);
+    },
+    // Totals per student, for "compared to other students". Numbers only, no names.
+    async peerTotals() {
+      const rows = await attempts.aggregate([{ $group: { _id: '$uid', total: { $sum: '$total' }, correct: { $sum: '$correct' } } }, { $limit: 20000 }]).toArray();
+      return rows.map((r) => ({ uid: r._id, total: r.total, correct: r.correct }));
+    },
+    async peerLessonProgress(subject) {
+      const rows = await progress.aggregate([
+        { $match: { subject } },
+        { $group: { _id: { uid: '$uid', lesson: '$lesson', status: '$status' }, n: { $sum: 1 } } },
+        { $limit: 200000 },
+      ]).toArray();
+      const by = new Map();
+      for (const r of rows) {
+        const k = `${r._id.uid}|${r._id.lesson}`;
+        const x = by.get(k) || { uid: r._id.uid, lesson: r._id.lesson, correct: 0, wrong: 0 };
+        x[r._id.status === 'correct' ? 'correct' : 'wrong'] += r.n;
+        by.set(k, x);
+      }
+      return [...by.values()];
     },
     async deletePaper(id) {
       const r = await papers.deleteOne({ _id: id });
