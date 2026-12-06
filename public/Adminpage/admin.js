@@ -1,9 +1,27 @@
+import { prepare, prepareStructured } from '/Adminpage/merge.js';
 // Owner-only upload page. The token is typed here, sent once in a header, and never stored.
 const out = document.getElementById('out');
 const say = (text, bad = false) => { out.textContent = text; out.className = bad ? 'error' : 'muted'; };
+const notesBox = document.getElementById('notes');
+const showNotes = (items) => { notesBox.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); };
+// Merge the pasted parts with the answer key. Returns the clean paper or null (and says why).
+function build() {
+  const text = document.getElementById('json').value;
+  const r = prepareStructured(text) || prepare(text, document.getElementById('key').value); // a Paper II (structured/essay) paper or an MCQ paper
+  showNotes(r.notes);
+  if (r.errors.length) { say(r.errors.join(' '), true); return null; }
+  return r.paper;
+}
+document.getElementById('check').addEventListener('click', () => {
+  const paper = build();
+  if (!paper) return;
+  document.getElementById('json').value = JSON.stringify(paper, null, 1);
+  document.getElementById('key').value = '';
+  say(`Ready: ${paper.questions.length} questions${paper.type === 'structured' ? ' (Paper II)' : ''}. Read the notes below, then press Upload.`);
+});
 document.getElementById('send').addEventListener('click', async () => {
-  let body;
-  try { body = JSON.parse(document.getElementById('json').value); } catch { return say('That is not valid JSON. Check for a missing comma or quote.', true); }
+  const body = build();
+  if (!body) return;
   say('Uploading...');
   try {
     const res = await fetch('/api/admin/papers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-token': document.getElementById('token').value }, body: JSON.stringify(body) });
@@ -28,7 +46,7 @@ async function loadList() {
   for (const p of data.papers) {
     const li = document.createElement('li');
     const label = document.createElement('span');
-    label.textContent = `${p.subject} ${p.year} ${p.medium} (${p.questionCount} questions) `;
+    label.textContent = `${p.subject} ${p.year} ${p.medium} ${p.type === 'structured' ? 'Paper II' : 'MCQ'} (${p.questionCount} questions) `;
     const btn = document.createElement('button');
     btn.type = 'button'; btn.textContent = 'Delete';
     let sure = false;
