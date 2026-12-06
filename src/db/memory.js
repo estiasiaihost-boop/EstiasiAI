@@ -59,6 +59,28 @@ export function createMemoryDb() {
       }
     },
     async listProgress(uid) { return [...progress.entries()].filter(([k]) => k.startsWith(`${uid}|`)).map(([, v]) => ({ ...v })); },
+    // Totals per student, for "compared to other students". Numbers only, no names.
+    async peerTotals() {
+      const by = new Map();
+      for (const a of attempts) {
+        const x = by.get(a.uid) || { uid: a.uid, total: 0, correct: 0 };
+        x.total += a.total || 0; x.correct += a.correct || 0;
+        by.set(a.uid, x);
+      }
+      return [...by.values()];
+    },
+    async peerLessonProgress(subject) {
+      const by = new Map();
+      for (const [key, v] of progress.entries()) {
+        if (v.subject !== subject) continue;
+        const uid = key.slice(0, key.lastIndexOf('|'));
+        const k = `${uid}|${v.lesson}`;
+        const x = by.get(k) || { uid, lesson: v.lesson, correct: 0, wrong: 0 };
+        x[v.status === 'correct' ? 'correct' : 'wrong'] += 1;
+        by.set(k, x);
+      }
+      return [...by.values()];
+    },
     async deletePaper(id) {
       const had = papers.delete(id);
       for (let i = paperQuestions.length - 1; i >= 0; i -= 1) if (paperQuestions[i].paperId === id) paperQuestions.splice(i, 1);
