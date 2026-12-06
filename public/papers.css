@@ -195,3 +195,23 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .an-lhead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .an-lmeta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .an-chg { font-weight: 600; } .an-peer { color: var(--muted); }
+
+/* Structured and Essay */
+.st-qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.st-q { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.st-qn { font-size: 20px; font-weight: 800; color: var(--accent); min-width: 44px; }
+.st-qi b { display: block; font-weight: 600; } .st-qi span { font-size: 13px; }
+.st-badge { background: var(--soft); color: var(--accent); border-radius: 999px; padding: 3px 11px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.st-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.st-phead { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.st-ptext { margin: 0 0 10px; line-height: 1.55; white-space: pre-line; }
+.st-context { margin: 4px 2px; color: var(--muted); line-height: 1.5; }
+.st-yours { background: #f7faf8; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 10px; white-space: pre-line; }
+.st-points { display: grid; gap: 8px; }
+.st-point { display: flex; gap: 12px; align-items: center; text-align: left; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; min-height: 46px; font-size: 15px; }
+.st-point.on { background: var(--good-bg); border-color: var(--accent); }
+.st-check { width: 24px; height: 24px; border-radius: 7px; border: 2px solid #9bb3a5; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; box-sizing: border-box; }
+.st-point.on .st-check { background: var(--accent); border-color: var(--accent); }
+.st-pt { flex: 1; } .st-pm { font-size: 12px; color: var(--muted); }
+.st-total { font-size: 46px; font-weight: 800; line-height: 1.1; } .st-total-of { font-size: 24px; font-weight: 600; }
+@media (max-width: 620px) { .st-q { grid-template-columns: auto 1fr; } .st-q .pp-btn, .st-q .st-badge { grid-column: 1 / -1; } }
