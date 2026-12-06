@@ -13,6 +13,7 @@ import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
 import { lessonAnalysis, paperAnalysis } from './analyze.js';
+import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnalysis, validateStructuredImport } from './structured.js';
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
@@ -354,13 +355,66 @@ export function createApp({
       return send(res, 200, { ok: true, ...applyProgress(summary, await database.listPapers({ type: 'mcq' }), await database.listProgress(user.uid)) });
     }],
 
+    // ---------------------------------------------------------------- structured and essay papers (the student marks it with the scheme)
+    ['GET', '/api/structured', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const subject = String(query(req).get('subject') || '').slice(0, 40);
+      const marks = await database.listStructuredMarks(user.uid);
+      const papers = (await database.listPapers({ subject, type: 'structured' })).map((p) => {
+        const mine = marks.filter((m) => m.paperId === p.id);
+        return { ...p, marked: mine.length, averagePercent: mine.length ? Math.round(mine.reduce((s, m) => s + m.percent, 0) / mine.length) : null };
+      });
+      return send(res, 200, { ok: true, papers });
+    }],
+
+    ['GET', /^\/api\/structured\/([^/]+)$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper || paper.type !== 'structured') throw new HttpError(404, 'not_found');
+      const marks = {};
+      for (const m of await database.listStructuredMarks(user.uid)) if (m.paperId === paper.id) marks[m.number] = { mark: m.mark, outOf: m.outOf, percent: m.percent };
+      return send(res, 200, { ok: true, paper, marks, questions: (await database.listQuestions(paper.id)).map(publicStructured) });
+    }],
+
+    // The marking scheme of one question, sent when the student presses "Mark it". Also returns what they ticked last time.
+    ['POST', /^\/api\/structured\/([^/]+)\/reveal$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper || paper.type !== 'structured') throw new HttpError(404, 'not_found');
+      const q = (await database.listQuestions(paper.id)).find((x) => x.number === body.number);
+      if (!q) throw new HttpError(404, 'not_found');
+      const last = (await database.listStructuredMarks(user.uid)).find((m) => m.paperId === paper.id && m.number === q.number);
+      return send(res, 200, { ok: true, scheme: schemeOf(q), ticks: last?.ticks || {} });
+    }],
+
+    // The student's ticks are added up here (caps and scaling), then saved for the progress numbers.
+    ['POST', /^\/api\/structured\/([^/]+)\/mark$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper || paper.type !== 'structured') throw new HttpError(404, 'not_found');
+      const q = (await database.listQuestions(paper.id)).find((x) => x.number === body.number);
+      if (!q) throw new HttpError(404, 'not_found');
+      const ticks = cleanTicks(q, body.ticks);
+      const r = markStructured(q, ticks);
+      const seconds = Number.isInteger(body.seconds) && body.seconds >= 0 && body.seconds <= 24 * 3600 ? body.seconds : null;
+      await database.saveStructuredMark(user.uid, {
+        paperId: paper.id, subject: paper.subject, number: q.number, lesson: q.lesson, ticks, points: r.points, maxPoints: r.maxPoints, outOf: r.outOf,
+        mark: r.mark, percent: r.percent, byLesson: r.byLesson, seconds, date: resolveToday(body.today, now()), updatedAt: now().toISOString(),
+      });
+      return send(res, 200, { ok: true, ...r });
+    }],
+
     // ---------------------------------------------------------------- Analyze (numbers worked out in code; other students only as averages)
     ['GET', '/api/analyze/papers', false, async ({ req, res }) => {
       const user = await currentUser(req);
       const today = resolveToday(query(req).get('today'), now());
       const database = needDb();
-      const [attempts, progress, peers] = await Promise.all([database.listAttempts(user.uid), database.listProgress(user.uid), database.peerTotals()]);
-      return send(res, 200, { ok: true, ...paperAnalysis(attempts, progress, today, peers, user.uid) });
+      const [attempts, progress, peers, marks] = await Promise.all([database.listAttempts(user.uid), database.listProgress(user.uid), database.peerTotals(), database.listStructuredMarks(user.uid)]);
+      return send(res, 200, { ok: true, ...paperAnalysis(attempts, progress, today, peers, user.uid), structured: structuredAnalysis(marks) });
     }],
 
     ['GET', '/api/analyze/lessons', false, async ({ req, res }) => {
@@ -443,7 +497,7 @@ export function createApp({
     // The owner uploads a paper as JSON (see data/sample-biology-2025.json). Same paper id = replaced.
     ['POST', '/api/admin/papers', 'big', async ({ req, res, body }) => {
       needAdmin(req);
-      const v = validatePaperImport(body);
+      const v = body?.type === 'structured' ? validateStructuredImport(body) : validatePaperImport(body);
       if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
       return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
     }],
