@@ -170,3 +170,4 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .pp-dot { position: relative; }
 .pp-qhead .pp-ok { background: var(--good-bg); color: var(--good); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
 .pp-timer.over { color: #b26a00; background: #fff3d6; }
+.pp-qimg { display: block; max-width: 100%; max-height: 360px; margin: 0 auto 14px; border-radius: 10px; background: #fff; }
