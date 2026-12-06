@@ -13,11 +13,13 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
   const progress = db.collection('question_progress');
+  const structured = db.collection('structured_marks');
   await tasks.createIndex({ uid: 1, date: 1 });
   await questions.createIndex({ paperId: 1, number: 1 });
   await attempts.createIndex({ uid: 1, createdAt: -1 });
   await progress.createIndex({ uid: 1, paperId: 1 });
   await progress.createIndex({ subject: 1 });
+  await structured.createIndex({ uid: 1 });
 
   const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
   const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
@@ -71,6 +73,13 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     },
     async listProgress(uid) {
       return (await progress.find({ uid }).limit(20000).toArray()).map(({ _id, uid: _u, ...x }) => x);
+    },
+    // One document per student, paper and question: the latest self-marking (_id = uid|paperId|number)
+    async saveStructuredMark(uid, row) {
+      await structured.replaceOne({ _id: `${uid}|${row.paperId}|${row.number}` }, { uid, ...row }, { upsert: true });
+    },
+    async listStructuredMarks(uid) {
+      return (await structured.find({ uid }).limit(2000).toArray()).map(({ _id, uid: _u, ...x }) => x);
     },
     // Totals per student, for "compared to other students". Numbers only, no names.
     async peerTotals() {
