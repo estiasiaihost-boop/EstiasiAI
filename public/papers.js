@@ -221,6 +221,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         h('section', { class: 'pp-card' },
           h('div', { class: 'pp-qhead' }, h('span', { class: 'pp-tag' }, q.lesson), h('b', {}, `Question ${current + 1} of ${questions.length}${q.year ? ` \u00b7 ${q.year}` : ''}`), already.has(q.id) ? h('span', { class: 'pp-ok' }, '\u2713 Already correct') : null),
           h('p', { class: 'pp-qtext' }, q.text),
+          q.image ? h('img', { class: 'pp-qimg', src: q.image, alt: 'Question picture', loading: 'lazy' }) : null,
           h('div', { class: 'pp-opts' }, opts),
           rev ? h('div', { class: 'pp-explain' }, h('b', {}, `Correct answer: ${LETTERS[rev.correctAnswer]}`), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
           h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn ghost', onclick: reveal }, rev ? 'Answer shown' : 'See answer'))),
@@ -314,6 +315,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       items.map((r) => h('section', { class: 'pp-card' },
         h('div', { class: 'pp-qhead' }, h('span', { class: 'pp-tag' }, r.lesson), h('b', {}, `Question ${r.number}`), h('span', { class: r.isCorrect ? 'pp-ok' : 'pp-no' }, r.isCorrect ? 'Correct' : r.yourAnswer === null ? 'Not answered' : 'Wrong')),
         h('p', { class: 'pp-qtext' }, r.text),
+        r.image ? h('img', { class: 'pp-qimg', src: r.image, alt: 'Question picture', loading: 'lazy' }) : null,
         h('div', { class: 'pp-opts' }, r.options.map((text, i) => h('div', { class: `pp-opt static${i === r.correctAnswer ? ' right' : i === r.yourAnswer ? ' wrong' : ''}` },
           h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text), i === r.yourAnswer ? h('em', {}, ' your answer') : null))),
         r.explanation ? h('p', { class: 'pp-explain' }, r.explanation) : null))));
