@@ -3,6 +3,7 @@
 import { h } from './dom.js';
 import { QUOTES } from './quotes.js';
 import { subjectArt } from './art.js';
+import { renderStructured } from './structured.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...kids) => {
@@ -36,7 +37,8 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   const timers = new Set();
   let keyHandler = null;
   const every = (fn, ms) => { const id = setInterval(fn, ms); timers.add(id); return id; };
-  const stopTimers = () => { timers.forEach(clearInterval); timers.clear(); if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; } };
+  let structStop = () => {}; // stops the stopwatch of the Structured and Essay screens
+  const stopTimers = () => { structStop(); structStop = () => {}; timers.forEach(clearInterval); timers.clear(); if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; } };
   const call = async (method, path, body) => {
     const { status, data } = await session.call(method, path, body);
     if (status >= 400 || !data?.ok) throw new Error(status === 401 ? 'Please log in again.' : status === 404 ? 'That paper was not found.' : 'Something went wrong. Please try again.');
@@ -50,6 +52,16 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   let seq = 0; // a slow old answer must not draw over the screen the student is on now
 
   // ---------------------------------------------------------------- home
+
+  // After an answer is shown: say clearly whether the student's choice was wrong, and why (when notes exist).
+  function feedback(picked, correct, notes) {
+    const note = (i) => (notes && notes[i] ? h('span', { class: 'pp-note' }, ` ${notes[i]}`) : null);
+    const rows = [];
+    if (picked !== null && picked !== undefined && picked !== correct) rows.push(h('p', { class: 'pp-fb no' }, h('b', {}, `\u2717 ${LETTERS[picked]} is not the right answer.`), note(picked)));
+    rows.push(h('p', { class: 'pp-fb ok' }, h('b', {}, `\u2713 Correct answer: ${LETTERS[correct]}.`), note(correct)));
+    return h('div', { class: 'pp-feedback' }, rows);
+  }
+
   async function home() {
     stopTimers();
     if (view === 'lessons') return lessonsHome();
@@ -100,13 +112,20 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
         h('div', { class: 'pp-go' },
           h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ'),
-          h('button', { type: 'button', class: 'pp-btn ghost', disabled: true, title: 'Coming soon' }, 'Essay')));
+          h('button', { type: 'button', class: 'pp-btn ghost', onclick: openStructured }, 'Paper II')));
     });
     const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
       : cards.length ? h('ul', { class: 'pp-grid' }, cards)
         : h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, `No ${ui.subject} papers have been added yet.`));
 
-    root.replaceChildren(h('div', { class: 'pp' }, hero, medium, list));
+    const kinds = h('div', { class: 'pp-pills', role: 'group', 'aria-label': 'Paper type' },
+      h('button', { type: 'button', class: 'pp-pill on', 'aria-pressed': 'true' }, 'MCQ'),
+      h('button', { type: 'button', class: 'pp-pill', onclick: openStructured }, 'Structured and Essay'));
+    root.replaceChildren(h('div', { class: 'pp' }, hero, kinds, medium, list));
+  }
+  function openStructured() {
+    stopTimers();
+    structStop = renderStructured(root, { session, subject: ui.subject, medium: ui.medium, onBack: home });
   }
 
   // ---------------------------------------------------------------- lesson by lesson
@@ -223,7 +242,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
           h('p', { class: 'pp-qtext' }, q.text),
           q.image ? h('img', { class: 'pp-qimg', src: q.image, alt: 'Question picture', loading: 'lazy' }) : null,
           h('div', { class: 'pp-opts' }, opts),
-          rev ? h('div', { class: 'pp-explain' }, h('b', {}, `Correct answer: ${LETTERS[rev.correctAnswer]}`), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
+          rev ? h('div', { class: 'pp-explain' }, feedback(answers[q.id] ? answers[q.id] - 1 : null, rev.correctAnswer, rev.optionNotes), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
           h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn ghost', onclick: reveal }, rev ? 'Answer shown' : 'See answer'))),
         h('div', { class: 'pp-step' },
           h('button', { type: 'button', class: 'pp-btn ghost', disabled: current === 0, onclick: () => go(current - 1) }, '← Previous'),
@@ -246,7 +265,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       errorBox.hidden = true;
       try {
         const d = await call('POST', `/api/papers/${encodeURIComponent(q.paperId || paper.id)}/reveal`, { questionId: q.id });
-        shownAnswer.set(q.id, { correctAnswer: d.correctAnswer, explanation: d.explanation });
+        shownAnswer.set(q.id, { correctAnswer: d.correctAnswer, explanation: d.explanation, optionNotes: d.optionNotes });
         draw();
       } catch (e) { errorBox.textContent = e.message; errorBox.hidden = false; }
     }
@@ -318,6 +337,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         r.image ? h('img', { class: 'pp-qimg', src: r.image, alt: 'Question picture', loading: 'lazy' }) : null,
         h('div', { class: 'pp-opts' }, r.options.map((text, i) => h('div', { class: `pp-opt static${i === r.correctAnswer ? ' right' : i === r.yourAnswer ? ' wrong' : ''}` },
           h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text), i === r.yourAnswer ? h('em', {}, ' your answer') : null))),
+        r.yourAnswer !== null || r.optionNotes ? feedback(r.yourAnswer, r.correctAnswer, r.optionNotes) : null,
         r.explanation ? h('p', { class: 'pp-explain' }, r.explanation) : null))));
   }
 
