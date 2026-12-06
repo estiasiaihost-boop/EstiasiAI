@@ -7,6 +7,7 @@ export function createMemoryDb() {
   const paperQuestions = [];
   const attempts = [];
   const progress = new Map(); // `${uid}|${questionId}` -> { questionId, paperId, subject, lesson, status }
+  const structured = new Map(); // `${uid}|${paperId}|${number}` -> one student's latest self-marking of a structured/essay question
   let n = 0;
   const copy = (x) => (x ? { ...x } : x);
   return {
@@ -59,6 +60,8 @@ export function createMemoryDb() {
       }
     },
     async listProgress(uid) { return [...progress.entries()].filter(([k]) => k.startsWith(`${uid}|`)).map(([, v]) => ({ ...v })); },
+    async saveStructuredMark(uid, row) { structured.set(`${uid}|${row.paperId}|${row.number}`, { ...row }); },
+    async listStructuredMarks(uid) { return [...structured.entries()].filter(([k]) => k.startsWith(`${uid}|`)).map(([, v]) => ({ ...v })); },
     // Totals per student, for "compared to other students". Numbers only, no names.
     async peerTotals() {
       const by = new Map();
