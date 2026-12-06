@@ -130,9 +130,14 @@ export function renderAnalyze(root, { session, subjects = [], go }) {
       stat(tt.questions, 'questions answered', true), stat(tt.percent === null ? '-' : `${tt.percent}%`, 'right overall', true),
       stat(tt.papers, 'full papers', true), stat(tt.secondsPerQuestion === null ? '-' : `${tt.secondsPerQuestion}s`, 'per question', true)));
 
+    const st = d.structured;
+    const structured = st && st.count
+      ? card('Structured and essay', h('p', { class: 'muted' }, `${st.count} question${st.count === 1 ? '' : 's'} marked, average ${st.averagePercent}%. By lesson (marks earned out of marks available):`),
+        ...st.byLesson.map((l) => bar(l.lesson, l.percent, l.percent >= 70 ? '' : l.percent >= 40 ? 'mid' : 'low', `${l.percent}%`)))
+      : null;
     return h('div', { class: 'pp-stack' }, hero,
       card('Last 14 days', dayChart(d.days), h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw an-ok-sw' }), 'Right'), h('span', {}, h('i', { class: 'sw an-no-sw' }), 'Not right'))),
-      scores, totals, compareCard(d.comparison));
+      scores, structured, totals, compareCard(d.comparison));
   }
 
   function compareCard(c) {
