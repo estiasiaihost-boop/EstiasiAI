@@ -102,17 +102,19 @@ export function renderStructured(root, { session, subject, medium = 'English', o
         h('div', { class: 'actions' }, link, h('button', { type: 'button', class: 'pp-btn', onclick: () => partFlow(paper, q, 'pdf', flow) }, 'I finished, mark it')))));
   }
 
-  // ---------------------------------------------------------------- one quiz = the whole question on one page
-  // quiz: write on paper, press "Show marking scheme" under a part, tick. pdf: the schemes are open at once.
+  // ---------------------------------------------------------------- one quiz = the whole question on one page, like the paper
+  // 1) the student reads it as an outline (A, B, C ... 1, 2 ... a, b) and writes on paper, then presses Finish
+  // 2) the same outline shows with the marking scheme under every part; the student ticks, sees the mark, saves, goes to the next quiz.
   function partFlow(paper, q, mode, flow) {
     stop();
-    let seconds = 0;
+    let seconds = 0; let finished = mode === 'pdf';
     const watch = h('span', { class: 'pp-timer', role: 'timer' }, clock(0));
-    if (mode === 'quiz') every(() => { seconds += 1; watch.textContent = clock(seconds); }, 1000);
+    if (mode === 'quiz') every(() => { if (!finished) { seconds += 1; watch.textContent = clock(seconds); } }, 1000);
     let scheme = null; let ticks = {}; let loadingScheme = null;
     const nextQ = flow && flow.qs[flow.idx + 1];
     const msg = h('p', { class: 'muted', role: 'status' }, '');
-    const total = h('div', { class: 'st-final' }, '');
+    const body = h('div', { class: 'st-outline' });
+    const foot = h('div', { class: 'st-foot' });
     const ensureScheme = () => {
       if (scheme) return Promise.resolve(scheme);
       if (!loadingScheme) loadingScheme = call('POST', `/api/structured/${encodeURIComponent(paper.id)}/reveal`, { number: q.number }).then((d) => { scheme = d.scheme; ticks = { ...d.ticks }; return scheme; }, (e) => { loadingScheme = null; throw e; });
@@ -120,60 +122,73 @@ export function renderStructured(root, { session, subject, medium = 'English', o
     };
     const partScore = (i) => { const sp = scheme.parts[i]; return Math.min(sp.points.reduce((t, pt, ti) => t + (ticks[`${i}.${ti}`] ? pt.marks : 0), 0), sp.marks); };
     const points = () => (scheme ? scheme.parts.reduce((t, _p, i) => t + partScore(i), 0) : 0);
-    const refresh = () => {
-      const max = q.parts.reduce((t, p) => t + (p.marks || 0), 0);
-      total.textContent = scheme ? `Your mark: ${num((points() / scheme.maxPoints) * scheme.outOf)} / ${scheme.outOf}  (${num(points())} of ${num(scheme.maxPoints)} points)` : `This quiz is ${q.outOf} marks (${num(max)} marks in the parts). Open the marking scheme under each part and tick what you earned.`;
-    };
+    const tokens = (label) => [...String(label || '').matchAll(/\(([^)]+)\)/g)].map((m) => m[1]);
+    const totalEl = h('div', { class: 'st-final' }, '');
+    const refresh = () => { if (scheme) totalEl.textContent = `Your mark: ${num((points() / scheme.maxPoints) * scheme.outOf)} / ${scheme.outOf}  (${num(points())} of ${num(scheme.maxPoints)} points)`; };
 
-    const partBox = (p, i) => {
-      if (!p.pointCount) return h('p', { class: 'st-context' }, h('b', {}, `${p.label} `), p.text);
-      const slot = h('div', { class: 'st-slot' });
-      const score = h('span', { class: 'st-badge' }, `${num(p.marks)} ${p.marks === 1 ? 'mark' : 'marks'}`);
-      const drawScheme = () => {
-        const sp = scheme.parts[i];
-        const btns = sp.points.map((pt, ti) => {
-          const key = `${i}.${ti}`;
-          const b = h('button', { type: 'button', class: 'st-point', 'aria-pressed': 'false' }, h('span', { class: 'st-check', 'aria-hidden': 'true' }, ''), h('span', { class: 'st-pt' }, pt.text), pt.marks !== 1 ? h('span', { class: 'st-pm' }, num(pt.marks)) : null);
-          b.addEventListener('click', () => { if (ticks[key]) delete ticks[key]; else ticks[key] = true; paint(); });
-          return { b, key };
-        });
-        const sum = sp.points.reduce((x, pt) => x + pt.marks, 0);
-        const paint = () => {
-          btns.forEach(({ b, key }) => { const on = ticks[key] === true; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.firstChild.textContent = on ? '✓' : ''; });
-          score.textContent = `${num(partScore(i))} / ${num(sp.marks)}`; refresh();
-        };
-        slot.replaceChildren(...[h('div', { class: 'st-points' }, btns.map((x) => x.b)), sp.marks < sum ? h('p', { class: 'muted' }, `Any ${num(sp.marks)} of these count.`) : null].filter(Boolean));
-        paint();
+    function schemeBox(i) {
+      const sp = scheme.parts[i];
+      const score = h('span', { class: 'st-badge' }, '');
+      const btns = sp.points.map((pt, ti) => {
+        const key = `${i}.${ti}`;
+        const b = h('button', { type: 'button', class: 'st-point', 'aria-pressed': 'false' }, h('span', { class: 'st-check', 'aria-hidden': 'true' }, ''), h('span', { class: 'st-pt' }, pt.text), pt.marks !== 1 ? h('span', { class: 'st-pm' }, num(pt.marks)) : null);
+        b.addEventListener('click', () => { if (ticks[key]) delete ticks[key]; else ticks[key] = true; paint(); });
+        return { b, key };
+      });
+      const sum = sp.points.reduce((x, pt) => x + pt.marks, 0);
+      const paint = () => {
+        btns.forEach(({ b, key }) => { const on = ticks[key] === true; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.firstChild.textContent = on ? '✓' : ''; });
+        score.textContent = `${num(partScore(i))} / ${num(sp.marks)}`; refresh();
       };
-      const open = async (btn) => { if (btn) btn.disabled = true; msg.textContent = ''; try { await ensureScheme(); drawScheme(); } catch (e) { msg.textContent = e.message; if (btn) btn.disabled = false; } };
-      const show = mode === 'quiz' ? h('button', { type: 'button', class: 'pp-btn ghost small' }, 'Show marking scheme') : null;
-      if (show) show.addEventListener('click', () => open(show).then(() => { show.hidden = true; }));
-      else slot.append(h('span', { class: 'muted' }, 'Loading...'));
-      return { node: h('div', { class: 'st-qpart' }, h('div', { class: 'st-phead' }, h('b', {}, p.label), score), h('p', { class: 'st-ptext' }, p.text), p.image ? h('img', { class: 'pp-qimg', src: p.image, alt: '' }) : null, show, slot), open: () => open(null) };
-    };
+      paint();
+      return { score, node: h('div', { class: 'st-scheme' }, h('div', { class: 'st-points' }, btns.map((x) => x.b)), sp.marks < sum ? h('p', { class: 'muted' }, `Any ${num(sp.marks)} of these count.`) : null) };
+    }
 
-    const nodes = []; const openers = [];
-    q.parts.forEach((p, i) => { const r = partBox(p, i); if (r.node) { nodes.push(r.node); if (mode === 'pdf') openers.push(r.open); } else nodes.push(r); });
+    function draw() {
+      const rows = []; let letter = '';
+      if (q.text) rows.push(h('p', { class: 'st-ptext' }, q.text));
+      let sub = ''; // the (i)/(v) level that was last shown
+      q.parts.forEach((p, i) => {
+        const t = tokens(p.label); const l = t[0] || '';
+        if (l && l !== letter) { letter = l; sub = ''; rows.push(h('h3', { class: 'st-letter' }, l)); }
+        const trailing = String(p.label || '').replace(/\([^)]*\)/g, '').trim(); // e.g. "(C)(ii) place"
+        if (t.length >= 3 && t[1] !== sub) { sub = t[1]; rows.push(h('div', { class: 'st-line d1' }, h('span', { class: 'st-lbl' }, `${t[1]}.`))); } // a group with no heading of its own
+        if (t.length === 2) sub = t[1];
+        const depth = Math.min(Math.max(t.length - 1 + (trailing ? 1 : 0), 0), 3);
+        const name = trailing ? '\u2022' : t.length > 1 ? `${t[t.length - 1]}.` : '';
+        const line = h('div', { class: `st-line d${depth}` }, h('span', { class: 'st-lbl' }, name),
+          h('span', { class: 'st-txt' }, trailing ? h('b', {}, `${trailing}: `) : null, p.text, p.pointCount && p.marks ? h('small', { class: 'st-mk' }, ` (${num(p.marks)})`) : null));
+        const row = h('div', { class: 'st-row' }, line);
+        if (p.image) row.append(h('img', { class: 'pp-qimg', src: p.image, alt: '' }));
+        if (finished && scheme && p.pointCount) { const sb = schemeBox(i); line.append(sb.score); row.append(sb.node); }
+        rows.push(row);
+      });
+      body.replaceChildren(...rows);
+      refresh();
+      foot.replaceChildren(...(finished ? [totalEl, msg, h('div', { class: 'st-nav' }, saveBtn, nextBtn, toPaper)] : [h('p', { class: 'muted' }, 'Write your answers on paper. When you are done, press Finish to see the marking scheme.'), msg, h('div', { class: 'st-nav' }, finishBtn)]));
+    }
 
-    const save = h('button', { type: 'button', class: 'pp-btn' }, 'Save my mark');
-    const next = h('button', { type: 'button', class: 'pp-btn', hidden: true, onclick: () => partFlow(paper, nextQ, mode, { qs: flow.qs, idx: flow.idx + 1 }) }, nextQ ? `Next quiz (Quiz ${nextQ.number})` : '');
-    const toPaper = h('button', { type: 'button', class: nextQ ? 'pp-btn ghost' : 'pp-btn', hidden: true, onclick: () => paperScreen(paper.id) }, 'Back to the paper');
-    save.addEventListener('click', async () => {
-      save.disabled = true; msg.textContent = 'Saving...';
-      try {
-        await ensureScheme(); refresh();
-        const r = await call('POST', `/api/structured/${encodeURIComponent(paper.id)}/mark`, { number: q.number, ticks, seconds: mode === 'quiz' ? seconds : undefined, today: localDate() });
-        msg.textContent = `Saved: ${num(r.mark)} / ${r.outOf}. It is counted in your Analyze page.`; save.hidden = true; next.hidden = !nextQ; toPaper.hidden = false;
-        window.scrollTo?.({ top: document.body.scrollHeight });
-      } catch (e) { msg.textContent = e.message; save.disabled = false; }
+    const finishBtn = h('button', { type: 'button', class: 'pp-btn' }, 'Finish');
+    finishBtn.addEventListener('click', async () => {
+      finishBtn.disabled = true; msg.textContent = 'Getting the marking scheme...';
+      try { await ensureScheme(); finished = true; msg.textContent = ''; draw(); window.scrollTo?.({ top: 0 }); } catch (e) { msg.textContent = e.message; finishBtn.disabled = false; }
     });
-    refresh();
+    const saveBtn = h('button', { type: 'button', class: 'pp-btn' }, 'Save my mark');
+    const nextBtn = h('button', { type: 'button', class: 'pp-btn', hidden: true, onclick: () => partFlow(paper, nextQ, mode, { qs: flow.qs, idx: flow.idx + 1 }) }, nextQ ? `Next quiz (Quiz ${nextQ.number})` : '');
+    const toPaper = h('button', { type: 'button', class: nextQ ? 'pp-btn ghost' : 'pp-btn', hidden: true, onclick: () => paperScreen(paper.id) }, 'Back to the paper');
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true; msg.textContent = 'Saving...';
+      try {
+        const r = await call('POST', `/api/structured/${encodeURIComponent(paper.id)}/mark`, { number: q.number, ticks, seconds: mode === 'quiz' ? seconds : undefined, today: localDate() });
+        msg.textContent = `Saved: ${num(r.mark)} / ${r.outOf}. It is counted in your Analyze page.`; saveBtn.hidden = true; nextBtn.hidden = !nextQ; toPaper.hidden = false;
+      } catch (e) { msg.textContent = e.message; saveBtn.disabled = false; }
+    });
+
     root.replaceChildren(h('div', { class: 'pp st-tight' },
       h('div', { class: 'pp-top' }, h('div', { class: 'pp-title' }, h('h1', {}, `Quiz ${q.number}`), h('p', { class: 'muted' }, `${q.lesson} · ${q.outOf} marks`)),
         h('div', { class: 'actions' }, mode === 'quiz' ? watch : null, h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => paperScreen(paper.id) }, 'Back'))),
-      card(q.text ? h('p', { class: 'st-ptext' }, q.text) : null, q.image ? h('img', { class: 'pp-qimg', src: q.image, alt: '' }) : null, ...nodes),
-      card(total, msg, h('div', { class: 'st-nav' }, save, next, toPaper))));
-    if (mode === 'pdf') ensureScheme().then(() => openers.forEach((f) => f()), (e) => { msg.textContent = e.message; });
+      card(body), card(foot)));
+    if (mode === 'pdf') ensureScheme().then(draw, (e) => { msg.textContent = e.message; draw(); }); else draw();
   }
 
   list();
