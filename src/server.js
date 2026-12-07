@@ -373,9 +373,14 @@ export function createApp({
       const database = needDb();
       const paper = await database.getPaper(checkId(id));
       if (!paper || paper.type !== 'structured') throw new HttpError(404, 'not_found');
+      const full = await database.listQuestions(paper.id);
       const marks = {};
-      for (const m of await database.listStructuredMarks(user.uid)) if (m.paperId === paper.id) marks[m.number] = { mark: m.mark, outOf: m.outOf, percent: m.percent };
-      return send(res, 200, { ok: true, paper, marks, questions: (await database.listQuestions(paper.id)).map(publicStructured) });
+      for (const m of await database.listStructuredMarks(user.uid)) {
+        if (m.paperId !== paper.id) continue;
+        const q = full.find((x) => x.number === m.number);
+        marks[m.number] = { mark: m.mark, outOf: m.outOf, percent: m.percent, parts: q ? markStructured(q, m.ticks).parts.filter((x) => x.marks).map((x) => ({ label: x.label, got: x.got, marks: x.marks })) : [] };
+      }
+      return send(res, 200, { ok: true, paper, marks, questions: full.map(publicStructured) });
     }],
 
     // The marking scheme of one question, sent when the student presses "Mark it". Also returns what they ticked last time.
