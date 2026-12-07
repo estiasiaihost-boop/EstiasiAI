@@ -3,20 +3,20 @@ import { prepare, prepareStructured } from '/Adminpage/merge.js';
 const out = document.getElementById('out');
 const say = (text, bad = false) => { out.textContent = text; out.className = bad ? 'error' : 'muted'; };
 const notesBox = document.getElementById('notes');
-const showNotes = (items) => { notesBox.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); };
+const showNotes = (items) => { if (!notesBox) return; notesBox.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); };
 // Merge the pasted parts with the answer key. Returns the clean paper or null (and says why).
 function build() {
   const text = document.getElementById('json').value;
-  const r = prepareStructured(text) || prepare(text, document.getElementById('key').value); // a Paper II (structured/essay) paper or an MCQ paper
+  const r = prepareStructured(text) || prepare(text, document.getElementById('key')?.value || ''); // a Paper II (structured/essay) paper or an MCQ paper
   showNotes(r.notes);
   if (r.errors.length) { say(r.errors.join(' '), true); return null; }
   return r.paper;
 }
-document.getElementById('check').addEventListener('click', () => {
+document.getElementById('check')?.addEventListener('click', () => {
   const paper = build();
   if (!paper) return;
   document.getElementById('json').value = JSON.stringify(paper, null, 1);
-  document.getElementById('key').value = '';
+  const keyBox = document.getElementById('key'); if (keyBox) keyBox.value = '';
   say(`Ready: ${paper.questions.length} questions${paper.type === 'structured' ? ' (Paper II)' : ''}. Read the notes below, then press Upload.`);
 });
 document.getElementById('send').addEventListener('click', async () => {
