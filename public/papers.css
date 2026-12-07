@@ -247,3 +247,14 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .st-tight .st-context { margin: 8px 0 0; font-weight: 600; }
 .pp-btn.small { min-height: 38px; padding: 6px 14px; font-size: 14px; }
 .st-final { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.st-outline { display: grid; gap: 2px; }
+.st-letter { margin: 12px 0 2px; font-size: 20px; color: var(--accent); }
+.st-letter:first-child { margin-top: 0; }
+.st-row { display: grid; gap: 4px; margin: 0; }
+.st-line { display: flex; gap: 8px; align-items: baseline; line-height: 1.5; }
+.st-line .st-txt { flex: 1; }
+.st-lbl { min-width: 26px; font-weight: 700; }
+.st-line.d1 { padding-left: 18px; } .st-line.d2 { padding-left: 44px; } .st-line.d3 { padding-left: 70px; }
+.st-mk { color: var(--muted, #5b6b64); }
+.st-scheme { margin: 2px 0 8px 26px; }
+.st-foot { display: grid; gap: 8px; }
