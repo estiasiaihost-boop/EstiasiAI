@@ -5,11 +5,11 @@ import { clean, err } from './validate.js';
 import { cleanImage } from './images.js';
 import { paperId } from './papers.js';
 
-export const STRUCTURED_LIMITS = { maxQuestions: 20, maxParts: 40, maxPoints: 15, textMax: 1500, labelMax: 24, pointMax: 600, lessonMax: 60 };
+export const STRUCTURED_LIMITS = { maxQuestions: 20, maxParts: 40, maxPoints: 30, textMax: 1500, labelMax: 24, pointMax: 600, lessonMax: 60 };
 const SECTIONS = ['A', 'B'];
 
 const num = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN);
-const halfStep = (n) => Number.isFinite(n) && n > 0 && n <= 50 && Math.round(n * 2) === n * 2;
+const halfStep = (n) => Number.isFinite(n) && n > 0 && n <= 50 && Math.round(n * 4) === n * 4;
 
 /** Multi-line text (keeps line breaks, unlike clean). */
 function lines(value, max) {
@@ -73,7 +73,7 @@ export function validateStructuredImport(body) {
         const m = typeof pt === 'object' && pt !== null && pt.marks !== undefined ? num(pt.marks) : 1;
         return { text: t, marks: m };
       });
-      if (points.some((x) => !x.text || !halfStep(x.marks))) pb.push('every point needs text and marks like 1 or 0.5');
+      if (points.some((x) => !x.text || !halfStep(x.marks))) pb.push('every point needs text and marks like 1, 0.5 or 0.25');
       const sum = points.reduce((s, x) => s + x.marks, 0);
       const cap = p?.marks === undefined ? sum : num(p.marks);
       if (points.length && (!halfStep(cap) || cap > sum)) pb.push(`marks must be a number up to ${sum} (the points added up)`);
