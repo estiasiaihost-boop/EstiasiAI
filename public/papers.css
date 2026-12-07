@@ -229,3 +229,21 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .st-ring span { position: relative; font-weight: 800; font-size: 18px; }
 .st-secinfo { display: grid; gap: 2px; } .st-secinfo b { font-size: 26px; }
 .st-sec .actions { margin-left: auto; }
+.st-sechead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.st-sechead h2 { margin: 0; }
+.st-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.st-tile { width: 100%; height: 100%; display: grid; gap: 10px; text-align: left; background: #fff; color: var(--ink); border: 2px solid var(--line); border-radius: 16px; padding: 14px; cursor: pointer; }
+.st-tile.done { border-color: var(--accent); }
+.st-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.st-tile-n { font-size: 20px; }
+.st-tile .st-ring { width: 56px; height: 56px; } .st-tile .st-ring::before { inset: 6px; } .st-tile .st-ring span { font-size: 13px; }
+.st-tile-parts { display: grid; gap: 4px; }
+.st-tile-part { display: flex; justify-content: space-between; font-size: 14px; } .st-tile-part i { font-style: normal; color: var(--muted, #5b6b64); }
+.st-tile-foot { font-weight: 700; color: var(--accent); }
+.st-tight .pp-card { padding: 14px; }
+.st-tight .st-qpart { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.st-tight .st-qpart:last-child { border-bottom: 0; }
+.st-tight .st-phead, .st-tight .st-ptext, .st-tight .st-points { margin: 0 0 6px; }
+.st-tight .st-context { margin: 8px 0 0; font-weight: 600; }
+.pp-btn.small { min-height: 38px; padding: 6px 14px; font-size: 14px; }
+.st-final { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
