@@ -46,7 +46,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   };
 
   const ui = { subject, medium: 'English', year: '', mode: 'full', lesson: '' };
-  let papers = [];
+  let papers = []; let structuredPapers = [];
   let summary = null;
   let loadError = '';
   let seq = 0; // a slow old answer must not draw over the screen the student is on now
@@ -68,9 +68,9 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     const my = ++seq;
     root.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Loading papers...')));
     try {
-      const [p, s] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`)]);
+      const [p, s, st] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`), call('GET', `/api/structured?subject=${encodeURIComponent(ui.subject)}`).catch(() => ({ papers: [] }))]);
       if (my !== seq) return;
-      papers = p.papers; summary = s; loadError = '';
+      papers = p.papers; summary = s; structuredPapers = st.papers || []; loadError = '';
     } catch (e) { if (my !== seq) return; loadError = e.message; }
     drawHome();
   }
@@ -84,9 +84,12 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
 
   function drawHome() {
     const forSubject = papers.filter((p) => p.subject === ui.subject);
-    const mediums = [...new Set(forSubject.map((p) => p.medium))];
+    const p2 = structuredPapers.filter((p) => p.subject === ui.subject);
+    const mediums = [...new Set([...forSubject, ...p2].map((p) => p.medium))];
     if (mediums.length && !mediums.includes(ui.medium)) ui.medium = mediums.includes('English') ? 'English' : mediums[0];
-    const shown = forSubject.filter((p) => p.medium === ui.medium).sort((x, y) => y.year - x.year);
+    const mcqOf = (y) => forSubject.find((p) => p.medium === ui.medium && p.year === y);
+    const p2Of = (y) => p2.find((p) => p.medium === ui.medium && p.year === y);
+    const years = [...new Set([...forSubject, ...p2].filter((p) => p.medium === ui.medium).map((p) => p.year))].sort((x, y) => y - x);
     const mine = summary?.bySubject?.[ui.subject];
     const byPaper = summary?.byPaper || {};
 
@@ -105,27 +108,25 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     const medium = mediums.length > 1 ? h('div', { class: 'pp-seg', role: 'group', 'aria-label': 'Medium' },
       mediums.map((m) => h('button', { type: 'button', class: ui.medium === m ? 'on' : '', 'aria-pressed': String(ui.medium === m), onclick: () => { ui.medium = m; drawHome(); } }, m))) : null;
 
-    const cards = shown.map((p) => {
-      const m = byPaper[p.id];
+    const cards = years.map((year) => {
+      const p = mcqOf(year); const t = p2Of(year);
+      const m = p ? byPaper[p.id] : null;
       return h('li', { class: `pp-paper${m?.done === 100 ? ' complete' : ''}` },
-        h('div', { class: 'pp-year' }, p.year, m?.done === 100 ? h('span', { class: 'pp-tick', title: 'All correct' }, '\u2713') : null, h('small', {}, `${p.questionCount} questions`)),
+        h('div', { class: 'pp-year' }, year, m?.done === 100 ? h('span', { class: 'pp-tick', title: 'All correct' }, '\u2713') : null, h('small', {}, p ? `${p.questionCount} questions` : 'Paper II')),
         h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
         h('div', { class: 'pp-go' },
-          h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ'),
-          h('button', { type: 'button', class: 'pp-btn ghost', onclick: openStructured }, 'Paper II')));
+          p ? h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ') : h('button', { type: 'button', class: 'pp-btn', disabled: true }, 'MCQ soon'),
+          t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : h('button', { type: 'button', class: 'pp-btn ghost', disabled: true }, 'Paper II soon')));
     });
     const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
       : cards.length ? h('ul', { class: 'pp-grid' }, cards)
         : h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, `No ${ui.subject} papers have been added yet.`));
 
-    const kinds = h('div', { class: 'pp-pills', role: 'group', 'aria-label': 'Paper type' },
-      h('button', { type: 'button', class: 'pp-pill on', 'aria-pressed': 'true' }, 'MCQ'),
-      h('button', { type: 'button', class: 'pp-pill', onclick: openStructured }, 'Structured and Essay'));
-    root.replaceChildren(h('div', { class: 'pp' }, hero, kinds, medium, list));
+    root.replaceChildren(h('div', { class: 'pp' }, hero, medium, list));
   }
-  function openStructured() {
+  function openStructured(year) {
     stopTimers();
-    structStop = renderStructured(root, { session, subject: ui.subject, medium: ui.medium, onBack: home });
+    structStop = renderStructured(root, { session, subject: ui.subject, medium: ui.medium, year, onBack: home });
   }
 
   // ---------------------------------------------------------------- lesson by lesson
