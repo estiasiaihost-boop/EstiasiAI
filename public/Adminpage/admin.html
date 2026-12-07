@@ -15,10 +15,13 @@
       <p class="muted">Paste the paper as JSON (see the sample file). Uploading the same subject, year, medium and type again replaces the old paper.</p>
       <label for="token">Admin token</label>
       <input type="password" id="token" autocomplete="off">
-      <label for="json">Paper JSON</label>
+      <label for="json">Paper JSON (paste one or more parts, the Gemini REPORT can stay)</label>
       <textarea id="json" rows="14" spellcheck="false"></textarea>
-      <div class="actions"><button class="primary" id="send" type="button">Upload paper</button></div>
+      <label for="key">Answer key from the marking scheme (optional, like 1:3, 2:4, 3:1 ... "30: Any" leaves that question out)</label>
+      <textarea id="key" rows="4" spellcheck="false"></textarea>
+      <div class="actions"><button type="button" id="check">Check and merge</button> <button class="primary" id="send" type="button">Upload paper</button></div>
       <div id="out" class="muted" role="status"></div>
+      <ul id="notes" class="muted"></ul>
     </section>
     <section class="card">
       <h2>Uploaded papers</h2>
