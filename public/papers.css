@@ -215,3 +215,17 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .st-pt { flex: 1; } .st-pm { font-size: 12px; color: var(--muted); }
 .st-total { font-size: 46px; font-weight: 800; line-height: 1.1; } .st-total-of { font-size: 24px; font-weight: 600; }
 @media (max-width: 620px) { .st-q { grid-template-columns: auto 1fr; } .st-q .pp-btn, .st-q .st-badge { grid-column: 1 / -1; } }
+.st-prog { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.st-step { font-weight: 700; color: var(--accent); font-size: 14px; }
+.st-nav { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.st-nav .pp-btn { flex: 1; min-width: 120px; min-height: 48px; }
+.st-steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.7; }
+.st-sumlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.st-sumrow { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; min-height: 46px; font-weight: 600; }
+.st-sumrow.full { border-color: var(--accent); background: var(--good-bg); } .st-sumrow.none { background: var(--bad-bg); border-color: #f1c4be; }
+.st-sec { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+.st-ring { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
+.st-ring::before { content: ""; position: absolute; inset: 9px; background: #fff; border-radius: 50%; }
+.st-ring span { position: relative; font-weight: 800; font-size: 18px; }
+.st-secinfo { display: grid; gap: 2px; } .st-secinfo b { font-size: 26px; }
+.st-sec .actions { margin-left: auto; }
