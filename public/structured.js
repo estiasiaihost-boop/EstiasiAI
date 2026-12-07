@@ -79,7 +79,7 @@ export function renderStructured(root, { session, subject, medium = 'English', y
       const pct = m ? Math.round(m.percent) : 0;
       const ring = h('div', { class: 'st-ring', role: 'img', 'aria-label': m ? `${pct} percent` : 'Not done yet' }, h('span', {}, m ? `${pct}%` : '-'));
       ring.style.background = `conic-gradient(var(--accent) ${pct * 3.6}deg, var(--line) 0deg)`;
-      return h('li', {}, h('button', { type: 'button', class: `st-tile${m ? ' done' : ''}`, onclick: () => partFlow(paper, q, 'quiz', { qs, idx }) },
+      return h('li', {}, h('button', { type: 'button', class: `st-tile${m ? ' done' : ''}`, onclick: () => partFlow(paper, q, 'quiz', { qs: questions, idx: questions.indexOf(q) }) },
         h('span', { class: 'st-tile-top' }, h('b', { class: 'st-tile-n' }, tag(q, qs, idx)), ring),
         h('span', { class: 'st-tile-parts' }, letters.map((x) => h('span', { class: 'st-tile-part' }, h('i', {}, `Part ${x.l}`), h('b', {}, m ? `${num(x.got)} / ${num(x.max)}` : `${num(x.max)} marks`)))),
         h('span', { class: 'st-tile-foot' }, m ? `${num(m.mark)} / ${m.outOf}` : 'Start')));
@@ -120,7 +120,7 @@ export function renderStructured(root, { session, subject, medium = 'English', y
     if (!finished) every(() => { seconds += 1; watch.textContent = clock(seconds); }, 1000);
     let scheme = null; let ticks = {}; let loadingScheme = null;
     const nextQ = flow.qs[flow.idx + 1];
-    const nameOf = (i) => `${q.section === 'A' ? 'SE' : 'Essay'} (${i + 1}/${flow.qs.length})`;
+    const nameOf = (i) => { const x = flow.qs[i]; const same = flow.qs.filter((y) => y.section === x.section); return `${x.section === 'A' ? 'SE' : 'Essay'} (${same.indexOf(x) + 1}/${same.length})`; };
     const msg = h('p', { class: 'muted', role: 'status' }, '');
     const body = h('div', { class: 'st-outline' });
     const foot = h('div', { class: 'st-foot' });
@@ -154,17 +154,19 @@ export function renderStructured(root, { session, subject, medium = 'English', y
     }
 
     function draw() {
-      const rows = []; let letter = '';
+      const rows = []; let letter = ''; let numbered = false;
       if (q.text) rows.push(h('p', { class: 'st-ptext' }, q.text));
       let sub = ''; // the (i)/(v) level that was last shown
       q.parts.forEach((p, i) => {
         const t = tokens(p.label); const l = t[0] || '';
-        if (l && l !== letter) { letter = l; sub = ''; rows.push(h('h3', { class: 'st-letter' }, l)); }
+        if (l && l !== letter && !(t.length === 1 && l === l.toLowerCase() && !String(p.label || '').replace(/\([^)]*\)/g, '').trim())) { letter = l; sub = ''; rows.push(h('h3', { class: 'st-letter' }, l)); }
         const trailing = String(p.label || '').replace(/\([^)]*\)/g, '').trim(); // e.g. "(C)(ii) place"
         if (t.length >= 3 && t[1] !== sub) { sub = t[1]; rows.push(h('div', { class: 'st-line d1' }, h('span', { class: 'st-lbl' }, `${t[1]}.`))); } // a group with no heading of its own
         if (t.length === 2) sub = t[1];
-        const depth = Math.min(Math.max(t.length - 1 + (trailing ? 1 : 0), 0), 3);
-        const name = trailing ? '\u2022' : t.length > 1 ? `${t[t.length - 1]}.` : '';
+        const lone = t.length === 1 && !trailing && t[0] === t[0].toLowerCase(); // essay parts (a) (b): shown under the essay's number
+        if (lone && !numbered) { numbered = true; rows.push(h('h3', { class: 'st-letter' }, String(flow.qs.filter((y) => y.section === q.section).indexOf(q) + 1))); }
+        const depth = lone ? 1 : Math.min(Math.max(t.length - 1 + (trailing ? 1 : 0), 0), 3);
+        const name = trailing ? '\u2022' : t.length > 1 || lone ? `${t[t.length - 1]}.` : '';
         const line = h('div', { class: `st-line d${depth}` }, h('span', { class: 'st-lbl' }, name),
           h('span', { class: 'st-txt' }, trailing ? h('b', {}, `${trailing}: `) : null, p.text, p.pointCount && p.marks ? h('small', { class: 'st-mk' }, ` (${num(p.marks)})`) : null));
         const row = h('div', { class: 'st-row' }, line);
