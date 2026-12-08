@@ -54,11 +54,11 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   // ---------------------------------------------------------------- home
 
   // After an answer is shown: say clearly whether the student's choice was wrong, and why (when notes exist).
-  function feedback(picked, correct, notes) {
+  function feedback(picked, correct, notes, also = []) {
     const note = (i) => (notes && notes[i] ? h('span', { class: 'pp-note' }, ` ${notes[i]}`) : null);
     const rows = [];
-    if (picked !== null && picked !== undefined && picked !== correct) rows.push(h('p', { class: 'pp-fb no' }, h('b', {}, `\u2717 ${LETTERS[picked]} is not the right answer.`), note(picked)));
-    rows.push(h('p', { class: 'pp-fb ok' }, h('b', {}, `\u2713 Correct answer: ${LETTERS[correct]}.`), note(correct)));
+    if (picked !== null && picked !== undefined && picked !== correct && !also.includes(picked)) rows.push(h('p', { class: 'pp-fb no' }, h('b', {}, `\u2717 ${LETTERS[picked]} is not the right answer.`), note(picked)));
+    rows.push(h('p', { class: 'pp-fb ok' }, h('b', {}, also.length ? `\u2713 Accepted answers: ${[correct, ...also].sort((a, b) => a - b).map((i) => LETTERS[i]).join(', ')}.` : `\u2713 Correct answer: ${LETTERS[correct]}.`), note(correct)));
     return h('div', { class: 'pp-feedback' }, rows);
   }
 
@@ -231,7 +231,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       const opts = q.options.map((text, i) => {
         const cls = ['pp-opt'];
         if (answers[q.id] === i + 1) cls.push('picked');
-        if (rev && rev.correctAnswer === i) cls.push('right');
+        if (rev && (rev.correctAnswer === i || rev.alsoCorrect?.includes(i))) cls.push('right');
         else if (rev && answers[q.id] === i + 1) cls.push('wrong');
         return h('button', { type: 'button', class: cls.join(' '), 'aria-pressed': String(answers[q.id] === i + 1), onclick: () => pick(i + 1) },
           h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text));
@@ -243,7 +243,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
           h('p', { class: 'pp-qtext' }, q.text),
           q.image ? h('img', { class: 'pp-qimg', src: q.image, alt: 'Question picture', loading: 'lazy' }) : null,
           h('div', { class: 'pp-opts' }, opts),
-          rev ? h('div', { class: 'pp-explain' }, feedback(answers[q.id] ? answers[q.id] - 1 : null, rev.correctAnswer, rev.optionNotes), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
+          rev ? h('div', { class: 'pp-explain' }, feedback(answers[q.id] ? answers[q.id] - 1 : null, rev.correctAnswer, rev.optionNotes, rev.alsoCorrect), rev.explanation ? h('p', {}, rev.explanation) : null) : null,
           h('div', { class: 'actions' }, h('button', { type: 'button', class: 'pp-btn ghost', onclick: reveal }, rev ? 'Answer shown' : 'See answer'))),
         h('div', { class: 'pp-step' },
           h('button', { type: 'button', class: 'pp-btn ghost', disabled: current === 0, onclick: () => go(current - 1) }, '← Previous'),
@@ -266,7 +266,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       errorBox.hidden = true;
       try {
         const d = await call('POST', `/api/papers/${encodeURIComponent(q.paperId || paper.id)}/reveal`, { questionId: q.id });
-        shownAnswer.set(q.id, { correctAnswer: d.correctAnswer, explanation: d.explanation, optionNotes: d.optionNotes });
+        shownAnswer.set(q.id, { correctAnswer: d.correctAnswer, alsoCorrect: d.alsoCorrect || [], explanation: d.explanation, optionNotes: d.optionNotes });
         draw();
       } catch (e) { errorBox.textContent = e.message; errorBox.hidden = false; }
     }
@@ -336,9 +336,9 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         h('div', { class: 'pp-qhead' }, h('span', { class: 'pp-tag' }, r.lesson), h('b', {}, `Question ${r.number}`), h('span', { class: r.isCorrect ? 'pp-ok' : 'pp-no' }, r.isCorrect ? 'Correct' : r.yourAnswer === null ? 'Not answered' : 'Wrong')),
         h('p', { class: 'pp-qtext' }, r.text),
         r.image ? h('img', { class: 'pp-qimg', src: r.image, alt: 'Question picture', loading: 'lazy' }) : null,
-        h('div', { class: 'pp-opts' }, r.options.map((text, i) => h('div', { class: `pp-opt static${i === r.correctAnswer ? ' right' : i === r.yourAnswer ? ' wrong' : ''}` },
+        h('div', { class: 'pp-opts' }, r.options.map((text, i) => h('div', { class: `pp-opt static${i === r.correctAnswer || r.alsoCorrect?.includes(i) ? ' right' : i === r.yourAnswer ? ' wrong' : ''}` },
           h('span', { class: 'pp-letter' }, LETTERS[i]), h('span', {}, text), i === r.yourAnswer ? h('em', {}, ' your answer') : null))),
-        r.yourAnswer !== null || r.optionNotes ? feedback(r.yourAnswer, r.correctAnswer, r.optionNotes) : null,
+        r.yourAnswer !== null || r.optionNotes ? feedback(r.yourAnswer, r.correctAnswer, r.optionNotes, r.alsoCorrect) : null,
         r.explanation ? h('p', { class: 'pp-explain' }, r.explanation) : null))));
   }
 
