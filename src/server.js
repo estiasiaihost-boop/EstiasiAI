@@ -324,7 +324,7 @@ export function createApp({
       const qs = await needDb().listQuestions(checkId(id));
       const q = qs.find((x) => x.id === body.questionId);
       if (!q) throw new HttpError(404, 'not_found');
-      return send(res, 200, { ok: true, questionId: q.id, correctAnswer: q.answer, explanation: q.explanation, ...(q.optionNotes ? { optionNotes: q.optionNotes } : {}) });
+      return send(res, 200, { ok: true, questionId: q.id, correctAnswer: q.answer, ...(q.alsoCorrect ? { alsoCorrect: q.alsoCorrect } : {}), explanation: q.explanation, ...(q.optionNotes ? { optionNotes: q.optionNotes } : {}) });
     }],
 
     // Marking is done here in code (never by the AI). The attempt is saved for the progress numbers.
