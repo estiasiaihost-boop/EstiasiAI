@@ -3,16 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EstiasiAI</title>
+  <title>Estiasi AI</title>
   <meta name="description" content="Practice A/L past papers, see your weak lessons and track your daily tasks.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/papers.css">
+  <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
   <header class="top">
     <div class="topbar">
       <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" hidden>☰</button>
-      <div class="brand">Estiasi AI</div>
+      <div class="brand"><svg viewBox="0 0 32 32" class="lp-logo" aria-hidden="true"><circle cx="16" cy="16" r="12.5" class="lp-logo-ring"/><path d="M16 8.5V16l5 3" class="lp-logo-hand"/></svg>Estiasi <small>AI</small></div>
       <div class="who" id="who" hidden></div>
     </div>
     <div class="tagline">Practice past papers. Know your weak lessons.</div>
@@ -25,6 +29,7 @@
     <nav class="side" id="side" aria-label="Menu"></nav>
     <main id="app" aria-live="polite"></main>
   </div>
+  <div id="landing" hidden></div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>
