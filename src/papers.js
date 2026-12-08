@@ -13,7 +13,7 @@ function cleanQuestion(value, max) {
 }
 
 export const MEDIUMS = ['English', 'Sinhala', 'Tamil'];
-export const PAPER_LIMITS = { maxQuestions: 100, textMax: 1200, optionMax: 400, explainMax: 1500, lessonMax: 60, subjectMax: 40 };
+export const PAPER_LIMITS = { maxQuestions: 100, textMax: 1200, optionMax: 400, explainMax: 1500, noteMax: 400, lessonMax: 60, subjectMax: 40 };
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const paperId = ({ subject, year, medium, type }) => `${slug(subject)}-${year}-${slug(medium)}-${type}`;
@@ -42,14 +42,21 @@ export function validatePaperImport(body) {
     const lesson = clean(q?.lesson, PAPER_LIMITS.lessonMax);
     const answer = Number(q?.answer);
     const image = cleanImage(q?.image);
+    // alsoCorrect: other options the marking scheme accepts too (e.g. a question where every answer got the mark)
+    const rawAlso = q?.alsoCorrect;
+    const also = Array.isArray(rawAlso) ? [...new Set(rawAlso.map(Number))].filter((x) => x !== answer) : [];
+    const rawNotes = q?.optionNotes;
+    const optionNotes = Array.isArray(rawNotes) ? rawNotes.map((o) => clean(o, PAPER_LIMITS.noteMax)) : [];
     const problems = [];
     if (image === null) problems.push('image link must be https on an allowed host (Cloudinary or R2)');
     if (!text) problems.push('question text is missing');
     if (options.length < 2 || options.length > 5 || options.some((o) => !o)) problems.push('needs 2 to 5 non-empty options');
     else if (!Number.isInteger(answer) || answer < 1 || answer > options.length) problems.push(`answer must be 1 to ${options.length}`);
+    if (also.some((x) => !Number.isInteger(x) || x < 1 || x > options.length)) problems.push(`alsoCorrect must list options from 1 to ${options.length}`);
     if (!lesson) problems.push('lesson is missing');
+    if (rawNotes !== undefined && rawNotes !== null && (optionNotes.length !== options.length)) problems.push('optionNotes must have one note per option');
     if (problems.length) errors.push(err(`questions.${n}`, `Question ${n}: ${problems.join(', ')}.`));
-    else questions.push({ number: n, text, options, answer: answer - 1, lesson, explanation: clean(q.explanation, PAPER_LIMITS.explainMax) || '', ...(image ? { image } : {}) });
+    else questions.push({ number: n, text, options, answer: answer - 1, ...(also.length ? { alsoCorrect: also.map((x) => x - 1) } : {}), lesson, explanation: clean(q.explanation, PAPER_LIMITS.explainMax) || '', ...(image ? { image } : {}), ...(optionNotes.some(Boolean) ? { optionNotes } : {}) });
   });
   if (errors.length) return { errors, value: null };
   const base = { year, subject, medium: b.medium, type: 'mcq' };
@@ -73,8 +80,8 @@ export function markMcq(questions, answers, subset = null) {
     const a = given[q.id];
     const yourAnswer = Number.isInteger(a) && a >= 1 && a <= q.options.length ? a - 1 : null;
     return {
-      id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, explanation: q.explanation, ...(q.image ? { image: q.image } : {}),
-      yourAnswer, correctAnswer: q.answer, isCorrect: yourAnswer === q.answer,
+      id: q.id, number: q.number, text: q.text, options: q.options, lesson: q.lesson, explanation: q.explanation, ...(q.image ? { image: q.image } : {}), ...(q.optionNotes ? { optionNotes: q.optionNotes } : {}),
+      yourAnswer, correctAnswer: q.answer, ...(q.alsoCorrect ? { alsoCorrect: q.alsoCorrect } : {}), isCorrect: yourAnswer === q.answer || (yourAnswer !== null && !!q.alsoCorrect?.includes(yourAnswer)),
     };
   });
   const correct = review.filter((r) => r.isCorrect).length;
