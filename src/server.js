@@ -12,7 +12,7 @@ import { buildGoalProfile } from './finish.js';
 import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
-import { lessonAnalysis, paperAnalysis, subjectAnalysis } from './analyze.js';
+import { lessonAnalysis, paperAnalysis, paperDetail, subjectAnalysis } from './analyze.js';
 import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnalysis, validateStructuredImport } from './structured.js';
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
@@ -430,8 +430,18 @@ export function createApp({
       const subject = String(q.get('subject') || '').slice(0, 40);
       if (!subject) throw new HttpError(400, 'subject_required');
       const days = Number.parseInt(q.get('days'), 10);
-      const [questions, progress, attempts] = await Promise.all([subjectQuestions(database, subject), database.listProgress(user.uid), database.listAttempts(user.uid)]);
-      return send(res, 200, { ok: true, ...subjectAnalysis({ subject, questions, progress, attempts, today: resolveToday(q.get('today'), now()), days: Number.isNaN(days) ? 30 : days, practice: q.get('practice') || 'all' }) });
+      const [questions, progress, attempts, papers] = await Promise.all([subjectQuestions(database, subject), database.listProgress(user.uid), database.listAttempts(user.uid), database.listPapers({ subject, type: 'mcq' })]);
+      return send(res, 200, { ok: true, ...subjectAnalysis({ subject, questions, progress, attempts, papers, today: resolveToday(q.get('today'), now()), days: Number.isNaN(days) ? 30 : days, practice: q.get('practice') || 'all' }) });
+    }],
+
+    // One past paper: ?paperId=chemistry-2022-sinhala-mcq
+    ['GET', '/api/analyze/paper', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(String(query(req).get('paperId') || '')));
+      if (!paper || paper.type !== 'mcq') throw new HttpError(404, 'not_found');
+      const [questions, progress, attempts] = await Promise.all([database.listQuestions(paper.id), database.listProgress(user.uid), database.listAttempts(user.uid)]);
+      return send(res, 200, { ok: true, ...paperDetail({ paper, questions, progress, attempts, today: resolveToday(query(req).get('today'), now()) }) });
     }],
 
     ['GET', '/api/analyze/lessons', false, async ({ req, res }) => {
