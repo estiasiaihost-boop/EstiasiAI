@@ -115,3 +115,99 @@ export function lessonAnalysis({ questions, progress, attempts, subject, today, 
     totals: { questions: questions.length, correct: lessons.reduce((s, l) => s + l.correct, 0), wrong: lessons.reduce((s, l) => s + l.wrong, 0) },
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// One subject's dashboard (Analyze > Chemistry, etc). Everything is counted here in code, never by the AI.
+export const PERIODS = [7, 30, 0]; // days; 0 = all time
+export const PRACTICE = ['all', 'papers', 'lessons'];
+export const MIN_BAND = MIN_LESSON_ANSWERS; // answers before a lesson gets a Weak / Strong label
+const PAPER_MODES = ['full', 'retry'];
+const LESSON_MODES = ['lesson', 'lesson-wrong'];
+
+export const band = (accuracy, answered) => (answered < MIN_BAND || accuracy === null ? 'few' : accuracy < 50 ? 'weak' : accuracy < 70 ? 'average' : accuracy < 85 ? 'good' : 'strong');
+
+export function subjectAnalysis({ subject, questions, progress, attempts, today, days = 30, practice = 'all' }) {
+  const period = PERIODS.includes(days) ? days : 30;
+  const type = PRACTICE.includes(practice) ? practice : 'all';
+  const ofType = (a) => type === 'all' || (type === 'papers' ? PAPER_MODES : LESSON_MODES).includes(a.mode);
+  const mine = attempts.filter((a) => a.subject === subject && ofType(a));
+  const inRange = (a, from, to) => a.date > from && a.date <= to;
+  const now = period ? mine.filter((a) => inRange(a, addDays(today, -period), today)) : mine;
+  const before = period ? mine.filter((a) => inRange(a, addDays(today, -2 * period), addDays(today, -period))) : [];
+
+  const fullPapers = (list) => list.filter((a) => a.mode === 'full' && a.paperId)
+    .sort((a, b) => String(a.createdAt || a.date).localeCompare(String(b.createdAt || b.date)));
+  const avg = (list) => (list.length ? Math.round(list.reduce((s, a) => s + (a.percent || 0), 0) / list.length) : null);
+  const papersNow = fullPapers(now);
+  const averageScore = avg(papersNow);
+  const prevScore = avg(fullPapers(before));
+  const sum = (list, k) => list.reduce((s, a) => s + (a[k] || 0), 0);
+  const attemptedAnswers = sum(now, 'total');
+  const correctAnswers = sum(now, 'correct');
+
+  // unique questions: from progress (all time; progress rows carry no date)
+  const ids = new Set(questions.map((q) => q.id));
+  const status = new Map(progress.filter((p) => ids.has(p.questionId)).map((p) => [p.questionId, p.status]));
+  let mastered = 0; let stillWrong = 0;
+  for (const s of status.values()) { if (s === 'correct') mastered += 1; else if (s === 'wrong') stillWrong += 1; }
+  const uniqueAttempted = mastered + stillWrong;
+
+  // mistakes: how often each question was missed, over every attempt of this subject
+  const missed = new Map();
+  for (const a of attempts) if (a.subject === subject) for (const id of a.wrongIds || []) missed.set(id, (missed.get(id) || 0) + 1);
+  let repeatedly = 0; let fixed = 0;
+  for (const [id, n] of missed) {
+    const s = status.get(id);
+    if (s === 'wrong' && n >= 2) repeatedly += 1;
+    if (s === 'correct') fixed += 1;
+  }
+
+  const lessons = lessonTable(questions, progress).map((l) => {
+    const answered = l.correct + l.wrong;
+    const accuracy = pct(l.correct, answered);
+    return { ...l, answered, accuracy, band: band(accuracy, answered) };
+  });
+  const rank = { weak: 0, average: 1, few: 2, good: 3, strong: 4 };
+  const sorted = [...lessons].sort((a, b) => rank[a.band] - rank[b.band] || (a.accuracy ?? 101) - (b.accuracy ?? 101) || b.wrong - a.wrong);
+  const weakest = sorted.find((l) => l.band === 'weak' || (l.band === 'average')) || null;
+
+  // activity: questions per day, last 12 weeks (84 days), and the last four weeks as totals
+  const perDay = new Map();
+  for (const a of mine) perDay.set(a.date, (perDay.get(a.date) || 0) + (a.total || 0));
+  const heat = Array.from({ length: 84 }, (_, i) => { const date = addDays(today, i - 83); return { date, questions: perDay.get(date) || 0 }; });
+  const weekTotals = [0, 1, 2, 3].map((i) => heat.slice(56 + i * 7, 63 + i * 7).reduce((s, d) => s + d.questions, 0));
+  const dates = mine.map((a) => a.date);
+  const seconds = sum(now, 'seconds');
+
+  // advice, chosen by fixed rules
+  const advice = [];
+  if (!mine.length && !uniqueAttempted) advice.push({ kind: 'start', text: `Do your first ${subject} quiz to start your numbers.`, view: 'pp' });
+  else {
+    if (weakest) {
+      const n = Math.min(15, Math.max(5, weakest.wrong + 5));
+      advice.push({ kind: 'weak', lesson: weakest.lesson, text: `${weakest.lesson} is your weakest lesson (${weakest.accuracy}% right). Practise ${n} questions and review your ${weakest.wrong} wrong answer${weakest.wrong === 1 ? '' : 's'}.`, view: 'lesson' });
+    }
+    if (repeatedly) advice.push({ kind: 'repeat', text: `${repeatedly} question${repeatedly === 1 ? '' : 's'} you got wrong more than once. Try them again today.`, view: 'lesson' });
+    else if (stillWrong) advice.push({ kind: 'wrong', text: `You have ${stillWrong} wrong question${stillWrong === 1 ? '' : 's'} to fix. Use the Wrong quiz in a lesson.`, view: 'lesson' });
+    const fresh = lessons.filter((l) => l.answered === 0);
+    if (fresh.length) advice.push({ kind: 'fresh', text: `You have not started ${fresh.length} lesson${fresh.length === 1 ? '' : 's'} yet, for example ${fresh[0].lesson}.`, view: 'lesson' });
+    if (averageScore !== null && prevScore !== null && averageScore < prevScore) advice.push({ kind: 'drop', text: `Your paper average went down ${prevScore - averageScore}% compared with the period before. Revisit the lessons marked Weak.`, view: 'lesson' });
+  }
+
+  return {
+    subject, period, practice: type, hasData: mine.length > 0 || uniqueAttempted > 0,
+    overview: {
+      averageScore, change: averageScore !== null && prevScore !== null ? averageScore - prevScore : null,
+      papersCompleted: new Set(papersNow.map((a) => a.paperId)).size, paperAttempts: papersNow.length,
+      attempts: now.length, answersGiven: attemptedAnswers, answersRight: correctAnswers, accuracy: pct(correctAnswers, attemptedAnswers),
+      studySeconds: seconds,
+    },
+    questions: { total: questions.length, uniqueAttempted, mastered, stillWrong, notAttempted: Math.max(0, questions.length - uniqueAttempted), masteredPercentOfAttempted: pct(mastered, uniqueAttempted) },
+    scores: papersNow.slice(-20).map((a) => ({ date: a.date, percent: a.percent, label: `${a.subject} ${a.year}${a.medium ? ` (${a.medium})` : ''}` })),
+    growth: papersNow.length > 1 ? papersNow[papersNow.length - 1].percent - papersNow[0].percent : null,
+    weakest, lessons: sorted,
+    mistakes: { repeatedly, fixed, stillWrong, notMastered: Math.max(0, questions.length - mastered), byLesson: lessons.filter((l) => l.wrong > 0).sort((a, b) => b.wrong - a.wrong).slice(0, 5).map((l) => ({ lesson: l.lesson, wrong: l.wrong })) },
+    activity: { heat, weekTotals, streak: streaks(dates, today), activeDays: new Set(dates).size },
+    advice,
+  };
+}
