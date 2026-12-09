@@ -1,6 +1,6 @@
 // EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
 import { h } from './dom.js';
-import { renderAnalyze } from './analyze.js';
+import { renderAnalyze } from './subject-analyze.js';
 import { renderDashboard } from './dashboard.js';
 import { renderPapers } from './papers.js';
 import { renderWelcome } from './welcome.js';
