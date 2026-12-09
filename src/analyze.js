@@ -124,9 +124,23 @@ export const MIN_BAND = MIN_LESSON_ANSWERS; // answers before a lesson gets a We
 const PAPER_MODES = ['full', 'retry'];
 const LESSON_MODES = ['lesson', 'lesson-wrong'];
 
-export const band = (accuracy, answered) => (answered < MIN_BAND || accuracy === null ? 'few' : accuracy < 50 ? 'weak' : accuracy < 70 ? 'average' : accuracy < 85 ? 'good' : 'strong');
+// Five colours, red to green: 1 = 0-20%, 2 = 21-40%, 3 = 41-60%, 4 = 61-80%, 5 = 81-100%.
+export const level = (percent) => (percent === null || percent === undefined ? 0 : percent <= 20 ? 1 : percent <= 40 ? 2 : percent <= 60 ? 3 : percent <= 80 ? 4 : 5);
+const BANDS = ['few', 'veryweak', 'weak', 'average', 'good', 'strong'];
+export const band = (accuracy, answered) => (answered < MIN_BAND || accuracy === null ? 'few' : BANDS[level(accuracy)]);
 
-export function subjectAnalysis({ subject, questions, progress, attempts, today, days = 30, practice = 'all' }) {
+/** Per day: questions answered, right, accuracy and colour level. */
+export function calendarOf(list) {
+  const byDay = new Map();
+  for (const a of list) {
+    const d = byDay.get(a.date) || { date: a.date, questions: 0, correct: 0 };
+    d.questions += a.total || 0; d.correct += a.correct || 0;
+    byDay.set(a.date, d);
+  }
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ ...d, accuracy: pct(d.correct, d.questions), level: level(pct(d.correct, d.questions)) }));
+}
+
+export function subjectAnalysis({ subject, questions, progress, attempts, today, days = 30, practice = 'all', papers = [] }) {
   const period = PERIODS.includes(days) ? days : 30;
   const type = PRACTICE.includes(practice) ? practice : 'all';
   const ofType = (a) => type === 'all' || (type === 'papers' ? PAPER_MODES : LESSON_MODES).includes(a.mode);
@@ -165,11 +179,11 @@ export function subjectAnalysis({ subject, questions, progress, attempts, today,
   const lessons = lessonTable(questions, progress).map((l) => {
     const answered = l.correct + l.wrong;
     const accuracy = pct(l.correct, answered);
-    return { ...l, answered, accuracy, band: band(accuracy, answered) };
+    return { ...l, answered, toDo: l.total - answered, accuracy, level: level(accuracy), band: band(accuracy, answered) };
   });
-  const rank = { weak: 0, average: 1, few: 2, good: 3, strong: 4 };
+  const rank = { veryweak: 0, weak: 1, average: 2, few: 3, good: 4, strong: 5 };
   const sorted = [...lessons].sort((a, b) => rank[a.band] - rank[b.band] || (a.accuracy ?? 101) - (b.accuracy ?? 101) || b.wrong - a.wrong);
-  const weakest = sorted.find((l) => l.band === 'weak' || (l.band === 'average')) || null;
+  const weakest = sorted.find((l) => ['veryweak', 'weak', 'average'].includes(l.band)) || null;
 
   // activity: questions per day, last 12 weeks (84 days), and the last four weeks as totals
   const perDay = new Map();
@@ -178,6 +192,18 @@ export function subjectAnalysis({ subject, questions, progress, attempts, today,
   const weekTotals = [0, 1, 2, 3].map((i) => heat.slice(56 + i * 7, 63 + i * 7).reduce((s, d) => s + d.questions, 0));
   const dates = mine.map((a) => a.date);
   const seconds = sum(now, 'seconds');
+  const paperRows = papers.map((p) => {
+    const qs = questions.filter((q) => q.paperId === p.id);
+    const mark = attempts.filter((a) => a.paperId === p.id && a.mode === 'full').sort((a, b) => String(a.createdAt || a.date).localeCompare(String(b.createdAt || b.date)));
+    const right = qs.filter((q) => status.get(q.id) === 'correct').length;
+    const wrong = qs.filter((q) => status.get(q.id) === 'wrong').length;
+    const last = mark.length ? mark[mark.length - 1].percent : null;
+    return {
+      id: p.id, year: p.year, medium: p.medium, total: qs.length || p.questionCount || 0, right, wrong, toDo: Math.max(0, (qs.length || p.questionCount || 0) - right - wrong),
+      attempts: attempts.filter((a) => a.paperId === p.id).length, lastScore: last, lastLevel: level(last), bestScore: mark.length ? Math.max(...mark.map((a) => a.percent)) : null,
+      averageScore: avg(mark),
+    };
+  });
 
   // advice, chosen by fixed rules
   const advice = [];
@@ -205,9 +231,40 @@ export function subjectAnalysis({ subject, questions, progress, attempts, today,
     questions: { total: questions.length, uniqueAttempted, mastered, stillWrong, notAttempted: Math.max(0, questions.length - uniqueAttempted), masteredPercentOfAttempted: pct(mastered, uniqueAttempted) },
     scores: papersNow.slice(-20).map((a) => ({ date: a.date, percent: a.percent, label: `${a.subject} ${a.year}${a.medium ? ` (${a.medium})` : ''}` })),
     growth: papersNow.length > 1 ? papersNow[papersNow.length - 1].percent - papersNow[0].percent : null,
-    weakest, lessons: sorted,
+    weakest, lessons: sorted, papers: paperRows,
     mistakes: { repeatedly, fixed, stillWrong, notMastered: Math.max(0, questions.length - mastered), byLesson: lessons.filter((l) => l.wrong > 0).sort((a, b) => b.wrong - a.wrong).slice(0, 5).map((l) => ({ lesson: l.lesson, wrong: l.wrong })) },
-    activity: { heat, weekTotals, streak: streaks(dates, today), activeDays: new Set(dates).size },
+    activity: { calendar: calendarOf(mine), heat, weekTotals, streak: streaks(dates, today), activeDays: new Set(dates).size },
     advice,
+  };
+}
+
+/** One past paper: how many questions, how many done / right / wrong / left, every attempt, lessons inside it, and the questions still wrong. */
+export function paperDetail({ paper, questions, progress, attempts, today }) {
+  const status = new Map(progress.map((x) => [x.questionId, x.status]));
+  const mine = attempts.filter((a) => a.paperId === paper.id).sort((a, b) => String(a.createdAt || a.date).localeCompare(String(b.createdAt || b.date)));
+  const right = questions.filter((q) => status.get(q.id) === 'correct').length;
+  const wrong = questions.filter((q) => status.get(q.id) === 'wrong').length;
+  const full = mine.filter((a) => a.mode === 'full');
+  const missed = new Map();
+  for (const a of mine) for (const id of a.wrongIds || []) missed.set(id, (missed.get(id) || 0) + 1);
+  const timed = mine.filter((a) => Number.isInteger(a.seconds) && a.seconds > 0 && a.total > 0);
+  const timedQuestions = timed.reduce((s, a) => s + a.total, 0);
+  const lessons = lessonTable(questions, progress).map((l) => {
+    const answered = l.correct + l.wrong; const accuracy = pct(l.correct, answered);
+    return { ...l, answered, toDo: l.total - answered, accuracy, level: level(accuracy), band: band(accuracy, answered) };
+  }).sort((a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101));
+  const last = full.length ? full[full.length - 1].percent : null;
+  return {
+    paper: { id: paper.id, subject: paper.subject, year: paper.year, medium: paper.medium },
+    summary: {
+      total: questions.length, right, wrong, toDo: Math.max(0, questions.length - right - wrong), donePercent: pct(right, questions.length),
+      attempts: mine.length, fullAttempts: full.length, lastScore: last, lastLevel: level(last), bestScore: full.length ? Math.max(...full.map((a) => a.percent)) : null,
+      averageScore: full.length ? Math.round(full.reduce((s, a) => s + a.percent, 0) / full.length) : null,
+      secondsPerQuestion: timedQuestions ? Math.round(timed.reduce((s, a) => s + a.seconds, 0) / timedQuestions) : null,
+    },
+    attempts: mine.slice(-20).map((a) => ({ date: a.date, mode: a.mode, percent: a.percent, correct: a.correct, total: a.total, seconds: a.seconds || null, level: level(a.percent) })),
+    lessons,
+    wrongQuestions: questions.filter((q) => status.get(q.id) === 'wrong').slice(0, 30).map((q) => ({ number: q.number, lesson: q.lesson, timesMissed: missed.get(q.id) || 1 })),
+    calendar: calendarOf(mine),
   };
 }
