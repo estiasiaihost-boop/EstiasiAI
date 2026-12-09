@@ -12,7 +12,7 @@ import { buildGoalProfile } from './finish.js';
 import { decideClassification } from './flow.js';
 import { AiError, fallbackClassification, fallbackFollowups } from './sanitize.js';
 import crypto from 'node:crypto';
-import { lessonAnalysis, paperAnalysis } from './analyze.js';
+import { lessonAnalysis, paperAnalysis, subjectAnalysis } from './analyze.js';
 import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnalysis, validateStructuredImport } from './structured.js';
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
@@ -420,6 +420,18 @@ export function createApp({
       const database = needDb();
       const [attempts, progress, peers, marks] = await Promise.all([database.listAttempts(user.uid), database.listProgress(user.uid), database.peerTotals(), database.listStructuredMarks(user.uid)]);
       return send(res, 200, { ok: true, ...paperAnalysis(attempts, progress, today, peers, user.uid), structured: structuredAnalysis(marks) });
+    }],
+
+    // One subject's dashboard: ?subject=Chemistry&days=7|30|0&practice=all|papers|lessons
+    ['GET', '/api/analyze/subject', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const database = needDb();
+      const subject = String(q.get('subject') || '').slice(0, 40);
+      if (!subject) throw new HttpError(400, 'subject_required');
+      const days = Number.parseInt(q.get('days'), 10);
+      const [questions, progress, attempts] = await Promise.all([subjectQuestions(database, subject), database.listProgress(user.uid), database.listAttempts(user.uid)]);
+      return send(res, 200, { ok: true, ...subjectAnalysis({ subject, questions, progress, attempts, today: resolveToday(q.get('today'), now()), days: Number.isNaN(days) ? 30 : days, practice: q.get('practice') || 'all' }) });
     }],
 
     ['GET', '/api/analyze/lessons', false, async ({ req, res }) => {
