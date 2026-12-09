@@ -4,7 +4,7 @@ import { h } from './dom.js';
 import { barChart, categoryBars, ring, streak as streakView } from './charts.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}, ...kids) => {
+export const svg = (tag, attrs = {}, ...kids) => {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
   for (const kid of kids) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
@@ -13,11 +13,11 @@ const svg = (tag, attrs = {}, ...kids) => {
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const LOCK = '\u{1F512}';
-const card = (title, ...kids) => h('section', { class: 'pp-card' }, title ? h('h2', {}, title) : null, ...kids);
-const stat = (num, label, dark = false) => h('div', { class: `pp-stat${dark ? ' dark' : ''}` }, h('b', {}, num), h('span', {}, label));
+export const card = (title, ...kids) => h('section', { class: 'pp-card' }, title ? h('h2', {}, title) : null, ...kids);
+export const stat = (num, label, dark = false) => h('div', { class: `pp-stat${dark ? ' dark' : ''}` }, h('b', {}, num), h('span', {}, label));
 
 /** A labelled bar: fill width is a percent. */
-function bar(label, percent, cls = '', right = '') {
+export function bar(label, percent, cls = '', right = '') {
   const fill = h('i', { class: cls });
   fill.style.width = `${Math.max(0, Math.min(100, percent || 0))}%`;
   return h('div', { class: 'an-row' }, h('span', { class: 'an-label' }, label), h('span', { class: 'pp-bar slim' }, fill), h('span', { class: 'an-val' }, right || `${percent}%`));
@@ -46,7 +46,7 @@ function dayChart(days) {
 }
 
 /** Score of each full paper (oldest to newest) as a line. */
-function scoreChart(scores) {
+export function scoreChart(scores) {
   const W = 600; const H = 190; const L = 34; const B = 24; const T = 10; const R = 14;
   const y = (v) => T + (H - T - B) * (1 - v / 100);
   const x = (i) => (scores.length === 1 ? (L + W - R) / 2 : L + ((W - L - R) * i) / (scores.length - 1));
@@ -60,7 +60,7 @@ function scoreChart(scores) {
   return root;
 }
 
-export function renderAnalyze(root, { session, subjects = [], go }) {
+export function renderOverall(root, { session, subjects = [], go, back }) {
   const today = localDate();
   let tab = 'paper';
   let unlock = { answered: 0, lesson: 20, timetable: 100 };
@@ -188,7 +188,7 @@ export function renderAnalyze(root, { session, subjects = [], go }) {
       card('Completion', ring(d.completion)), card('Streak', streakView(d.streak, d.perDay)), card('Time by category', categoryBars(d.timeByCategory)));
   }
 
-  root.replaceChildren(h('div', { class: 'pp' }, h('h1', {}, 'Analyze'), h('p', { class: 'muted' }, 'How you are doing, day by day.'), tabs, body));
+  root.replaceChildren(h('div', { class: 'pp' }, back ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: back }, '← Subjects') : null, h('h1', {}, 'Overall and timetable'), h('p', { class: 'muted' }, 'All subjects together, and your daily tasks.'), tabs, body));
   drawTabs();
   show('paper');
 }
