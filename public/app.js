@@ -7,6 +7,7 @@ import { renderWelcome } from './welcome.js';
 import { startQuiz, stopQuiz } from './quiz.js';
 import { createSession } from './session.js';
 import { renderLanding } from './landing.js';
+import { initLang } from './i18n.js';
 
 const app = document.getElementById('app');
 const who = document.getElementById('who');
@@ -97,6 +98,7 @@ async function route(user) {
 }
 
 (async function boot() {
+  initLang();
   try {
     config = await (await fetch('/api/config')).json();
   } catch {
