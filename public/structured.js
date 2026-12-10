@@ -1,3 +1,4 @@
+import { loader } from './loader.js';
 // Structured and essay papers: list -> paper -> choose Online or PDF -> answer -> mark it yourself with the scheme.
 // The marking scheme comes from the server only when the student presses "Mark it". All text goes in as text nodes.
 import { h } from './dom.js';
@@ -20,7 +21,7 @@ export function renderStructured(root, { session, subject, medium = 'English', y
     return data;
   };
   const card = (...kids) => h('section', { class: 'pp-card' }, ...kids);
-  const loading = (t) => root.replaceChildren(card(h('p', { class: 'muted' }, t)));
+  const loading = (t) => root.replaceChildren(card(loader(t)));
   const kindPills = () => h('div', { class: 'pp-pills', role: 'group', 'aria-label': 'Paper type' },
     h('button', { type: 'button', class: 'pp-pill', onclick: () => { stop(); onBack(); } }, 'MCQ'),
     h('button', { type: 'button', class: 'pp-pill on', 'aria-pressed': 'true' }, 'Structured and Essay'));
