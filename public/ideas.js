@@ -1,4 +1,4 @@
-// Ideas page: 200 psychology ideas for study and life, in English / Sinhala / Tamil.
+// Ideas page: 240 ideas for study, life, quantum physics and biology, in English / Sinhala / Tamil.
 // Text comes from ideas-data.js and is added as text nodes only. The page is marked data-notranslate
 // because the ideas are already written in each language.
 import { h } from './dom.js';
@@ -7,9 +7,9 @@ import { loader } from './loader.js';
 const NEW_DAYS = 7;
 const LANG_OK = { en: 1, si: 1, ta: 1 };
 const UI = {
-  en: { lockMsg: 'Ideas need a subscription. Rs {p} per month, the first 7 days are free.', subscribe: 'Subscribe', payHow: 'To subscribe, pay Rs {p} and send the slip with your ID to the admin. Your ID:', trialLeft: 'Free trial: {d} days left', subLeft: 'Subscribed: {d} days left', taste: 'A taste of what is inside:', week: 'This week', today: 'Idea of the day', title: 'Ideas', sub: '200 psychology ideas for study and life', all: 'All', search: 'Search ideas...', none: 'No ideas match.', count: (n) => `${n} ideas`, save: 'Save', saved: 'Saved', mine: 'Saved' },
-  si: { lockMsg: 'Ideas බලන්න subscription එකක් ඕන. මාසයකට රු. {p}, පළමු දවස් 7 නොමිලේ.', subscribe: 'Subscribe', payHow: 'Subscribe වෙන්න රු. {p} ගෙවලා slip එක ඔයාගේ ID එකත් එක්ක admin ට එවන්න. ඔයාගේ ID:', trialLeft: 'නොමිලේ දවස් {d}ක් ඉතිරියි', subLeft: 'Subscribe වී ඇත: දවස් {d}ක් ඉතිරියි', taste: 'ඇතුළේ තියෙන දේවල් ටිකක්:', week: 'මේ සතියේ අලුත්', today: 'අද දවසේ අදහස', title: 'අදහස්', sub: 'ඉගෙනීමට සහ ජීවිතයට මනෝවිද්‍යා අදහස් 200ක්', all: 'සියල්ල', search: 'අදහස් සොයන්න...', none: 'ගැලපෙන අදහසක් නැත.', count: (n) => `අදහස් ${n}`, save: 'Save', saved: 'Saved', mine: 'Saved' },
-  ta: { lockMsg: 'யோசனைகளைப் பார்க்க சந்தா தேவை. மாதம் ரூ. {p}, முதல் 7 நாட்கள் இலவசம்.', subscribe: 'Subscribe', payHow: 'சந்தா பெற ரூ. {p} செலுத்தி, ரசீதை உங்கள் ID உடன் நிர்வாகிக்கு அனுப்பவும். உங்கள் ID:', trialLeft: 'இலவச சோதனை: {d} நாட்கள் மீதம்', subLeft: 'சந்தா: {d} நாட்கள் மீதம்', taste: 'உள்ளே இருப்பதில் சில:', week: 'இந்த வாரம் புதியது', today: 'இன்றைய யோசனை', title: 'யோசனைகள்', sub: 'படிப்பு மற்றும் வாழ்க்கைக்கான 200 உளவியல் யோசனைகள்', all: 'அனைத்தும்', search: 'யோசனைகளைத் தேடு...', none: 'பொருந்தும் யோசனை இல்லை.', count: (n) => `${n} யோசனைகள்`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  en: { payOff: 'Online payment is not open yet. Please use the steps below.', lockMsg: 'Ideas need a subscription. Rs {p} per month, the first 7 days are free.', subscribe: 'Subscribe', payHow: 'To subscribe, pay Rs {p} and send the slip with your ID to the admin. Your ID:', trialLeft: 'Free trial: {d} days left', subLeft: 'Subscribed: {d} days left', taste: 'A taste of what is inside:', week: 'This week', today: 'Idea of the day', title: 'Ideas', sub: '240 ideas for study, life, quantum physics and biology', all: 'All', search: 'Search ideas...', none: 'No ideas match.', count: (n) => `${n} ideas`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  si: { payOff: 'Online ගෙවීම තවම විවෘත නෑ. පහත පියවර පාවිච්චි කරන්න.', lockMsg: 'Ideas බලන්න subscription එකක් ඕන. මාසයකට රු. {p}, පළමු දවස් 7 නොමිලේ.', subscribe: 'Subscribe', payHow: 'Subscribe වෙන්න රු. {p} ගෙවලා slip එක ඔයාගේ ID එකත් එක්ක admin ට එවන්න. ඔයාගේ ID:', trialLeft: 'නොමිලේ දවස් {d}ක් ඉතිරියි', subLeft: 'Subscribe වී ඇත: දවස් {d}ක් ඉතිරියි', taste: 'ඇතුළේ තියෙන දේවල් ටිකක්:', week: 'මේ සතියේ අලුත්', today: 'අද දවසේ අදහස', title: 'අදහස්', sub: 'ඉගෙනීම, ජීවිතය, quantum physics සහ biology සඳහා අදහස් 240ක්', all: 'සියල්ල', search: 'අදහස් සොයන්න...', none: 'ගැලපෙන අදහසක් නැත.', count: (n) => `අදහස් ${n}`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  ta: { payOff: 'ஆன்லைன் கட்டணம் இன்னும் திறக்கப்படவில்லை. கீழுள்ள வழியைப் பயன்படுத்தவும்.', lockMsg: 'யோசனைகளைப் பார்க்க சந்தா தேவை. மாதம் ரூ. {p}, முதல் 7 நாட்கள் இலவசம்.', subscribe: 'Subscribe', payHow: 'சந்தா பெற ரூ. {p} செலுத்தி, ரசீதை உங்கள் ID உடன் நிர்வாகிக்கு அனுப்பவும். உங்கள் ID:', trialLeft: 'இலவச சோதனை: {d} நாட்கள் மீதம்', subLeft: 'சந்தா: {d} நாட்கள் மீதம்', taste: 'உள்ளே இருப்பதில் சில:', week: 'இந்த வாரம் புதியது', today: 'இன்றைய யோசனை', title: 'யோசனைகள்', sub: 'படிப்பு, வாழ்க்கை, quantum physics மற்றும் biology க்கான 240 யோசனைகள்', all: 'அனைத்தும்', search: 'யோசனைகளைத் தேடு...', none: 'பொருந்தும் யோசனை இல்லை.', count: (n) => `${n} யோசனைகள்`, save: 'Save', saved: 'Saved', mine: 'Saved' },
 };
 const getLang = () => { try { const l = localStorage.getItem('estiasi_lang'); return LANG_OK[l] ? l : 'en'; } catch { return 'en'; } };
 const SAVE_KEY = 'estiasi_ideas_saved';
@@ -28,9 +28,22 @@ export function renderIdeas(root, { session }) {
   const cache = {};
   let alive = true; let seq = 0;
 
+  // Ask the server for the signed PayHere fields, then post them to PayHere in a hidden form.
+  async function pay(btn, t) {
+    const msg = wrap.querySelector('.idea-paymsg');
+    btn.disabled = true;
+    const { status, data } = await session.call('POST', '/api/pay/start', {});
+    if (status !== 200) { btn.disabled = false; msg.textContent = t.payOff; return; }
+    const form = h('form', { method: 'POST', action: data.action, hidden: true }, Object.entries(data.fields).map(([k, v]) => h('input', { type: 'hidden', name: k, value: v })));
+    document.body.append(form);
+    form.submit();
+  }
+
   function drawLocked(t, d) {
     wrap.replaceChildren(
       h('section', { class: 'pp-card idea-lock' }, h('h2', {}, '\u{1F512} ' + t.title), h('p', {}, t.lockMsg.replace('{p}', d.priceLkr)),
+        h('button', { type: 'button', class: 'primary idea-pay', onclick: (e) => pay(e.currentTarget, t) }, t.subscribe + ` \u00b7 Rs ${d.priceLkr}`),
+        h('p', { class: 'muted idea-paymsg', role: 'status' }),
         h('p', { class: 'muted' }, t.payHow.replace('{p}', d.priceLkr)), h('code', { class: 'idea-uid' }, d.uid)),
       h('p', { class: 'muted' }, t.taste),
       h('div', { class: 'idea-list' }, (d.preview || []).map((x) => h('article', { class: 'idea' }, h('span', { class: 'idea-cat' }, x.c), h('h3', {}, x.title), h('p', {}, x.body)))));
