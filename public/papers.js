@@ -1,3 +1,4 @@
+import { loader } from './loader.js';
 // Past Papers (MCQ): choose a paper -> 5 second countdown -> exam -> results -> review.
 // Answers stay on the server until the student submits or presses "See answer". All text goes in as text nodes.
 import { h } from './dom.js';
@@ -66,7 +67,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     stopTimers();
     if (view === 'lessons') return lessonsHome();
     const my = ++seq;
-    root.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Loading papers...')));
+    root.replaceChildren(h('section', { class: 'pp-card' }, loader('Loading papers...')));
     try {
       const [p, s, st] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`), call('GET', `/api/structured?subject=${encodeURIComponent(ui.subject)}`).catch(() => ({ papers: [] }))]);
       if (my !== seq) return;
@@ -132,7 +133,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   // ---------------------------------------------------------------- lesson by lesson
   async function lessonsHome() {
     const my = ++seq;
-    root.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Loading lessons...')));
+    root.replaceChildren(h('section', { class: 'pp-card' }, loader('Loading lessons...')));
     let rows = []; let err = '';
     try { rows = (await call('GET', `/api/lessons?subject=${encodeURIComponent(ui.subject)}`)).lessons; } catch (e) { err = e.message; }
     if (my !== seq) return;
