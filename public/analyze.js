@@ -1,3 +1,4 @@
+import { loader } from './loader.js';
 // Analyze: three tabs (Past Paper, Lesson, Timetable). Numbers come from the server; text is only added as text nodes.
 // Widths are set through the CSS object model (a style="" attribute would be blocked by our strict CSP).
 import { h } from './dom.js';
@@ -97,7 +98,7 @@ export function renderOverall(root, { session, subjects = [], go, back }) {
     drawTabs();
     const mine = ++seq;
     if (unlock.answered < need(key)) { body.replaceChildren(lockedCard(key)); return; }
-    body.replaceChildren(h('p', { class: 'muted' }, 'Loading...'));
+    body.replaceChildren(loader('Loading...'));
     try {
       const node = key === 'paper' ? await paperTab() : key === 'lesson' ? await lessonTab() : await timetableTab();
       if (mine === seq) body.replaceChildren(node);
