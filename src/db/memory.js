@@ -3,6 +3,7 @@ export function createMemoryDb() {
   const users = new Map();
   const tasks = [];
   const posts = [];
+  const stories = new Map();
   const papers = new Map();
   const paperQuestions = [];
   const attempts = [];
@@ -93,6 +94,9 @@ export function createMemoryDb() {
     async listQuestions(paperId) { return paperQuestions.filter((q) => q.paperId === paperId).sort((a, b) => a.number - b.number).map(copy); },
     async saveAttempt(uid, attempt) { n += 1; attempts.push({ id: `a${n}`, uid, ...attempt }); return { id: `a${n}` }; },
     async listAttempts(uid) { return attempts.filter((a) => a.uid === uid).slice(-300).map(({ uid: _u, ...a }) => ({ ...a })); },
+    async upsertStory(story) { stories.set(story.id, { ...story, addedAt: stories.get(story.id)?.addedAt || new Date().toISOString() }); },
+    async listStories() { return [...stories.values()].map(copy); },
+    async deleteStory(id) { return stories.delete(id); },
     async listPosts() { return posts.map(copy); },
     async insertPost(post) { n += 1; const row = { id: `p${n}`, ...post }; posts.push(row); return { ...row }; },
   };
