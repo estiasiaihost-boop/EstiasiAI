@@ -17,6 +17,7 @@ import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnaly
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
+import { LABELS, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
@@ -110,7 +111,7 @@ function makeLimiter({ windowMs, max }, now) {
 const profileForAi = (p) => ({ country: p.country, ageGroup: p.ageGroup, situation: p.situation }); // the name never leaves the server
 
 export function createApp({
-  ai, db = null, auth = null, adminToken = '', webConfig = null, payhere = null,
+  ai, db = null, auth = null, adminToken = '', supportToken = '', webConfig = null, payhere = null,
   now = () => new Date(), rateLimit = { windowMs: 10 * 60 * 1000, max: 40 }, log = console.error,
 } = {}) {
   const allow = makeLimiter(rateLimit, now);
@@ -148,6 +149,24 @@ export function createApp({
     const real = Buffer.from(adminToken || '');
     if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
   };
+  // A second, weaker token for helpers: it can only look up and activate subscriptions, nothing else.
+  const needSupport = (req) => {
+    const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
+    const ok = [adminToken, supportToken].some((t) => { const real = Buffer.from(t || ''); return real.length && given.length === real.length && crypto.timingSafeEqual(given, real); });
+    if (!ok) throw new HttpError(401, 'admin_only');
+  };
+  // Stories pasted on the admin page join the built-in "stories" group (same title: the pasted one wins; a language with none falls back to Sinhala).
+  const withStories = async (database, groups, lang) => {
+    const all = await database.listStories();
+    let mine = all.filter((x) => x.lang === lang);
+    for (const alt of ['si', 'en', 'ta']) if (!mine.length) mine = all.filter((x) => x.lang === alt); // no stories in this language: show the ones we have
+    if (!mine.length) return groups;
+    mine.sort((a, b) => (a.n - b.n) || String(a.addedAt).localeCompare(String(b.addedAt)));
+    const base = groups.find((g) => g.k === 'stories') || { k: 'stories', c: LABELS[lang].name, i: [] };
+    const have = new Set(mine.map((x) => x.title));
+    const items = [...base.i.filter((r) => !have.has(r[0])), ...mine.map((x) => storyToIdea(x, String(x.addedAt || '').slice(0, 10) || '2026-12-11'))];
+    return [{ ...base, c: LABELS[lang].name, i: items }, ...groups.filter((g) => g.k !== 'stories')];
+  };
   const checkId = (id) => {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new HttpError(404, 'not_found');
     return id;
@@ -179,13 +198,15 @@ export function createApp({
       const user = await currentUser(req);
       const lang = query(req).get('lang');
       const groups = IDEAS[Object.hasOwn(IDEAS, lang) ? lang : 'en'];
-      const doc = await needDb().getUser(user.uid);
+      const database = needDb();
+      let doc = await database.getUser(user.uid);
+      if (!doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); } // the 7 free days start at the first visit
       const st = subscriptionStatus(doc, now());
       if (!st.access) {
         const preview = groups.flatMap((g) => g.i.slice(0, 1).map(([title, body]) => ({ c: g.c, title, body }))).slice(0, 3);
         return send(res, 402, { ok: false, error: 'subscription_required', uid: user.uid, ...st, preview });
       }
-      return send(res, 200, { ok: true, ...st, groups });
+      return send(res, 200, { ok: true, ...st, groups: await withStories(database, groups, Object.hasOwn(IDEAS, lang) ? lang : 'en') });
     }],
     // PayHere: start a monthly subscription (checkout form fields), and the notify callback that grants access.
     ['POST', '/api/pay/start', true, async ({ req, res }) => {
@@ -206,10 +227,33 @@ export function createApp({
       await database.saveUser(v.uid, { sub: { ...grantDays(doc, PAID_DAYS, now()), lastPaymentId: v.paymentId } });
       return send(res, 200, { ok: true });
     }],
+    ['GET', '/api/admin/subscription', false, async ({ req, res }) => {
+      needSupport(req);
+      const uid = (query(req).get('uid') || '').trim();
+      if (!uid || uid.length > 200) return send(res, 400, { ok: false, error: 'bad_uid' });
+      const doc = await needDb().getUser(uid);
+      if (!doc) return send(res, 404, { ok: false, error: 'no_such_user' });
+      return send(res, 200, { ok: true, uid, name: doc.profile?.name || '', ...subscriptionStatus(doc, now()), paidUntil: doc.sub?.paidUntil || null });
+    }],
+    // Paste stories (helper or owner token). They are saved in the database and appear in the Ideas page.
+    ['POST', '/api/admin/stories', 'big', async ({ req, res, body }) => {
+      needSupport(req);
+      const { stories, errors } = parseStories(body.text, body.lang);
+      for (const s of stories) await needDb().upsertStory(s);
+      return send(res, stories.length ? 200 : 400, { ok: stories.length > 0, added: stories.map((s) => s.title), errors });
+    }],
+    ['GET', '/api/admin/stories', false, async ({ req, res }) => {
+      needSupport(req);
+      const rows = (await needDb().listStories()).sort((a, b) => a.lang.localeCompare(b.lang) || a.n - b.n);
+      return send(res, 200, { ok: true, stories: rows.map(({ id, lang, n, title }) => ({ id, lang, n, title })) });
+    }],
+    ['DELETE', /^\/api\/admin\/stories\/([^/]+)$/, false, async ({ req, res, id }) => {
+      needSupport(req);
+      const removed = await needDb().deleteStory(checkId(id));
+      return send(res, removed ? 200 : 404, { ok: removed });
+    }],
     ['POST', '/api/admin/subscription', true, async ({ req, res, body }) => {
-      const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
-      const real = Buffer.from(adminToken || '');
-      if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+      needSupport(req);
       if (typeof body.uid !== 'string' || !body.uid || body.uid.length > 200) return send(res, 400, { ok: false, error: 'bad_uid' });
       const days = Number.isInteger(body.days) && body.days > 0 && body.days <= 366 ? body.days : PAID_DAYS;
       const database = needDb();
@@ -666,7 +710,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = env.HOST || '127.0.0.1';
   const payhere = env.PAYHERE_MERCHANT_ID && env.PAYHERE_SECRET && env.PUBLIC_URL
     ? { merchantId: env.PAYHERE_MERCHANT_ID, secret: env.PAYHERE_SECRET, publicUrl: env.PUBLIC_URL.replace(/\/$/, ''), sandbox: env.PAYHERE_SANDBOX === '1' } : null;
-  createApp({ ai, db, auth, webConfig, payhere, adminToken: env.ADMIN_TOKEN || '' }).listen(port, host, () => {
+  createApp({ ai, db, auth, webConfig, payhere, adminToken: env.ADMIN_TOKEN || '', supportToken: env.SUPPORT_TOKEN || '' }).listen(port, host, () => {
     console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
     console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
   });
