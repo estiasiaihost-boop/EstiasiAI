@@ -1,4 +1,4 @@
-// Ideas page: 240 ideas for study, life, quantum physics and biology, in English / Sinhala / Tamil.
+// Ideas page: 244 ideas for study, life, quantum physics and biology, in English / Sinhala / Tamil.
 // Text comes from ideas-data.js and is added as text nodes only. The page is marked data-notranslate
 // because the ideas are already written in each language.
 import { h } from './dom.js';
@@ -7,9 +7,9 @@ import { loader } from './loader.js';
 const NEW_DAYS = 7;
 const LANG_OK = { en: 1, si: 1, ta: 1 };
 const UI = {
-  en: { payOff: 'Online payment is not open yet. Please use the steps below.', lockMsg: 'Ideas need a subscription. Rs {p} per month, the first 7 days are free.', subscribe: 'Subscribe', payHow: 'To subscribe, pay Rs {p} and send the slip with your ID to the admin. Your ID:', trialLeft: 'Free trial: {d} days left', subLeft: 'Subscribed: {d} days left', taste: 'A taste of what is inside:', week: 'This week', today: 'Idea of the day', title: 'Ideas', sub: '240 ideas for study, life, quantum physics and biology', all: 'All', search: 'Search ideas...', none: 'No ideas match.', count: (n) => `${n} ideas`, save: 'Save', saved: 'Saved', mine: 'Saved' },
-  si: { payOff: 'Online ගෙවීම තවම විවෘත නෑ. පහත පියවර පාවිච්චි කරන්න.', lockMsg: 'Ideas බලන්න subscription එකක් ඕන. මාසයකට රු. {p}, පළමු දවස් 7 නොමිලේ.', subscribe: 'Subscribe', payHow: 'Subscribe වෙන්න රු. {p} ගෙවලා slip එක ඔයාගේ ID එකත් එක්ක admin ට එවන්න. ඔයාගේ ID:', trialLeft: 'නොමිලේ දවස් {d}ක් ඉතිරියි', subLeft: 'Subscribe වී ඇත: දවස් {d}ක් ඉතිරියි', taste: 'ඇතුළේ තියෙන දේවල් ටිකක්:', week: 'මේ සතියේ අලුත්', today: 'අද දවසේ අදහස', title: 'අදහස්', sub: 'ඉගෙනීම, ජීවිතය, quantum physics සහ biology සඳහා අදහස් 240ක්', all: 'සියල්ල', search: 'අදහස් සොයන්න...', none: 'ගැලපෙන අදහසක් නැත.', count: (n) => `අදහස් ${n}`, save: 'Save', saved: 'Saved', mine: 'Saved' },
-  ta: { payOff: 'ஆன்லைன் கட்டணம் இன்னும் திறக்கப்படவில்லை. கீழுள்ள வழியைப் பயன்படுத்தவும்.', lockMsg: 'யோசனைகளைப் பார்க்க சந்தா தேவை. மாதம் ரூ. {p}, முதல் 7 நாட்கள் இலவசம்.', subscribe: 'Subscribe', payHow: 'சந்தா பெற ரூ. {p} செலுத்தி, ரசீதை உங்கள் ID உடன் நிர்வாகிக்கு அனுப்பவும். உங்கள் ID:', trialLeft: 'இலவச சோதனை: {d} நாட்கள் மீதம்', subLeft: 'சந்தா: {d} நாட்கள் மீதம்', taste: 'உள்ளே இருப்பதில் சில:', week: 'இந்த வாரம் புதியது', today: 'இன்றைய யோசனை', title: 'யோசனைகள்', sub: 'படிப்பு, வாழ்க்கை, quantum physics மற்றும் biology க்கான 240 யோசனைகள்', all: 'அனைத்தும்', search: 'யோசனைகளைத் தேடு...', none: 'பொருந்தும் யோசனை இல்லை.', count: (n) => `${n} யோசனைகள்`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  en: { payOff: 'Online payment is not open yet. Please use the steps below.', lockMsg: 'Ideas need a subscription. Rs {p} per month, the first 7 days are free.', subscribe: 'Subscribe', payHow: 'To subscribe, pay Rs {p} and send the slip with your ID to the admin. Your ID:', trialLeft: 'Free trial: {d} days left', subLeft: 'Subscribed: {d} days left', taste: 'A taste of what is inside:', week: 'This week', today: 'Idea of the day', title: 'Ideas', sub: '244 ideas for study, life, quantum physics and biology', all: 'All', search: 'Search ideas...', none: 'No ideas match.', count: (n) => `${n} ideas`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  si: { payOff: 'Online ගෙවීම තවම විවෘත නෑ. පහත පියවර පාවිච්චි කරන්න.', lockMsg: 'Ideas බලන්න subscription එකක් ඕන. මාසයකට රු. {p}, පළමු දවස් 7 නොමිලේ.', subscribe: 'Subscribe', payHow: 'Subscribe වෙන්න රු. {p} ගෙවලා slip එක ඔයාගේ ID එකත් එක්ක admin ට එවන්න. ඔයාගේ ID:', trialLeft: 'නොමිලේ දවස් {d}ක් ඉතිරියි', subLeft: 'Subscribe වී ඇත: දවස් {d}ක් ඉතිරියි', taste: 'ඇතුළේ තියෙන දේවල් ටිකක්:', week: 'මේ සතියේ අලුත්', today: 'අද දවසේ අදහස', title: 'අදහස්', sub: 'ඉගෙනීම, ජීවිතය, quantum physics සහ biology සඳහා අදහස් 244ක්', all: 'සියල්ල', search: 'අදහස් සොයන්න...', none: 'ගැලපෙන අදහසක් නැත.', count: (n) => `අදහස් ${n}`, save: 'Save', saved: 'Saved', mine: 'Saved' },
+  ta: { payOff: 'ஆன்லைன் கட்டணம் இன்னும் திறக்கப்படவில்லை. கீழுள்ள வழியைப் பயன்படுத்தவும்.', lockMsg: 'யோசனைகளைப் பார்க்க சந்தா தேவை. மாதம் ரூ. {p}, முதல் 7 நாட்கள் இலவசம்.', subscribe: 'Subscribe', payHow: 'சந்தா பெற ரூ. {p} செலுத்தி, ரசீதை உங்கள் ID உடன் நிர்வாகிக்கு அனுப்பவும். உங்கள் ID:', trialLeft: 'இலவச சோதனை: {d} நாட்கள் மீதம்', subLeft: 'சந்தா: {d} நாட்கள் மீதம்', taste: 'உள்ளே இருப்பதில் சில:', week: 'இந்த வாரம் புதியது', today: 'இன்றைய யோசனை', title: 'யோசனைகள்', sub: 'படிப்பு, வாழ்க்கை, quantum physics மற்றும் biology க்கான 244 யோசனைகள்', all: 'அனைத்தும்', search: 'யோசனைகளைத் தேடு...', none: 'பொருந்தும் யோசனை இல்லை.', count: (n) => `${n} யோசனைகள்`, save: 'Save', saved: 'Saved', mine: 'Saved' },
 };
 const getLang = () => { try { const l = localStorage.getItem('estiasi_lang'); return LANG_OK[l] ? l : 'en'; } catch { return 'en'; } };
 const SAVE_KEY = 'estiasi_ideas_saved';
@@ -80,9 +80,9 @@ export function renderIdeas(root, { session }) {
         if (saved.has(x.id)) saved.delete(x.id); else saved.add(x.id);
         storeSaved(saved);
         e.currentTarget.classList.toggle('on', saved.has(x.id)); e.currentTarget.setAttribute('aria-pressed', String(saved.has(x.id)));
-        e.currentTarget.textContent = saved.has(x.id) ? '\u2605' : '\u2606';
+        e.currentTarget.textContent = saved.has(x.id) ? '\u2445' : '\u2446';
         if (mode === 'saved') drawList();
-      } }, saved.has(x.id) ? '\u2605' : '\u2606'));
+      } }, saved.has(x.id) ? '\u2445' : '\u2446'));
     function drawList() {
       const needle = q.trim().toLowerCase();
       const rows = items.filter((x) => (cat === 'all' || x.k === cat) && (mode !== 'saved' || saved.has(x.id)) && (mode !== 'new' || x.date >= sinceIso) && (!needle || `${x.title} ${x.body}`.toLowerCase().includes(needle)));
@@ -97,7 +97,7 @@ export function renderIdeas(root, { session }) {
         h('div', { class: 'an-legend' },
           chip(t.all, mode === 'all' && cat === 'all', set('all', 'all')),
           chip(`${t.week} (${fresh.length})`, mode === 'new', set(mode === 'new' ? 'all' : 'new', 'all')),
-          chip('\u2605', mode === 'saved', set(mode === 'saved' ? 'all' : 'saved', 'all')),
+          chip('\u2445', mode === 'saved', set(mode === 'saved' ? 'all' : 'saved', 'all')),
           ...groups.map((g) => chip(g.c, cat === g.k && mode === 'all', set('all', g.k)))),
         countEl),
       list);
