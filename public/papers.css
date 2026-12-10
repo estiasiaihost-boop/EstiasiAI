@@ -326,7 +326,7 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .idea-list { display: grid; gap: 10px; }
 .idea { position: relative; padding: 14px 44px 14px 14px; border-radius: 14px; border: 1px solid var(--line, #2a3a3a); background: var(--card, transparent); }
 .idea h3 { margin: 4px 0 6px; font-size: 1.05rem; }
-.idea p { margin: 0; line-height: 1.5; }
+.idea p { margin: 0; line-height: 1.6; }
 .idea-cat { font-size: .75rem; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
 .idea-save { position: absolute; top: 10px; right: 10px; font-size: 1.1rem; }
 .idea-save.on { color: var(--accent); }
@@ -338,3 +338,5 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .idea-lock { border-color: var(--accent); }
 .idea-uid { display: block; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.06); word-break: break-all; user-select: all; }
 .idea-sub { margin: 0 2px; }
+.idea p { white-space: pre-line; }
+.idea-today p { white-space: pre-line; }
