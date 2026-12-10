@@ -203,7 +203,7 @@ export function createApp({
       if (!doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); } // the 7 free days start at the first visit
       const st = subscriptionStatus(doc, now());
       if (!st.access) {
-        const preview = groups.flatMap((g) => g.i.slice(0, 1).map(([title, body]) => ({ c: g.c, title, body }))).slice(0, 3);
+        const preview = groups.flatMap((g) => g.i.map(([title, body]) => ({ c: g.c, title, body: body.split('\n').slice(0, 2).join('\n') }))).slice(0, 3); // a taste: the first lines only
         return send(res, 402, { ok: false, error: 'subscription_required', uid: user.uid, ...st, preview });
       }
       return send(res, 200, { ok: true, ...st, groups: await withStories(database, groups, Object.hasOwn(IDEAS, lang) ? lang : 'en') });
