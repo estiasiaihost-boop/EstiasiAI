@@ -1,3 +1,4 @@
+import { loader } from './loader.js';
 // Analyze: pick one of your three subjects, then see that subject's dashboard.
 // All numbers come from /api/analyze/subject (counted in code). Text is added only as text nodes.
 import { h } from './dom.js';
@@ -83,7 +84,7 @@ export function renderAnalyze(root, ctx) {
     const head = h('div', { class: 'an-head' },
       h('button', { type: 'button', class: 'pp-btn ghost', onclick: picker }, '← Subjects'),
       subjects.length > 1 ? h('div', { class: 'pp-pills' }, subjects.map((s) => h('button', { type: 'button', class: `pp-pill${state.subject === s ? ' on' : ''}`, onclick: () => { state.subject = s; subjectView(); } }, s))) : null);
-    const body = h('div', { class: 'pp-stack' }, h('p', { class: 'muted' }, 'Loading...'));
+    const body = h('div', { class: 'pp-stack' }, loader('Loading...'));
     root.replaceChildren(h('div', { class: 'pp' }, head, h('h1', {}, state.subject), h('p', { class: 'muted' }, 'Your academic performance'), filters(subjectView), body));
     try {
       const q = `subject=${encodeURIComponent(state.subject)}&days=${state.days}&practice=${state.practice}&today=${today}`;
@@ -167,7 +168,7 @@ export function renderAnalyze(root, ctx) {
   async function paperView() {
     const mine = ++seq;
     const back = h('button', { type: 'button', class: 'pp-btn ghost', onclick: subjectView }, `← ${state.subject}`);
-    const body = h('div', { class: 'pp-stack' }, h('p', { class: 'muted' }, 'Loading...'));
+    const body = h('div', { class: 'pp-stack' }, loader('Loading...'));
     root.replaceChildren(h('div', { class: 'pp' }, back, h('h1', {}, 'Paper analysis'), body));
     try {
       const { status, data } = await session.call('GET', `/api/analyze/paper?paperId=${encodeURIComponent(state.paperId)}&today=${today}`);
