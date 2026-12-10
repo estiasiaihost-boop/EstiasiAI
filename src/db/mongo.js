@@ -9,6 +9,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const users = db.collection('users');
   const tasks = db.collection('tasks');
   const posts = db.collection('posts');
+  const stories = db.collection('stories');
   const papers = db.collection('papers');
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
@@ -137,6 +138,12 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
       const r = await posts.insertOne({ ...post });
       return { id: String(r.insertedId), ...post };
     },
+    async upsertStory(story) {
+      const { id, ...rest } = story;
+      await stories.updateOne({ _id: id }, { $set: rest, $setOnInsert: { addedAt: new Date().toISOString() } }, { upsert: true });
+    },
+    async listStories() { return (await stories.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
+    async deleteStory(id) { return (await stories.deleteOne({ _id: id })).deletedCount > 0; },
     close: () => client.close(),
   };
 }
