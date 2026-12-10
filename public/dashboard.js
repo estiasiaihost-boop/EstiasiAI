@@ -97,7 +97,7 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
     const { status, data } = await session.call('GET', `/api/stats?${q(`days=${days}`)}`);
     if (my !== statSeq) return;
     if (status !== 200) throw new Error('Could not load your graphs.');
-    const ga = data.goalAlignment;
+    const ga = data.goalAlignment || { goalMinutes: 0, otherMinutes: 0, percent: null };
     graphs.replaceChildren(
       h('section', { class: 'card wide align' },
         h('h2', {}, 'Are your days moving you toward your goal?'),
@@ -108,10 +108,10 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
             alignBar(ga.percent),
             h('p', { class: 'muted' }, `${duration(ga.goalMinutes)} on your goal, ${duration(ga.otherMinutes)} on other things in the last ${days} days.`)),
         goalText ? h('p', { class: 'muted' }, `Your goal: ${goalText}`) : null),
-      h('section', { class: 'card wide' }, h('h2', {}, 'Tasks completed per day'), barChart(data.perDay),
+      h('section', { class: 'card wide' }, h('h2', {}, 'Tasks completed per day'), barChart(data.perDay || []),
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw done' }), 'Done'), h('span', {}, h('i', { class: 'sw missed' }), 'Missed'))),
-      h('section', { class: 'card' }, h('h2', {}, 'Time by category'), categoryBars(data.timeByCategory)),
-      h('section', { class: 'card' }, h('h2', {}, 'Completion'), ring(data.completion)),
+      h('section', { class: 'card' }, h('h2', {}, 'Time by category'), categoryBars(data.timeByCategory || [])),
+      h('section', { class: 'card' }, h('h2', {}, 'Completion'), ring(data.completion || { done: 0, missed: 0, pending: 0, total: 0, percent: null })),
       h('section', { class: 'card' }, h('h2', {}, 'Streak'), streak(data.streak, data.perDay)));
   }
 
