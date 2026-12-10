@@ -1,3 +1,4 @@
+import { loader } from './loader.js';
 // EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
 import { h } from './dom.js';
 import { renderAnalyze } from './subject-analyze.js';
@@ -44,7 +45,7 @@ async function route(user) {
   document.body.classList.remove('landing');
   who.hidden = false;
   who.replaceChildren(h('span', {}, user.name), h('button', { type: 'button', class: 'link', onclick: () => session.signOut() }, 'Log out'));
-  app.replaceChildren(h('section', { class: 'card' }, h('p', { class: 'muted' }, 'Loading...')));
+  app.replaceChildren(h('section', { class: 'card' }, loader('Loading...')));
   let me;
   try {
     const { status, data } = await session.call('GET', '/api/me');
