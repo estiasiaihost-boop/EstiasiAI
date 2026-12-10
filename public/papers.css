@@ -335,3 +335,6 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .idea-today { border-color: var(--accent); }
 .idea-today h3 { margin: 4px 0 6px; }
 .idea-today p { margin: 0; line-height: 1.5; }
+.idea-lock { border-color: var(--accent); }
+.idea-uid { display: block; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.06); word-break: break-all; user-select: all; }
+.idea-sub { margin: 0 2px; }
