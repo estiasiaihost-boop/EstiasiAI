@@ -1,5 +1,6 @@
 // Sinhala translations. Key = English sentence the app shows; {} = a value the app fills in.
 export const DICT = {
+"Ideas": "අදහස්",
 "Analyze": "විශ්ලේෂණය",
 "Task": "කාර්යයන්",
 "Post": "පළ කිරීම්",
