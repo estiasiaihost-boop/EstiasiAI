@@ -1,6 +1,6 @@
 // Tamil translations. Key = English sentence the app shows; {} = a value the app fills in.
 export const DICT = {
-"Ideas": "யோசனைகள்",
+"Stories": "கதைகள்",
 "Analyze": "பகுப்பாய்வு",
 "Task": "பணிகள்",
 "Post": "பதிவுகள்",
