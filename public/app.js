@@ -70,7 +70,7 @@ async function route(user) {
     markMenu(view, subject);
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
     if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
-    if (view === 'ideas') { leaveTab = renderIdeas(app); return; }
+    if (view === 'ideas') { leaveTab = renderIdeas(app, { session }); return; }
     if (view === 'analyze') { renderAnalyze(app, { session, subjects, go }); return; }
     if (view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
     const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '', view: 'task' }); };
