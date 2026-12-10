@@ -88,7 +88,7 @@ async function route(user) {
     const group = (key, label, icon, view) => h('div', { class: 'side-group' },
       h('button', { type: 'button', class: 'side-item head', 'aria-expanded': String(open[key]), onclick: () => { open[key] = !open[key]; drawMenu(); } }, h('span', { class: 'side-icon' }, icon), label, h('span', { class: 'chev' }, open[key] ? '\u25be' : '\u25b8')),
       open[key] ? h('div', { class: 'side-sub' }, subjects.map((sub) => item(sub, view, sub))) : null);
-    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, '📈'), item('Task', 'task', undefined, '✅'), item('Post', 'post', undefined, '📣'), item('Ideas', 'ideas', undefined, '💡'),
+    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, '📈'), item('Task', 'task', undefined, '✅'), item('Post', 'post', undefined, '📣'), item('Stories', 'ideas', undefined, '📖'),
       group('pp', 'Past Paper', '📄', 'pp'), group('lesson', 'Lesson', '📚', 'lesson'));
   }
   const showShell = () => { document.body.classList.add('has-side'); menuBtn.hidden = false; drawMenu(); go('pp', subjects[0]); };
