@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>EstiasiAI stories</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/Adminpage/admin.css">
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Add stories</h1>
+      <p class="muted">Paste the stories, press Add, and they appear in the Ideas page for subscribers. Start each story with a line like <code>### 05. Title</code>. Pasting the same title again replaces that story.</p>
+      <label for="token">Helper token</label>
+      <input type="password" id="token" autocomplete="off">
+      <label for="lang">Language of the pasted text</label>
+      <select id="lang"><option value="si">Sinhala</option><option value="en">English</option><option value="ta">Tamil</option></select>
+      <label for="text">Stories</label>
+      <textarea id="text" rows="16" spellcheck="false"></textarea>
+      <div class="actions"><button class="primary" id="add" type="button">Add stories</button></div>
+      <div id="out" class="muted" role="status"></div>
+    </section>
+    <section class="card">
+      <h2>Stories in the database</h2>
+      <p class="muted">Type the token above, then press Refresh. Delete removes a story from the Ideas page.</p>
+      <div class="actions"><button type="button" id="refresh">Refresh</button></div>
+      <ul id="list" class="adminlist"></ul>
+    </section>
+  </main>
+  <script type="module" src="/Adminpage/stories.js"></script>
+</body>
+</html>
