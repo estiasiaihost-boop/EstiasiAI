@@ -17,9 +17,11 @@ import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnaly
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
+import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
 
+const IDEAS = Object.fromEntries(['en', 'si', 'ta'].map((l) => [l, JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'ideas', `${l}.json`), 'utf8'))]));
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -160,6 +162,39 @@ export function createApp({
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
       return send(res, 200, { ok: true, name: doc?.profile?.name || user.name, hasProfile: Boolean(doc?.goalProfile), profile: doc?.profile || null, goal: doc?.goal || null, stream: doc?.stream || null, subjects: STREAMS[doc?.stream] || null });
+    }],
+
+    // Subscription: Rs 300 per month, 7 days free from the first visit. Past Papers are free; Ideas need access.
+    ['GET', '/api/subscription', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      let doc = await database.getUser(user.uid);
+      if (!doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); }
+      return send(res, 200, { ok: true, uid: user.uid, ...subscriptionStatus(doc, now()) });
+    }],
+    ['GET', '/api/ideas', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const lang = query(req).get('lang');
+      const groups = IDEAS[Object.hasOwn(IDEAS, lang) ? lang : 'en'];
+      const doc = await needDb().getUser(user.uid);
+      const st = subscriptionStatus(doc, now());
+      if (!st.access) {
+        const preview = groups.flatMap((g) => g.i.slice(0, 1).map(([title, body]) => ({ c: g.c, title, body }))).slice(0, 3);
+        return send(res, 402, { ok: false, error: 'subscription_required', uid: user.uid, ...st, preview });
+      }
+      return send(res, 200, { ok: true, ...st, groups });
+    }],
+    ['POST', '/api/admin/subscription', true, async ({ req, res, body }) => {
+      const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
+      const real = Buffer.from(adminToken || '');
+      if (!real.length || given.length !== real.length || !crypto.timingSafeEqual(given, real)) throw new HttpError(401, 'admin_only');
+      if (typeof body.uid !== 'string' || !body.uid || body.uid.length > 200) return send(res, 400, { ok: false, error: 'bad_uid' });
+      const days = Number.isInteger(body.days) && body.days > 0 && body.days <= 366 ? body.days : PAID_DAYS;
+      const database = needDb();
+      const doc = await database.getUser(body.uid);
+      if (!doc) return send(res, 404, { ok: false, error: 'no_such_user' });
+      await database.saveUser(body.uid, { sub: grantDays(doc, days, now()) });
+      return send(res, 200, { ok: true, ...subscriptionStatus(await database.getUser(body.uid), now()) });
     }],
 
     // The welcome question: which stream. It decides the three subjects in the menu.
