@@ -332,3 +332,6 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .idea-save.on { color: var(--accent); }
 .idea-chip { color: var(--fg); background: transparent; border: 1px solid var(--line, #2a3a3a); cursor: pointer; font: inherit; }
 .idea-chip.on { background: var(--accent); color: #111; border-color: var(--accent); }
+.idea-today { border-color: var(--accent); }
+.idea-today h3 { margin: 4px 0 6px; }
+.idea-today p { margin: 0; line-height: 1.5; }
