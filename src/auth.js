@@ -65,7 +65,7 @@ export function createFirebaseVerifier({ projectId, fetchImpl = fetch, now = () 
       if (!(payload.exp > t) || payload.iat > t + 60) throw new AuthError('expired');
       if (payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}`) throw new AuthError('wrong_project');
       if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) throw new AuthError('bad_token');
-      return { uid: payload.sub, name: typeof payload.name === 'string' ? payload.name.slice(0, 60) : '' };
+      return { uid: payload.sub, name: typeof payload.name === 'string' ? payload.name.slice(0, 60) : '', email: typeof payload.email === 'string' ? payload.email.slice(0, 120) : '' };
     },
   };
 }
