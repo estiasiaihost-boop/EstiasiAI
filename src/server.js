@@ -17,6 +17,7 @@ import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnaly
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
+import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
@@ -34,7 +35,7 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://lh3.googleusercontent.com " + cspImageHosts() + "; " +
     "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; " +
-    "frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self' https://www.payhere.lk https://sandbox.payhere.lk; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-store',
@@ -79,7 +80,9 @@ function readJson(req, limit = MAX_BODY) {
     req.on('end', () => {
       if (tooBig) return;
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (String(req.headers['content-type'] || '').startsWith('application/x-www-form-urlencoded')) resolve(Object.fromEntries(new URLSearchParams(text)));
+        else resolve(JSON.parse(text || '{}'));
       } catch {
         reject(new HttpError(400, 'invalid_json'));
       }
@@ -107,7 +110,7 @@ function makeLimiter({ windowMs, max }, now) {
 const profileForAi = (p) => ({ country: p.country, ageGroup: p.ageGroup, situation: p.situation }); // the name never leaves the server
 
 export function createApp({
-  ai, db = null, auth = null, adminToken = '', webConfig = null,
+  ai, db = null, auth = null, adminToken = '', webConfig = null, payhere = null,
   now = () => new Date(), rateLimit = { windowMs: 10 * 60 * 1000, max: 40 }, log = console.error,
 } = {}) {
   const allow = makeLimiter(rateLimit, now);
@@ -183,6 +186,25 @@ export function createApp({
         return send(res, 402, { ok: false, error: 'subscription_required', uid: user.uid, ...st, preview });
       }
       return send(res, 200, { ok: true, ...st, groups });
+    }],
+    // PayHere: start a monthly subscription (checkout form fields), and the notify callback that grants access.
+    ['POST', '/api/pay/start', true, async ({ req, res }) => {
+      const user = await currentUser(req);
+      if (!payhere) return send(res, 503, { ok: false, error: 'payments_not_configured' });
+      const doc = await needDb().getUser(user.uid);
+      const fields = checkoutFields({ merchantId: payhere.merchantId, secret: payhere.secret, uid: user.uid, name: doc?.profile?.name || user.name, email: user.email, publicUrl: payhere.publicUrl, now: now() });
+      return send(res, 200, { ok: true, action: payhere.sandbox ? ENDPOINTS.sandbox : ENDPOINTS.live, fields });
+    }],
+    ['POST', '/api/pay/notify', true, async ({ res, body }) => {
+      if (!payhere) return send(res, 503, { ok: false });
+      const v = verifyNotify(body, payhere);
+      if (!v.ok) return send(res, v.reason === 'not_success' ? 200 : 400, { ok: false });
+      const database = needDb();
+      const doc = await database.getUser(v.uid);
+      if (!doc) return send(res, 404, { ok: false });
+      if (v.paymentId && doc.sub?.lastPaymentId === v.paymentId) return send(res, 200, { ok: true, duplicate: true });
+      await database.saveUser(v.uid, { sub: { ...grantDays(doc, PAID_DAYS, now()), lastPaymentId: v.paymentId } });
+      return send(res, 200, { ok: true });
     }],
     ['POST', '/api/admin/subscription', true, async ({ req, res, body }) => {
       const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
@@ -642,7 +664,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const port = Number(env.PORT) || 3000;
   const host = env.HOST || '127.0.0.1';
-  createApp({ ai, db, auth, webConfig, adminToken: env.ADMIN_TOKEN || '' }).listen(port, host, () => {
+  const payhere = env.PAYHERE_MERCHANT_ID && env.PAYHERE_SECRET && env.PUBLIC_URL
+    ? { merchantId: env.PAYHERE_MERCHANT_ID, secret: env.PAYHERE_SECRET, publicUrl: env.PUBLIC_URL.replace(/\/$/, ''), sandbox: env.PAYHERE_SANDBOX === '1' } : null;
+  createApp({ ai, db, auth, webConfig, payhere, adminToken: env.ADMIN_TOKEN || '' }).listen(port, host, () => {
     console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
     console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
   });
