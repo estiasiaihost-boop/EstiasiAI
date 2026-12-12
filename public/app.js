@@ -1,6 +1,7 @@
 import { loader } from './loader.js';
 // EstiasiAI shell: login -> (first time) quiz -> dashboard. Text is always added as text nodes, never as HTML.
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { renderAnalyze } from './subject-analyze.js';
 import { renderIdeas } from './ideas.js';
 import { renderDashboard } from './dashboard.js';
@@ -29,7 +30,7 @@ async function refreshFire() { // the 🔥 chip: learning streak in days
     if (status !== 200) return;
     fire.hidden = false;
     fire.className = `fire${data.todayDone ? ' on' : ''}`;
-    fire.textContent = `🔥 ${data.current}`;
+    fire.replaceChildren(icon('flame', 16), ` ${data.current}`);
     fire.title = `Streak: ${data.current} · Longest: ${data.longest}${data.todayDone ? '' : ' · Do one thing today to keep it'}`;
   } catch { /* the chip is a bonus */ }
 }
@@ -97,15 +98,15 @@ async function route(user) {
   function markMenu(view, subject) { current = { view, subject }; drawMenu(); }
   let current = { view: 'pp', subject: subjects?.[0] };
   function drawMenu() {
-    const item = (label, view, subject, icon) => {
+    const item = (label, view, subject, ic) => {
       const on = current.view === view && current.subject === subject;
-      return h('button', { type: 'button', class: `side-item${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, onclick: () => go(view, subject) }, icon ? h('span', { class: 'side-icon' }, icon) : null, label);
+      return h('button', { type: 'button', class: `side-item${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, onclick: () => go(view, subject) }, ic ? h('span', { class: 'side-icon' }, icon(ic)) : null, label);
     };
-    const group = (key, label, icon, view) => h('div', { class: 'side-group' },
-      h('button', { type: 'button', class: 'side-item head', 'aria-expanded': String(open[key]), onclick: () => { open[key] = !open[key]; drawMenu(); } }, h('span', { class: 'side-icon' }, icon), label, h('span', { class: 'chev' }, open[key] ? '\u25be' : '\u25b8')),
+    const group = (key, label, ic, view) => h('div', { class: 'side-group' },
+      h('button', { type: 'button', class: 'side-item head', 'aria-expanded': String(open[key]), onclick: () => { open[key] = !open[key]; drawMenu(); } }, h('span', { class: 'side-icon' }, icon(ic)), label, h('span', { class: 'chev' }, open[key] ? '\u25be' : '\u25b8')),
       open[key] ? h('div', { class: 'side-sub' }, subjects.map((sub) => item(sub, view, sub))) : null);
-    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, '📈'), item('Task', 'task', undefined, '✅'), item('Post', 'post', undefined, '📣'), item('Stories', 'ideas', undefined, '📖'),
-      group('pp', 'Past Paper', '📄', 'pp'), group('lesson', 'Lesson', '📚', 'lesson'));
+    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, 'analyze'), item('Task', 'task', undefined, 'task'), item('Post', 'post', undefined, 'post'), item('Stories', 'ideas', undefined, 'stories'),
+      group('pp', 'Past Paper', 'paper', 'pp'), group('lesson', 'Lesson', 'lesson', 'lesson'));
   }
   const showShell = () => { document.body.classList.add('has-side'); menuBtn.hidden = false; drawMenu(); go('pp', subjects[0]); };
   if (!subjects) {
