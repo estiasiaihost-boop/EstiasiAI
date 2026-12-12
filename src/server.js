@@ -22,6 +22,7 @@ import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addReadDay, learningStreak } from './streak.js';
 import { weeklyReport } from './weekly.js';
+import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
 
@@ -113,7 +114,7 @@ function makeLimiter({ windowMs, max }, now) {
 const profileForAi = (p) => ({ country: p.country, ageGroup: p.ageGroup, situation: p.situation }); // the name never leaves the server
 
 export function createApp({
-  ai, db = null, auth = null, adminToken = '', supportToken = '', webConfig = null, payhere = null,
+  ai, db = null, auth = null, adminToken = '', supportToken = '', webConfig = null, payhere = null, legalEnv = {},
   now = () => new Date(), rateLimit = { windowMs: 10 * 60 * 1000, max: 40 }, log = console.error,
 } = {}) {
   const allow = makeLimiter(rateLimit, now);
@@ -758,6 +759,8 @@ export function createApp({
     try {
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/')) return await api(req, res, pathname);
+      const legalPage = pathname.replace(/^\/|\/$/g, '');
+      if ((req.method === 'GET' || req.method === 'HEAD') && LEGAL_PAGES.includes(legalPage)) return send(res, 200, req.method === 'HEAD' ? '' : renderLegal(legalPage, legalEnv), { 'Content-Type': 'text/html; charset=utf-8' });
       return serveStatic(req, res, pathname);
     } catch (e) {
       if (e instanceof HttpError) {
@@ -790,7 +793,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = env.HOST || '127.0.0.1';
   const payhere = env.PAYHERE_MERCHANT_ID && env.PAYHERE_SECRET && env.PUBLIC_URL
     ? { merchantId: env.PAYHERE_MERCHANT_ID, secret: env.PAYHERE_SECRET, publicUrl: env.PUBLIC_URL.replace(/\/$/, ''), sandbox: env.PAYHERE_SANDBOX === '1' } : null;
-  createApp({ ai, db, auth, webConfig, payhere, adminToken: env.ADMIN_TOKEN || '', supportToken: env.SUPPORT_TOKEN || '' }).listen(port, host, () => {
+  createApp({ ai, db, auth, webConfig, payhere, legalEnv: { OWNER_NAME: env.OWNER_NAME, CONTACT_EMAIL: env.CONTACT_EMAIL, CONTACT_PHONE: env.CONTACT_PHONE, PUBLIC_URL: env.PUBLIC_URL }, adminToken: env.ADMIN_TOKEN || '', supportToken: env.SUPPORT_TOKEN || '' }).listen(port, host, () => {
     console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
     console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
   });
