@@ -12,11 +12,13 @@
   <main>
     <section class="card">
       <h1>Add stories</h1>
-      <p class="muted">Paste the stories, press Add, and they appear in the Ideas page for subscribers. Start each story with a line like <code>### 05. Title</code>. Pasting the same title again replaces that story.</p>
+      <p class="muted">Paste the stories, press Add, and they appear in the Ideas page for subscribers. Start each story with a line like <code>### 05. Title</code>. Each day students get 10 stories from different books (at most 2 from one book), so add many books. Pasting the same title again replaces that story.</p>
       <label for="token">Helper token</label>
       <input type="password" id="token" autocomplete="off">
       <label for="lang">Language of the pasted text</label>
-      <select id="lang"><option value="si">Sinhala</option><option value="en">English</option><option value="ta">Tamil</option></select>
+      <select id="lang"><option value="auto">Auto (English + Sinhala + Tamil in one paste)</option><option value="si">Sinhala</option><option value="en">English</option><option value="ta">Tamil</option></select>
+      <label for="book">Book these stories come from</label>
+      <input type="text" id="book" autocomplete="off" maxlength="80" value="Atomic Habits">
       <label for="text">Stories</label>
       <textarea id="text" rows="16" spellcheck="false"></textarea>
       <div class="actions"><button class="primary" id="add" type="button">Add stories</button></div>
