@@ -1,17 +1,18 @@
 // First login: which A/L stream are you in? The answer decides the three subjects in the menu.
 import { h } from './dom.js';
+import { icon as drawIcon } from './icons.js';
 
 export const STREAM_CHOICES = [
-  ['Bio', 'Biology, Physics, Chemistry', '🧬'],
-  ['Maths', 'Combined Maths, Physics, Chemistry', '📐'],
-  ['Technology', 'SFT, ET, ICT', '🔧'],
-  ['Commerce', 'Accounting, Business Studies, Economics', '📊'],
+  ['Bio', 'Biology, Physics, Chemistry', 'bio'],
+  ['Maths', 'Combined Maths, Physics, Chemistry', 'maths'],
+  ['Technology', 'SFT, ET, ICT', 'tech'],
+  ['Commerce', 'Accounting, Business Studies, Economics', 'commerce'],
 ];
 
 export function renderWelcome(root, { session, name, onDone }) {
   const msg = h('div', { class: 'error', role: 'alert', hidden: true });
   const buttons = STREAM_CHOICES.map(([stream, subjects, icon]) => {
-    const b = h('button', { type: 'button', class: 'stream-card' }, h('span', { class: 'stream-icon' }, icon), h('b', {}, stream), h('span', { class: 'muted' }, subjects));
+    const b = h('button', { type: 'button', class: 'stream-card' }, h('span', { class: 'stream-icon' }, drawIcon(icon, 30)), h('b', {}, stream), h('span', { class: 'muted' }, subjects));
     b.addEventListener('click', async () => {
       buttons.forEach((x) => { x.disabled = true; });
       msg.hidden = true;
