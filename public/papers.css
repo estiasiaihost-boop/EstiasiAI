@@ -5,7 +5,7 @@ main.wide { max-width: 980px; }
 .pp h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.2; }
 .pp h2 { margin: 0 0 10px; font-size: 17px; }
 .pp-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
-.pp-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--teal) 18%, var(--card)), var(--card) 72%); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 14px; }
+.pp-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--card)), var(--card) 72%); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 14px; }
 .pp-hero small { letter-spacing: .14em; color: var(--teal); font-family: var(--font-mono); }
 .pp-stats { display: flex; gap: 26px; flex-wrap: wrap; }
 .pp-stats.center { justify-content: center; }
@@ -130,10 +130,10 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 
 /* ---- Polish: bolder hero (art on the left like the sketch), ring cards, bigger touch targets ---- */
 .pp-hero.subject { grid-template-columns: 240px minmax(0, 1fr); gap: 22px; padding: 26px 28px; position: relative; overflow: hidden;
-  background: radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--teal) 24%, transparent), transparent 46%), radial-gradient(circle at 95% 110%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 52%), var(--card); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
-.hero-physics { background: radial-gradient(circle at 12% 30%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 46%), var(--card) !important; }
-.hero-chemistry { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--teal) 34%, transparent), transparent 48%), var(--card) !important; }
-.hero-combinedmaths { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #6b7bd6 34%, transparent), transparent 48%), var(--card) !important; }
+  background: radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 46%), linear-gradient(135deg, var(--card), var(--surface-2)); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+.hero-physics { background: radial-gradient(circle at 12% 30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 46%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
+.hero-chemistry { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ff8a3d 22%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
+.hero-combinedmaths { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ffd27a 18%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
 .pp-hero.subject h1 { font-size: 38px; letter-spacing: -.01em; margin: 4px 0 6px; }
 .pp-hero .motto { font-size: 18px; font-style: italic; }
 .pp-hero-art .art { max-width: 240px; margin: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
