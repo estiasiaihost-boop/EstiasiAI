@@ -12,6 +12,7 @@ const UI = {
   ta: { title: 'கதைகள்', sub: 'இன்றைய 10 கதைகள், வெவ்வேறு புத்தகங்களிலிருந்து', book: 'புத்தகம்', prev: 'பின்', next: 'அடுத்தது', done: 'இன்றைய கதைகள் முடிந்தன. நாளை புதியவற்றுக்கு வாருங்கள்.', again: 'மீண்டும் படிக்க', of: '/', empty: 'இன்னும் கதைகள் இல்லை.',
     payOff: 'ஆன்லைன் கட்டணம் இன்னும் திறக்கப்படவில்லை. கீழுள்ள வழியைப் பயன்படுத்தவும்.', lockMsg: 'கதைகளைப் பார்க்க சந்தா தேவை. மாதம் ரூ. {p}, முதல் 7 நாட்கள் இலவசம்.', subscribe: 'Subscribe', payHow: 'சந்தா பெற ரூ. {p} செலுத்தி, ரசீதை உங்கள் ID உடன் நிர்வாகிக்கு அனுப்பவும். உங்கள் ID:', trialLeft: 'இலவச சோதனை: {d} நாட்கள் மீதம்', subLeft: 'சந்தா: {d} நாட்கள் மீதம்', taste: 'உள்ளே இருப்பதில் சில:' },
 };
+const SHARE = { en: ['Save', 'Saved', 'Share', 'Copied!', 'My saved stories', 'Back to today', 'No saved stories yet.'], si: ['Save', 'Saved', 'Share', 'Copy වුණා!', 'මම save කළ කතා', 'අද කතාවලට', 'තවම save කළ කතා නෑ.'], ta: ['Save', 'Saved', 'Share', 'Copy ஆனது!', 'நான் சேமித்த கதைகள்', 'இன்றைய கதைகள்', 'சேமித்த கதைகள் இல்லை.'] };
 const getLang = () => { try { const l = localStorage.getItem('estiasi_lang'); return LANG_OK[l] ? l : 'en'; } catch { return 'en'; } };
 const POS_KEY = 'estiasi_story_pos'; // { day, i } so a student returns to where they stopped today
 const loadPos = (day) => { try { const p = JSON.parse(localStorage.getItem(POS_KEY) || '{}'); return p.day === day ? Number(p.i) || 0 : 0; } catch { return 0; } };
@@ -30,6 +31,8 @@ export function renderIdeas(root, { session }) {
   const wrap = h('div', { class: 'pp-stack', 'data-notranslate': '' });
   root.replaceChildren(wrap);
   let alive = true; let seq = 0;
+  let saved = new Set(); // keys 'lang|title' the student saved
+  const loadSaved = async () => { const { status, data } = await session.call('GET', '/api/saved'); if (status === 200) saved = new Set(data.keys || []); return status === 200 ? data.saved : []; };
 
   // Ask the server for the signed PayHere fields, then post them to PayHere in a hidden form.
   async function pay(btn, t) {
@@ -56,20 +59,37 @@ export function renderIdeas(root, { session }) {
     const list = data.stories || [];
     if (!list.length) { wrap.replaceChildren(h('section', { class: 'pp-card' }, h('h2', {}, t.title), h('p', { class: 'muted' }, t.empty))); return; }
     let i = Math.min(loadPos(data.day), list.length); // list.length means "finished"
+    async function showSaved() {
+      const rows = await loadSaved(); const sh = SHARE[lang];
+      wrap.replaceChildren(h('p', { class: 'muted idea-sub' }, h('button', { type: 'button', class: 'idea-mini', onclick: () => draw() }, `\u2190 ${sh[5]}`)),
+        h('section', { class: 'pp-card' }, h('h2', {}, sh[4]), rows.length ? null : h('p', { class: 'muted' }, sh[6])),
+        ...rows.filter((r) => r.lang === lang).map((r) => h('article', { class: 'idea' }, h('span', { class: 'idea-cat' }, r.book), h('h3', {}, r.title), h('div', { class: 'idea-story' }, r.body))));
+    }
     const draw = () => {
       savePos(data.day, i);
-      const head = h('p', { class: 'muted idea-sub' }, (data.state === 'active' ? t.subLeft : t.trialLeft).replace('{d}', data.daysLeft));
+      const head = h('p', { class: 'muted idea-sub' }, (data.state === 'active' ? t.subLeft : t.trialLeft).replace('{d}', data.daysLeft), ' ',
+        h('button', { type: 'button', class: 'idea-mini', onclick: showSaved }, `\u2665 ${SHARE[lang][4]}`));
       if (i >= list.length) {
         wrap.replaceChildren(head, h('section', { class: 'pp-card idea-today' }, h('h2', {}, t.title), h('p', {}, t.done),
           h('div', { class: 'idea-nav' }, h('button', { type: 'button', onclick: () => { i = 0; draw(); } }, t.again))));
         return;
       }
       const [title, body, book] = list[i];
+      const sh = SHARE[lang]; const key = `${lang}|${title}`;
+      const saveBtn = h('button', { type: 'button', class: 'idea-mini', 'aria-pressed': String(saved.has(key)), onclick: async () => {
+        const on = !saved.has(key);
+        const { status } = await session.call('POST', '/api/saved', { lang, title, on });
+        if (status === 200) { if (on) saved.add(key); else saved.delete(key); draw(); }
+      } }, saved.has(key) ? `\u2665 ${sh[1]}` : `\u2661 ${sh[0]}`);
+      const shareBtn = h('button', { type: 'button', class: 'idea-mini', onclick: async (e) => {
+        const text = `${title}\n\n${body.split('\n').slice(0, 4).join('\n')}...\n\n${location.origin}`;
+        try { if (navigator.share) { await navigator.share({ title, text, url: location.origin }); return; } await navigator.clipboard.writeText(text); e.currentTarget.textContent = sh[3]; } catch { /* cancelled */ }
+      } }, `\u2197 ${sh[2]}`);
       const dots = h('div', { class: 'idea-dots', 'aria-hidden': 'true' }, list.map((_, n) => h('span', { class: `idea-dot${n === i ? ' on' : n < i ? ' seen' : ''}` })));
       wrap.replaceChildren(head,
         h('section', { class: 'pp-card idea-reader' },
           h('div', { class: 'idea-top' }, h('span', { class: 'idea-cat' }, `${t.book}: ${book}`), h('span', { class: 'muted' }, `${i + 1} ${t.of} ${list.length}`)),
-          dots, h('h2', { class: 'idea-title' }, title), h('div', { class: 'idea-story' }, body),
+          dots, h('h2', { class: 'idea-title' }, title), h('div', { class: 'idea-tools' }, saveBtn, shareBtn), h('div', { class: 'idea-story' }, body),
           h('div', { class: 'idea-nav' },
             h('button', { type: 'button', disabled: i === 0, onclick: () => { i -= 1; draw(); window.scrollTo(0, 0); } }, t.prev),
             h('button', { type: 'button', class: 'primary', onclick: () => { markRead(); i += 1; draw(); window.scrollTo(0, 0); } }, t.next))));
@@ -85,6 +105,8 @@ export function renderIdeas(root, { session }) {
     if (!alive || my !== seq) return;
     if (status === 402) return drawLocked(t, data);
     if (status !== 200) { wrap.replaceChildren(h('section', { class: 'pp-card' }, h('p', { class: 'muted' }, 'Could not load stories.'))); return; }
+    await loadSaved();
+    if (!alive || my !== seq) return;
     drawReader(t, data);
   }
   // follow the language switch in the top bar
