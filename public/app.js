@@ -19,6 +19,21 @@ menuBtn.addEventListener('click', () => document.body.classList.toggle('menu-ope
 let leaveTab = () => {}; // stops the timers of the tab we are leaving
 let session = null;
 let config = null;
+const fire = h('span', { class: 'fire', hidden: true });
+const pad2 = (n) => String(n).padStart(2, '0');
+async function refreshFire() { // the 🔥 chip: learning streak in days
+  if (!session) return;
+  try {
+    const d = new Date();
+    const { status, data } = await session.call('GET', `/api/streak?today=${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`);
+    if (status !== 200) return;
+    fire.hidden = false;
+    fire.className = `fire${data.todayDone ? ' on' : ''}`;
+    fire.textContent = `🔥 ${data.current}`;
+    fire.title = `Streak: ${data.current} · Longest: ${data.longest}${data.todayDone ? '' : ' · Do one thing today to keep it'}`;
+  } catch { /* the chip is a bonus */ }
+}
+window.addEventListener('estiasi-streak', refreshFire);
 let routeId = 0; // ignore answers that arrive after the person already moved on
 
 function showError(message) {
@@ -45,7 +60,7 @@ async function route(user) {
   leaveLanding(); leaveLanding = () => {};
   document.body.classList.remove('landing');
   who.hidden = false;
-  who.replaceChildren(h('span', {}, user.name), h('button', { type: 'button', class: 'link', onclick: () => session.signOut() }, 'Log out'));
+  who.replaceChildren(fire, h('span', {}, user.name), h('button', { type: 'button', class: 'link', onclick: () => session.signOut() }, 'Log out'));
   app.replaceChildren(h('section', { class: 'card' }, loader('Loading...')));
   let me;
   try {
@@ -68,6 +83,7 @@ async function route(user) {
     app.classList.add('wide');
     document.body.classList.remove('menu-open');
     markMenu(view, subject);
+    refreshFire();
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
     if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
     if (view === 'ideas') { leaveTab = renderIdeas(app, { session }); return; }
