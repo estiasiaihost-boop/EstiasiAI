@@ -371,3 +371,8 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 /* first-load splash: the eye clock, shown until the app knows who is signed in */
 .boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
 .boot .ld-svg { width: 96px; height: 96px; }
+
+/* loading: just the blinking eye in the middle of the page (no box, no text) */
+.card:has(> .ld:only-child) { background: none; border: 0; box-shadow: none; }
+.ld { min-height: 60vh; justify-content: center; }
+.ld .ld-text { display: none; }
