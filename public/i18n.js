@@ -9,7 +9,7 @@ const write = (v) => { try { localStorage.setItem(KEY, v); } catch { /* storage 
 let lang = read();
 let dict = null;
 let templates = [];
-const SKIP = 'script, style, textarea, input, .pp-qtext, .pp-explain, .pp-note, [data-notranslate], #landing'; // the landing page stays English
+const SKIP = 'script, style, textarea, input, .pp-qtext, .pp-explain, .pp-note, [data-notranslate], #landing, #side, #who'; // the landing page stays English
 const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
 const textRec = new WeakMap(); // text node -> { en, out }
 const attrRec = new WeakMap(); // element -> { attr: { en, out } }
