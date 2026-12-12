@@ -367,3 +367,7 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .week-grid b { display: block; font-size: 22px; }
 .week-grid small { display: block; opacity: .7; }
 .week-up { color: #4ade80; } .week-down { color: #f87171; }
+
+/* first-load splash: the eye clock, shown until the app knows who is signed in */
+.boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); }
+.boot .ld-svg { width: 96px; height: 96px; }
