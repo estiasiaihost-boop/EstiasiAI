@@ -1,5 +1,5 @@
 /* Landing page (before login). Everything is scoped with the lp- prefix so it cannot clash with the app styles. */
-body.landing { --bg: #000; --card: #0b0b0b; --surface: #0b0b0b; --surface-2: #141414; --soft: #141414; --line: #262626; --muted: #a3a3a3; --teal: var(--accent); --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif; background: var(--bg); overflow-x: clip; }
+body.landing { color-scheme: light; --bg: #f1f6f5; --card: #ffffff; --surface: #ffffff; --surface-2: #e6efed; --soft: #e6efed; --ink: #0d1f22; --fg: #0d1f22; --line: #d3e0de; --muted: #4a6064; --accent: #f5a623; --on-accent: #1a1204; --teal: #0f7b6c; --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif; background: var(--bg); overflow-x: clip; }
 body.landing > .top, body.landing > .progress, body.landing > .shell { display: none; }
 #landing[hidden] { display: none; }
 .lp { color: var(--fg); font-family: var(--font-body); line-height: 1.6; }
@@ -37,7 +37,7 @@ body.landing > .top, body.landing > .progress, body.landing > .shell { display: 
 .lp-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; min-width: 0; }
 .lp-chip { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--font-mono); font-size: .78rem; letter-spacing: .05em; color: var(--teal); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .85rem; background: var(--surface); }
 .lp h1 { font-size: min(3rem, 3.2vw); overflow-wrap: anywhere; line-height: 1.02; letter-spacing: -.025em; font-weight: 800; }
-.lp h1 em { font-style: normal; color: var(--accent); }
+.lp h1 em { font-style: normal; color: #a65a00; }
 .lp-lead { font-size: 1.12rem; color: var(--muted); max-width: 50ch; }
 .lp-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .lp-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 0; padding: 0; font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
@@ -168,7 +168,7 @@ body.lp-lock { overflow: hidden; }
 
 .lp-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: clamp(24px, 4vw, 40px); }
 .lp-step { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
-.lp-step-n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; margin-bottom: 12px; }
+.lp-step-n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 800; margin-bottom: 12px; }
 .lp-step h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; }
 .lp-step p { margin: 0; color: var(--muted); line-height: 1.6; }
 .lp-example { margin-top: 16px; border: 1px solid var(--accent); border-radius: 16px; padding: 24px; background: var(--surface); }
@@ -177,3 +177,10 @@ body.lp-lock { overflow: hidden; }
 @media (max-width: 900px) { .lp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .lp-steps { grid-template-columns: minmax(0, 1fr); } }
 .lp main { max-width: none; width: 100%; margin: 0; padding: 0; }
+.lp-quotes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: clamp(24px, 4vw, 40px); }
+.lp-quote { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+.lp-quote blockquote { margin: 0; font-size: 1.05rem; line-height: 1.6; }
+.lp-quote figcaption { color: var(--muted); font-size: .9rem; }
+.lp-quote-empty { border-style: dashed; }
+.lp-quote-empty blockquote { color: var(--muted); }
+@media (max-width: 900px) { .lp-quotes { grid-template-columns: minmax(0, 1fr); } }
