@@ -99,6 +99,7 @@ export function renderLanding(root, { session }) {
 
   const words = ['Discipline', 'Focus', 'Courage', 'Consistency', 'Patience', 'Resilience'];
   const group = () => h('div', { class: 'lp-grp' }, words.map((w) => [h('span', {}, w), h('span', { class: 'x' }, '×')]));
+  const step = (n, t, d) => h('div', { class: 'lp-step' }, h('span', { class: 'lp-step-n' }, n), h('h3', {}, t), h('p', {}, d));
   const tile = (svgIcon, title, text) => h('article', { class: 'lp-tile' }, svgIcon, h('h3', {}, title), h('p', {}, text));
 
   const home = h('div', { class: 'lp-home' },
@@ -125,7 +126,7 @@ export function renderLanding(root, { session }) {
     h('section', { class: 'lp-sec', id: 'stories' }, h('div', { class: 'lp-wrap' },
       h('span', { class: 'lp-eyebrow' }, 'Stories'),
       h('h2', {}, 'How stories help you reach your goal'),
-      h('p', { class: 'lp-fine' }, 'Marks come from what you do every day. Stories keep you focused, and make the right habit feel easy.'),
+      h('p', { class: 'lp-intro' }, 'Marks come from what you do every day. Stories keep you focused, and make the right habit feel easy.'),
       h('div', { class: 'lp-steps' },
         step('1', 'Read', 'Ten short stories a day, about five minutes, about students facing the same distractions you do.'),
         step('2', 'Learn one idea', 'Each story is built on one idea from a real book: focus, consistency, saying no, deep work.'),
@@ -138,8 +139,6 @@ export function renderLanding(root, { session }) {
     h('section', { class: 'lp-closing' }, h('div', { class: 'lp-wrap' }, h('div', { class: 'lp-cta-card' },
       h('div', {}, h('h2', {}, 'Start your first paper.'), h('p', {}, 'Create an account, pick your stream and sit a real past paper today.')),
       h('div', { class: 'lp-cta' }, authBtn('Sign up free', 'signup', 'lp-primary lp-lg'), authBtn('Log in', 'login', 'lp-ghost lp-lg'))))));
-
-  const step = (n, t, d) => h('div', { class: 'lp-step' }, h('span', { class: 'lp-step-n' }, n), h('h3', {}, t), h('p', {}, d));
 
   const page = h('div', { class: 'lp' },
     h('header', { class: 'lp-head' }, h('div', { class: 'lp-wrap lp-head-row' },
