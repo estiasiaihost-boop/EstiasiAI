@@ -17,7 +17,7 @@ async function refresh() {
   const list = $('list'); list.replaceChildren();
   for (const s of r.data.stories || []) {
     const li = document.createElement('li');
-    const label = document.createElement('span'); label.textContent = `${s.lang.toUpperCase()} · ${s.n ? `${s.n}. ` : ''}${s.title}`;
+    const label = document.createElement('span'); label.textContent = `${s.lang.toUpperCase()} · ${s.book || '?'} · ${s.n ? `${s.n}. ` : ''}${s.title}`;
     const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
     del.addEventListener('click', async () => { if (!confirm('Delete this story?')) return; await call('DELETE', `/api/admin/stories/${encodeURIComponent(s.id)}`); refresh(); });
     li.append(label, del); list.append(li);
@@ -27,7 +27,7 @@ async function refresh() {
 $('add').addEventListener('click', async () => {
   if (!$('text').value.trim()) return say('Paste the stories first.', true);
   say('Saving...');
-  const r = await call('POST', '/api/admin/stories', { lang: $('lang').value, text: $('text').value });
+  const r = await call('POST', '/api/admin/stories', { lang: $('lang').value, book: $('book').value, text: $('text').value });
   if (!r) return;
   if (r.status === 401) return say('Wrong token.', true);
   const added = r.data.added || [];
@@ -38,3 +38,20 @@ $('add').addEventListener('click', async () => {
   refresh();
 });
 $('refresh').addEventListener('click', refresh);
+
+// Preview: show what was read (language, title, size) and any warning, without saving.
+$('preview').addEventListener('click', async () => {
+  const pv = $('pv'); pv.replaceChildren();
+  if (!$('text').value.trim()) return say('Paste the stories first.', true);
+  say('Reading...');
+  const r = await call('POST', '/api/admin/stories', { lang: $('lang').value, book: $('book').value, text: $('text').value, dryRun: true });
+  if (!r) return;
+  if (r.status === 401) return say('Wrong token.', true);
+  for (const p of r.data.preview || []) {
+    const li = document.createElement('li');
+    li.textContent = `${p.lang.toUpperCase()} · ${p.n ? `${p.n}. ` : ''}${p.title} · ${p.lines} lines${p.warnings.length ? ` · WARNING: ${p.warnings.join(', ')}` : ' · looks good'}`;
+    pv.append(li);
+  }
+  const errs = (r.data.errors || []).join(' ');
+  say(r.data.preview?.length ? `Read ${r.data.preview.length} stor${r.data.preview.length === 1 ? 'y' : 'ies'}. Nothing is saved yet. ${errs}`.trim() : errs || 'Could not read any story.', !r.data.preview?.length || !!errs);
+});
