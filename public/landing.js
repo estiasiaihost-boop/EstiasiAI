@@ -189,7 +189,7 @@ export function renderLanding(root, { session }) {
       h('nav', { class: 'lp-nav', 'aria-label': 'Sections' }, h('a', { href: '#formula' }, 'Formula'), h('a', { href: '#vision' }, 'Vision')),
       h('div', { class: 'lp-actions' }, authBtn('Log in', 'login', 'lp-ghost'), authBtn('Sign up', 'signup', 'lp-primary')))),
     h('main', { id: 'top' }, home, detail),
-    h('footer', { class: 'lp-foot' }, h('div', { class: 'lp-wrap lp-foot-row' }, h('span', {}, '© 2026 Estiasi AI'), h('span', {}, 'εστίαση · focus'))),
+    h('footer', { class: 'lp-foot' }, h('div', { class: 'lp-wrap lp-foot-row' }, h('span', {}, '© 2026 Estiasi AI'), h('span', { class: 'lp-legal' }, h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/refund' }, 'Refunds'), ' · ', h('a', { href: '/contact' }, 'Contact')), h('span', {}, 'εστίαση · focus'))),
     modal);
 
   const route = () => {
