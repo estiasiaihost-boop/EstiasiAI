@@ -357,3 +357,13 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 /* learning streak chip */
 .fire { display: inline-block; margin-right: 10px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.08); font-weight: 700; opacity: .75; cursor: default; }
 .fire.on { opacity: 1; background: rgba(255,140,0,.22); }
+
+/* saved + share buttons, weekly report */
+.idea-tools { display: flex; gap: 8px; margin: 6px 0 10px; }
+.idea-mini { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: inherit; cursor: pointer; }
+.idea-mini[aria-pressed="true"] { background: rgba(255,90,120,.25); }
+.week-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 8px 0; }
+.week-grid > div { padding: 10px; border-radius: 10px; background: rgba(255,255,255,.06); text-align: center; }
+.week-grid b { display: block; font-size: 22px; }
+.week-grid small { display: block; opacity: .7; }
+.week-up { color: #4ade80; } .week-down { color: #f87171; }
