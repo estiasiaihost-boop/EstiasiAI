@@ -108,7 +108,7 @@ export function renderLanding(root, { session }) {
     h('section', { class: 'lp-hero' }, h('div', { class: 'lp-wrap lp-hero-grid' },
       h('div', { class: 'lp-hero-copy' },
         h('span', { class: 'lp-chip' }, h('span', { lang: 'el' }, 'εστίαση'), ' · Greek for focus'),
-        h('h1', {}, 'Study with focus. Let time ', h('em', {}, 'compound.')),
+        h('h1', {}, 'Study with', h('br'), 'focus.', h('br'), 'Let time', h('br'), h('em', {}, 'compound.')),
         h('p', { class: 'lp-lead' }, 'Estiasi AI gives you real A/L past papers, marks them with you and shows which lessons need your time, so the hours you study are hours that count.'),
         h('div', { class: 'lp-cta' }, authBtn('Sign up free', 'signup', 'lp-primary lp-lg'), authBtn('Log in', 'login', 'lp-ghost lp-lg')),
         h('ul', { class: 'lp-facts' }, h('li', {}, 'Past papers'), h('li', {}, 'Daily stories'), h('li', {}, 'English · සිංහල · தமிழ்'))),
