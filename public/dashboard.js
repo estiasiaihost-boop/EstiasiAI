@@ -150,12 +150,34 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
   reset.addEventListener('click', () => { stop(); left = TOTAL; draw(); start.textContent = 'Start'; });
   const timer = h('section', { class: 'card' }, h('h2', {}, 'Focus timer'), clock, h('div', { class: 'actions center' }, start, reset), h('p', { class: 'muted center' }, '25 minutes of focus, then a short break.'));
 
-  async function refresh() { await Promise.all([loadTasks(), loadStats()]); }
+  // ---------------------------------------------------------------- weekly report
+  const weekCard = h('section', { class: 'card wide', hidden: true }, h('h2', {}, 'Your week'));
+  const weekBody = h('div', {});
+  weekCard.append(weekBody);
+  async function loadWeek() {
+    const { status, data } = await session.call('GET', `/api/weekly?${q()}`);
+    if (status !== 200) return;
+    const a = data.thisWeek; const b = data.lastWeek;
+    const delta = (x, y) => { if (!y && !x) return null; const d = x - y; return h('small', { class: d >= 0 ? 'week-up' : 'week-down' }, `${d >= 0 ? '\u25b2' : '\u25bc'} ${Math.abs(d)} vs last week`); };
+    const cell = (value, label, d) => h('div', {}, h('b', {}, value), h('small', {}, label), d || null);
+    weekBody.replaceChildren(
+      h('div', { class: 'week-grid' },
+        cell(a.tasksDone, 'tasks done', delta(a.tasksDone, b.tasksDone)),
+        cell(duration(a.focusMinutes), 'focus time', null),
+        cell(a.papers, 'papers / quizzes', delta(a.papers, b.papers)),
+        cell(a.percent === null ? '-' : `${a.percent}%`, 'answers correct', a.percent !== null && b.percent !== null ? delta(a.percent, b.percent) : null),
+        cell(`${a.storyDays}/7`, 'days with stories', null)),
+      data.weakest ? h('p', { class: 'muted' }, `Focus next on ${data.weakest.subject}: ${data.weakest.percent}% correct this week.`) : h('p', { class: 'muted' }, 'Do a paper or quiz this week to see which subject needs more time.'),
+      data.strongest ? h('p', { class: 'muted' }, `Strongest: ${data.strongest.subject} (${data.strongest.percent}%).`) : null);
+    weekCard.hidden = false;
+  }
+
+  async function refresh() { await Promise.all([loadTasks(), loadStats(), view === 'task' ? loadWeek() : null]); }
 
   const greeting = h('section', { class: 'card wide' }, h('h1', {}, view === 'analyze' ? 'Analyze' : view === 'post' ? 'Posts' : `Hi ${name.split(' ')[0]}`),
     h('p', { class: 'muted' }, `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`), errorBox);
   const parts = {
-    task: [greeting, h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm), h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list), timer],
+    task: [greeting, h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm), h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list), timer, weekCard],
     post: [greeting, posts],
     analyze: [greeting, h('div', { class: 'wide rangebar' }, h('h2', {}, 'Your progress'), h('div', { class: 'ranges' }, rangeBtns)), graphs],
   }[view];
