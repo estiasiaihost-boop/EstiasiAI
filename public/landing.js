@@ -1,4 +1,4 @@
-// The public landing page (shown before login): clock hero, ticker, what is inside, pricing, login/sign-up window.
+// The public landing page (shown before login): clock hero, ticker, what is inside, stories, login/sign-up window.
 // Text is always added as text nodes; strict CSP means no inline styles (widths and colours live in landing.css).
 import { h } from './dom.js';
 import { mountClock } from './clock.js';
@@ -122,23 +122,29 @@ export function renderLanding(root, { session }) {
         tile(icon(sv('path', { d: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z' }), sv('path', { d: 'M9 9h6M9 13h6' })), 'Daily stories', 'Ten short stories every day from books like Atomic Habits and Deep Work, in English, Sinhala and Tamil.'),
         tile(icon(sv('circle', { cx: 12, cy: 13, r: 8 }), sv('path', { d: 'M12 9v4l2.5 2M9 2h6' })), 'Tasks, timer and streak', 'Plan your day, run a focus timer and keep your daily streak alive.'),
         tile(icon(sv('rect', { x: 4, y: 5, width: 16, height: 15, rx: 2 }), sv('path', { d: 'M4 10h16M9 3v4M15 3v4' })), 'Weekly report', 'Your tasks, papers and accuracy this week against last week, and the subject that needs your time next.')))),
-    h('section', { class: 'lp-sec', id: 'pricing' }, h('div', { class: 'lp-wrap' },
-      h('span', { class: 'lp-eyebrow' }, 'Pricing'),
-      h('h2', {}, 'Practice is free. Stories are Rs 300 a month.'),
-      h('div', { class: 'lp-price-grid' },
-        h('article', { class: 'lp-price' }, h('h3', {}, 'Free'), h('p', { class: 'lp-amount' }, 'Rs 0'),
-          h('ul', {}, h('li', {}, 'Past papers (Paper I and Paper II)'), h('li', {}, 'Lesson quizzes and Wrong quiz'), h('li', {}, 'Analyze and weekly report'), h('li', {}, 'Tasks, focus timer and streak'))),
-        h('article', { class: 'lp-price lp-price-main' }, h('h3', {}, 'Stories'), h('p', { class: 'lp-amount' }, 'Rs 300', h('small', {}, ' / month')),
-          h('ul', {}, h('li', {}, 'First 7 days free'), h('li', {}, 'Ten new stories every day'), h('li', {}, 'English, Sinhala and Tamil'), h('li', {}, 'Cancel any time'))))
-      , h('p', { class: 'lp-fine' }, 'Payments are made securely through PayHere. See our ', h('a', { href: '/refund' }, 'refund and cancellation policy'), '.'))),
+    h('section', { class: 'lp-sec', id: 'stories' }, h('div', { class: 'lp-wrap' },
+      h('span', { class: 'lp-eyebrow' }, 'Stories'),
+      h('h2', {}, 'How stories help you reach your goal'),
+      h('p', { class: 'lp-fine' }, 'Marks come from what you do every day. Stories keep you focused, and make the right habit feel easy.'),
+      h('div', { class: 'lp-steps' },
+        step('1', 'Read', 'Ten short stories a day, about five minutes, about students facing the same distractions you do.'),
+        step('2', 'Learn one idea', 'Each story is built on one idea from a real book: focus, consistency, saying no, deep work.'),
+        step('3', 'Do one small thing', 'Turn the idea into a task, then run the focus timer and finish it.'),
+        step('4', 'Keep the streak', 'Reading, tasks and papers all count towards your daily streak, so progress adds up.')),
+      h('article', { class: 'lp-example' },
+        h('span', { class: 'lp-eyebrow' }, 'From Deep Work'),
+        h('h3', {}, 'The Boy Who Worked 12 Hours but Lost to the Boy Who Worked 4'),
+        h('p', {}, 'Busy is not the same as productive.')))),
     h('section', { class: 'lp-closing' }, h('div', { class: 'lp-wrap' }, h('div', { class: 'lp-cta-card' },
       h('div', {}, h('h2', {}, 'Start your first paper.'), h('p', {}, 'Create an account, pick your stream and sit a real past paper today.')),
       h('div', { class: 'lp-cta' }, authBtn('Sign up free', 'signup', 'lp-primary lp-lg'), authBtn('Log in', 'login', 'lp-ghost lp-lg'))))));
 
+  const step = (n, t, d) => h('div', { class: 'lp-step' }, h('span', { class: 'lp-step-n' }, n), h('h3', {}, t), h('p', {}, d));
+
   const page = h('div', { class: 'lp' },
     h('header', { class: 'lp-head' }, h('div', { class: 'lp-wrap lp-head-row' },
       h('a', { class: 'lp-brand', href: '#top', 'aria-label': 'Estiasi AI home' }, logoSvg(), 'Estiasi ', h('small', {}, 'AI')),
-      h('nav', { class: 'lp-nav', 'aria-label': 'Sections' }, h('a', { href: '#features' }, 'Features'), h('a', { href: '#pricing' }, 'Pricing')),
+      h('nav', { class: 'lp-nav', 'aria-label': 'Sections' }, h('a', { href: '#features' }, 'Features'), h('a', { href: '#stories' }, 'Stories')),
       h('div', { class: 'lp-actions' }, authBtn('Log in', 'login', 'lp-ghost'), authBtn('Sign up', 'signup', 'lp-primary')))),
     h('main', { id: 'top' }, home),
     h('footer', { class: 'lp-foot' }, h('div', { class: 'lp-wrap lp-foot-row' }, h('span', {}, '© 2026 Estiasi AI'), h('span', { class: 'lp-legal' }, h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/refund' }, 'Refunds'), ' · ', h('a', { href: '/contact' }, 'Contact')), h('span', {}, 'εστίαση · focus'))),
