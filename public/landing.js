@@ -99,6 +99,8 @@ export function renderLanding(root, { session }) {
 
   const words = ['Discipline', 'Focus', 'Courage', 'Consistency', 'Patience', 'Resilience'];
   const group = () => h('div', { class: 'lp-grp' }, words.map((w) => [h('span', {}, w), h('span', { class: 'x' }, '×')]));
+  // Add real student feedback here: { text, name, detail }. Only real, permitted quotes.
+  const FEEDBACK = [];
   const step = (n, t, d) => h('div', { class: 'lp-step' }, h('span', { class: 'lp-step-n' }, n), h('h3', {}, t), h('p', {}, d));
   const tile = (svgIcon, title, text) => h('article', { class: 'lp-tile' }, svgIcon, h('h3', {}, title), h('p', {}, text));
 
@@ -131,11 +133,14 @@ export function renderLanding(root, { session }) {
         step('1', 'Read', 'Ten short stories a day, about five minutes, about students facing the same distractions you do.'),
         step('2', 'Learn one idea', 'Each story is built on one idea from a real book: focus, consistency, saying no, deep work.'),
         step('3', 'Do one small thing', 'Turn the idea into a task, then run the focus timer and finish it.'),
-        step('4', 'Keep the streak', 'Reading, tasks and papers all count towards your daily streak, so progress adds up.')),
-      h('article', { class: 'lp-example' },
-        h('span', { class: 'lp-eyebrow' }, 'From Deep Work'),
-        h('h3', {}, 'The Boy Who Worked 12 Hours but Lost to the Boy Who Worked 4'),
-        h('p', {}, 'Busy is not the same as productive.')))),
+        step('4', 'Keep the streak', 'Reading, tasks and papers all count towards your daily streak, so progress adds up.'))
+    )),
+    h('section', { class: 'lp-sec', id: 'feedback' }, h('div', { class: 'lp-wrap' },
+      h('span', { class: 'lp-eyebrow' }, 'Student feedback'),
+      h('h2', {}, 'What students say'),
+      h('div', { class: 'lp-quotes' }, ...(FEEDBACK.length
+        ? FEEDBACK.map((f) => h('figure', { class: 'lp-quote' }, h('blockquote', {}, f.text), h('figcaption', {}, f.name, f.detail ? ' · ' + f.detail : '')))
+        : [1, 2, 3].map(() => h('figure', { class: 'lp-quote lp-quote-empty' }, h('blockquote', {}, 'Real student feedback will appear here soon.'), h('figcaption', {}, 'Be one of the first to try Estiasi AI'))))))),
     h('section', { class: 'lp-closing' }, h('div', { class: 'lp-wrap' }, h('div', { class: 'lp-cta-card' },
       h('div', {}, h('h2', {}, 'Start your first paper.'), h('p', {}, 'Create an account, pick your stream and sit a real past paper today.')),
       h('div', { class: 'lp-cta' }, authBtn('Sign up free', 'signup', 'lp-primary lp-lg'), authBtn('Log in', 'login', 'lp-ghost lp-lg'))))));
