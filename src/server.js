@@ -17,9 +17,10 @@ import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnaly
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
 import { computeStats } from './stats.js';
-import { LABELS, parseStories, storyToIdea } from './stories.js';
+import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
+import { addReadDay, learningStreak } from './streak.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
 
@@ -203,10 +204,14 @@ export function createApp({
       if (!doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); } // the 7 free days start at the first visit
       const st = subscriptionStatus(doc, now());
       if (!st.access) {
-        const preview = groups.flatMap((g) => g.i.map(([title, body]) => ({ c: g.c, title, body: body.split('\n').slice(0, 2).join('\n') }))).slice(0, 3); // a taste: the first lines only
+        const preview = groups.flatMap((g) => g.i.map(([title, body, , book]) => ({ c: book, title, body: body.split('\n').slice(0, 2).join('\n') }))).slice(0, 3); // a taste: the first lines only
         return send(res, 402, { ok: false, error: 'subscription_required', uid: user.uid, ...st, preview });
       }
-      return send(res, 200, { ok: true, ...st, groups: await withStories(database, groups, Object.hasOwn(IDEAS, lang) ? lang : 'en') });
+      const all = (await withStories(database, groups, Object.hasOwn(IDEAS, lang) ? lang : 'en')).flatMap((g) => g.i.map(([title, body, , book]) => ({ title, body, book })));
+      const local = new Date(now().getTime() + 5.5 * 3600000); // Sri Lanka's day
+      const day = Math.floor(local.getTime() / 86400000);
+      const todays = dailyStories(all, day).map(({ title, body, book }) => [title, body, book]);
+      return send(res, 200, { ok: true, ...st, day, total: all.length, stories: todays });
     }],
     // PayHere: start a monthly subscription (checkout form fields), and the notify callback that grants access.
     ['POST', '/api/pay/start', true, async ({ req, res }) => {
@@ -238,14 +243,18 @@ export function createApp({
     // Paste stories (helper or owner token). They are saved in the database and appear in the Ideas page.
     ['POST', '/api/admin/stories', 'big', async ({ req, res, body }) => {
       needSupport(req);
-      const { stories, errors } = parseStories(body.text, body.lang);
+      let stories; let errors;
+      if (body.lang === 'auto') {
+        const r = parseMultiLanguage(body.text, body.book);
+        stories = [...r.stories.en, ...r.stories.si, ...r.stories.ta]; errors = r.errors;
+      } else ({ stories, errors } = parseStories(body.text, body.lang, body.book));
       for (const s of stories) await needDb().upsertStory(s);
-      return send(res, stories.length ? 200 : 400, { ok: stories.length > 0, added: stories.map((s) => s.title), errors });
+      return send(res, stories.length ? 200 : 400, { ok: stories.length > 0, added: stories.map((s) => (body.lang === 'auto' ? `${s.lang.toUpperCase()}: ${s.title}` : s.title)), errors });
     }],
     ['GET', '/api/admin/stories', false, async ({ req, res }) => {
       needSupport(req);
       const rows = (await needDb().listStories()).sort((a, b) => a.lang.localeCompare(b.lang) || a.n - b.n);
-      return send(res, 200, { ok: true, stories: rows.map(({ id, lang, n, title }) => ({ id, lang, n, title })) });
+      return send(res, 200, { ok: true, stories: rows.map(({ id, lang, n, title, book }) => ({ id, lang, n, title, book: book || '' })) });
     }],
     ['DELETE', /^\/api\/admin\/stories\/([^/]+)$/, false, async ({ req, res, id }) => {
       needSupport(req);
@@ -390,6 +399,25 @@ export function createApp({
       const days = [7, 14, 30, 90].includes(Number(q.get('days'))) ? Number(q.get('days')) : 14;
       const tasks = await needDb().listTasks(user.uid, addDays(today, -365), today);
       return send(res, 200, { ok: true, ...computeStats(tasks, { today, days }) });
+    }],
+
+    // The fire chip: days in a row with any learning activity.
+    ['GET', '/api/streak', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(query(req).get('today'), now());
+      const days = new Set();
+      for (const t of await database.listTasks(user.uid, addDays(today, -365), today)) if (effectiveStatus(t, today) === 'done') days.add(t.date);
+      for (const a of await database.listAttempts(user.uid)) if (typeof a.date === 'string') days.add(a.date);
+      for (const d of (await database.getUser(user.uid))?.readDays || []) days.add(d);
+      return send(res, 200, { ok: true, ...learningStreak(days, today) });
+    }],
+    ['POST', '/api/streak/read', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(body.today, now());
+      await database.saveUser(user.uid, { readDays: addReadDay((await database.getUser(user.uid))?.readDays, today) });
+      return send(res, 200, { ok: true });
     }],
 
     ['GET', '/api/posts/my-feed', false, async ({ req, res }) => {
