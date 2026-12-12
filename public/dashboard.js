@@ -53,6 +53,7 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
     await guard(async () => {
       const { status, data } = await session.call('PATCH', `/api/tasks/${encodeURIComponent(id)}`, { ...body, today });
       if (status !== 200) throw new Error(firstError(data));
+      window.dispatchEvent(new Event('estiasi-streak'));
       await refresh();
     });
   }
