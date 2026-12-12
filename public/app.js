@@ -37,7 +37,9 @@ async function refreshFire() { // the 🔥 chip: learning streak in days
 window.addEventListener('estiasi-streak', refreshFire);
 let routeId = 0; // ignore answers that arrive after the person already moved on
 
+const hideBoot = () => document.getElementById('boot')?.remove();
 function showError(message) {
+  hideBoot();
   app.replaceChildren(h('section', { class: 'card' }, h('h1', {}, 'EstiasiAI is not ready'), h('div', { class: 'error', role: 'alert' }, message)));
 }
 
@@ -56,6 +58,7 @@ function renderLogin() {
 }
 
 async function route(user) {
+  hideBoot();
   const mine = ++routeId;
   if (!user) return renderLogin();
   leaveLanding(); leaveLanding = () => {};
