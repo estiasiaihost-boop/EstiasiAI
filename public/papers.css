@@ -313,7 +313,7 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .ld-iris { fill: var(--accent); }
 .ld-pupil { fill: var(--fg); }
 .ld-lash { stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; opacity: 0; animation: ld-lash 2s ease-in-out infinite; }
-.ld-eye { transform-box: fill-box; transform-origin: center; animation: ld-blink 2s ease-in-out infinite; }
+.ld-eye { transform-box: fill-box; transform-origin: 50% 100%; animation: ld-blink 2s ease-in-out infinite; }
 .ld-svg { animation: ld-spin-hint 2s ease-in-out infinite; }
 @keyframes ld-blink { 0%, 38%, 72%, 100% { transform: scaleY(1); } 55% { transform: scaleY(.06); } }
 @keyframes ld-lash { 0%, 38%, 72%, 100% { opacity: 0; } 55% { opacity: 1; } }
@@ -376,3 +376,6 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .card:has(> .ld:only-child) { background: none; border: 0; box-shadow: none; }
 .ld { min-height: 60vh; justify-content: center; }
 .ld .ld-text { display: none; }
+
+/* the lid comes down from the top and goes back up; no lash line */
+.ld-lash { display: none; }
