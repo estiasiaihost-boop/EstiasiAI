@@ -152,3 +152,5 @@ body.lp-lock { overflow: hidden; }
 .lp-note { min-height: 1.4em; font-size: .85rem; color: var(--muted); }
 .lp-note.err { color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .lp-track, .lp-live i { animation: none; } .lp-btn, .lp-tile { transition: none; } html { scroll-behavior: auto; } }
+
+.lp-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
