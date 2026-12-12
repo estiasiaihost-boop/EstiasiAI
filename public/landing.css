@@ -117,7 +117,7 @@ body.landing > .top, body.landing > .progress, body.landing > .shell { display: 
 @media (max-width: 900px) { .lp-formula-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 440px) { .lp-sliders { grid-template-columns: minmax(0, 1fr); } }
 
-.lp-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: clamp(28px, 4vw, 44px); }
+.lp-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: clamp(28px, 4vw, 44px); }
 .lp-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px; transition: border-color .2s ease, transform .2s ease; }
 .lp-tile:hover { border-color: var(--teal); transform: translateY(-3px); }
 .lp-ico { width: 30px; height: 30px; stroke: var(--teal); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -154,3 +154,14 @@ body.lp-lock { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .lp-track, .lp-live i { animation: none; } .lp-btn, .lp-tile { transition: none; } html { scroll-behavior: auto; } }
 
 .lp-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+.lp-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: clamp(24px, 4vw, 40px); max-width: 820px; }
+.lp-price { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+.lp-price-main { border-color: var(--accent); }
+.lp-price h3 { font-size: 1.1rem; font-weight: 700; }
+.lp-amount { font-family: var(--font-display); font-size: 2rem; font-weight: 800; margin: 6px 0 12px; }
+.lp-amount small { font-size: .9rem; font-weight: 500; color: var(--muted); }
+.lp-price ul { margin: 0; padding-left: 1.1em; color: var(--muted); line-height: 1.8; }
+.lp-fine a { color: var(--teal); }
+@media (max-width: 700px) { .lp-price-grid { grid-template-columns: minmax(0, 1fr); } }
+.lp-price-grid + .lp-fine { margin-top: 18px; }
