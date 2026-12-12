@@ -1,0 +1,7 @@
+.legal { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.65; }
+.legal h1 { font-family: var(--font-display); margin: .3em 0; }
+.legal h2 { font-size: 1.1rem; margin: 1.6em 0 .4em; color: var(--accent); }
+.legal a { color: var(--teal); }
+.legal ul { padding-left: 1.2em; }
+.legal hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0 1em; }
+.legal-nav { font-size: .9rem; color: var(--muted); }
