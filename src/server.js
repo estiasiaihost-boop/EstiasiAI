@@ -21,6 +21,7 @@ import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } f
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addReadDay, learningStreak } from './streak.js';
+import { weeklyReport } from './weekly.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
 
@@ -248,6 +249,18 @@ export function createApp({
         const r = parseMultiLanguage(body.text, body.book);
         stories = [...r.stories.en, ...r.stories.si, ...r.stories.ta]; errors = r.errors;
       } else ({ stories, errors } = parseStories(body.text, body.lang, body.book));
+      if (body.dryRun) { // look before saving: what was read, and anything that looks wrong
+        const have = new Set((await needDb().listStories()).map((x) => x.id));
+        const preview = stories.map((x) => {
+          const lines = x.story.filter(Boolean).length; const warnings = [];
+          if (lines < 15) warnings.push('Very short story');
+          if (x.title.length > 100) warnings.push('Title is very long');
+          if (have.has(x.id)) warnings.push('Already saved: this will replace it');
+          return { lang: x.lang, n: x.n, title: x.title, lines, warnings };
+        });
+        if (body.lang === 'auto' && stories.length && stories.length !== 3) errors.push(`Expected 3 languages but found ${stories.length}.`);
+        return send(res, 200, { ok: stories.length > 0, preview, errors });
+      }
       for (const s of stories) await needDb().upsertStory(s);
       return send(res, stories.length ? 200 : 400, { ok: stories.length > 0, added: stories.map((s) => (body.lang === 'auto' ? `${s.lang.toUpperCase()}: ${s.title}` : s.title)), errors });
     }],
@@ -418,6 +431,45 @@ export function createApp({
       const today = resolveToday(body.today, now());
       await database.saveUser(user.uid, { readDays: addReadDay((await database.getUser(user.uid))?.readDays, today) });
       return send(res, 200, { ok: true });
+    }],
+
+    ['GET', '/api/weekly', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(query(req).get('today'), now());
+      const [tasks, attempts, doc] = await Promise.all([database.listTasks(user.uid, addDays(today, -13), today), database.listAttempts(user.uid), database.getUser(user.uid)]);
+      return send(res, 200, { ok: true, ...weeklyReport({ tasks, attempts, readDays: doc?.readDays }, today) });
+    }],
+
+    // Saved (favourite) stories. We keep only the title and language; the text is looked up again when listing.
+    ['GET', '/api/saved', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      if (!subscriptionStatus(await database.getUser(user.uid), now()).access) return send(res, 402, { ok: false, error: 'subscription_required' });
+      const saved = (await database.getUser(user.uid))?.saved || [];
+      const out = [];
+      for (const lang of ['en', 'si', 'ta']) {
+        const mine = saved.filter((x) => x.lang === lang);
+        if (!mine.length) continue;
+        const rows = (await withStories(database, IDEAS[lang], lang)).flatMap((g) => g.i.map(([title, body, , book]) => ({ title, body, book })));
+        for (const x of mine) { const r = rows.find((y) => y.title === x.title); if (r) out.push({ lang, title: r.title, body: r.body, book: r.book }); }
+      }
+      return send(res, 200, { ok: true, saved: out, keys: saved.map((x) => `${x.lang}|${x.title}`) });
+    }],
+    ['POST', '/api/saved', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      if (!subscriptionStatus(await database.getUser(user.uid), now()).access) return send(res, 402, { ok: false, error: 'subscription_required' });
+      const lang = Object.hasOwn(IDEAS, body.lang) ? body.lang : null;
+      const title = typeof body.title === 'string' ? body.title.slice(0, 200) : '';
+      if (!lang || !title) return send(res, 400, { ok: false, error: 'bad_story' });
+      const exists = (await withStories(database, IDEAS[lang], lang)).some((g) => g.i.some((r) => r[0] === title));
+      if (!exists) return send(res, 404, { ok: false, error: 'not_found' });
+      const doc = await database.getUser(user.uid);
+      const rest = (doc?.saved || []).filter((x) => !(x.lang === lang && x.title === title));
+      const saved = body.on === false ? rest : [...rest, { lang, title }].slice(-100);
+      await database.saveUser(user.uid, { saved });
+      return send(res, 200, { ok: true, count: saved.length });
     }],
 
     ['GET', '/api/posts/my-feed', false, async ({ req, res }) => {
