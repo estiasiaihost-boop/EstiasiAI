@@ -1,14 +1,14 @@
 :root {
   /* Estiasi look: dark teal + amber (same tokens as the landing page) */
   color-scheme: dark;
-  --bg: #0a1214;
-  --card: #111c1f; --surface: #111c1f; --surface-2: #18282c; --soft: #18282c;
-  --ink: #e8f1ef; --fg: #e8f1ef;
-  --muted: #93aaa8;
-  --line: #25393e;
+  --bg: #0d1117;
+  --card: #161b22; --surface: #161b22; --surface-2: #21262d; --soft: #21262d;
+  --ink: #e6edf3; --fg: #e6edf3;
+  --muted: #8b949e;
+  --line: #30363d;
   --accent: #ffb84d; --gold: #ffb84d;
-  --accent-ink: #0a1214; --on-accent: #0a1214;
-  --teal: #4fe3c8;
+  --accent-ink: #0d1117; --on-accent: #0d1117;
+  --teal: #58a6ff;
   --good: #4fe3c8; --warn: #ffb84d; --bad: #ff8b7e;
   --good-bg: #0f2a27; --warn-bg: #2b2210; --bad-bg: #3a1c19;
   --sleep: #6b7bd6; --fixed: #e0a33a; --family: #e0708f; --ess: #8fa3b8; --rest: #5fb89a; --free: #ffb84d;
