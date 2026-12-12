@@ -313,7 +313,7 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .ld-iris { fill: var(--accent); }
 .ld-pupil { fill: var(--fg); }
 .ld-lash { stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; opacity: 0; animation: ld-lash 2s ease-in-out infinite; }
-.ld-eye { transform-box: fill-box; transform-origin: 50% 100%; animation: ld-blink 2s ease-in-out infinite; }
+.ld-eye { animation: none; }
 .ld-svg { animation: ld-spin-hint 2s ease-in-out infinite; }
 @keyframes ld-blink { 0%, 38%, 72%, 100% { transform: scaleY(1); } 55% { transform: scaleY(.06); } }
 @keyframes ld-lash { 0%, 38%, 72%, 100% { opacity: 0; } 55% { opacity: 1; } }
@@ -373,9 +373,14 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .boot .ld-svg { width: 96px; height: 96px; }
 
 /* loading: just the blinking eye in the middle of the page (no box, no text) */
-.card:has(> .ld:only-child) { background: none; border: 0; box-shadow: none; }
+.card:has(> .ld:only-child), .pp-card:has(> .ld:only-child) { background: none; border: 0; box-shadow: none; }
 .ld { min-height: 60vh; justify-content: center; }
 .ld .ld-text { display: none; }
 
 /* the lid comes down from the top and goes back up; no lash line */
 .ld-lash { display: none; }
+
+/* normal blink: the upper lid comes down to the lower lid and goes back up (the iris is clipped by the same shape) */
+.ld-shape { animation: ld-lid 2.6s ease-in-out infinite; d: path("M6 32Q32 10 58 32Q32 54 6 32Z"); }
+@keyframes ld-lid { 0%, 42%, 66%, 100% { d: path("M6 32Q32 10 58 32Q32 54 6 32Z"); } 54% { d: path("M6 32Q32 54 58 32Q32 54 6 32Z"); } }
+@media (prefers-reduced-motion: reduce) { .ld-shape { animation: none; } }
