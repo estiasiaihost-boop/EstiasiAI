@@ -384,3 +384,26 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 .ld-shape { animation: ld-lid 2.6s ease-in-out infinite; d: path("M6 32Q32 10 58 32Q32 54 6 32Z"); }
 @keyframes ld-lid { 0%, 42%, 66%, 100% { d: path("M6 32Q32 10 58 32Q32 54 6 32Z"); } 54% { d: path("M6 32Q32 54 58 32Q32 54 6 32Z"); } }
 @media (prefers-reduced-motion: reduce) { .ld-shape { animation: none; } }
+
+/* subscription page */
+.sub-status h2 { margin: 6px 0; font-size: 26px; }
+.sub-detail { margin: 0; color: var(--muted); }
+.sub-active { border-color: var(--accent); }
+.sub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sub-col h3 { margin: 0 0 6px; }
+.sub-col ul { margin: 12px 0 16px; padding-left: 20px; display: grid; gap: 6px; }
+.sub-price { font-size: 30px; font-weight: 800; margin: 4px 0; }
+.sub-main { border-color: var(--accent); }
+.sub-pay { width: 100%; }
+.sub-fine a { color: var(--accent); }
+@media (max-width: 700px) { .sub-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.sub-teacher { display: grid; gap: 14px; }
+.sub-teacher h2 { margin: 6px 0 0; }
+.sub-packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.sub-credits { font-weight: 700; color: var(--accent); }
+.sub-form { display: grid; gap: 12px; }
+.sub-form label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.sub-form input, .sub-form select, .sub-form textarea { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.sub-mine { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+@media (max-width: 700px) { .sub-packs { grid-template-columns: minmax(0, 1fr); } }
