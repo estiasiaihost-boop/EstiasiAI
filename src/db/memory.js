@@ -98,6 +98,7 @@ export function createMemoryDb() {
     async listStories() { return [...stories.values()].map(copy); },
     async deleteStory(id) { return stories.delete(id); },
     async listPosts() { return posts.map(copy); },
+    async removePost(id) { const i = posts.findIndex((p) => p.id === id); if (i < 0) return false; posts.splice(i, 1); return true; },
     async insertPost(post) { n += 1; const row = { id: `p${n}`, ...post }; posts.push(row); return { ...row }; },
   };
 }
