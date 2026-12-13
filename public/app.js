@@ -6,6 +6,7 @@ import { renderAnalyze } from './subject-analyze.js';
 import { renderIdeas } from './ideas.js';
 import { renderSubscription } from './subscription.js';
 import { renderDashboard } from './dashboard.js';
+import { renderTimetable } from './timetable.js';
 import { renderPapers } from './papers.js';
 import { renderWelcome } from './welcome.js';
 import { startQuiz, stopQuiz } from './quiz.js';
@@ -94,6 +95,7 @@ async function route(user) {
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
     if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
     if (view === 'plan') { leaveTab = renderSubscription(app, { session, paid: payFlag }); payFlag = ''; return; }
+    if (view === 'timetable') { leaveTab = renderTimetable(app, { session, config }); return; }
     if (view === 'ideas') { leaveTab = renderIdeas(app, { session }); return; }
     if (view === 'analyze') { renderAnalyze(app, { session, subjects, go }); return; }
     if (view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
@@ -112,7 +114,7 @@ async function route(user) {
     const group = (key, label, ic, view) => h('div', { class: 'side-group' },
       h('button', { type: 'button', class: 'side-item head', 'aria-expanded': String(open[key]), onclick: () => { open[key] = !open[key]; drawMenu(); } }, h('span', { class: 'side-icon' }, icon(ic)), label, h('span', { class: 'chev' }, open[key] ? '\u25be' : '\u25b8')),
       open[key] ? h('div', { class: 'side-sub' }, subjects.map((sub) => item(sub, view, sub))) : null);
-    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, 'analyze'), item('Task', 'task', undefined, 'task'), item('Post', 'post', undefined, 'post'), item('Stories', 'ideas', undefined, 'stories'), item('Subscription', 'plan', undefined, 'plan'),
+    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, 'analyze'), item('Task', 'task', undefined, 'task'), item('Timetable', 'timetable', undefined, 'clock'), item('Post', 'post', undefined, 'post'), item('Stories', 'ideas', undefined, 'stories'), item('Subscription', 'plan', undefined, 'plan'),
       group('pp', 'Past Paper', 'paper', 'pp'), group('lesson', 'Lesson', 'lesson', 'lesson'));
   }
   const showShell = () => { document.body.classList.add('has-side'); menuBtn.hidden = false; drawMenu(); if (payFlag) go('plan'); else go('pp', subjects[0]); };
