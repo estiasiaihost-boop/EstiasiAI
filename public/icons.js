@@ -3,6 +3,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const PATHS = {
   analyze: ['M3 3v18h18', 'M7 15l4-4 3 3 6-7'],
   task: ['M4 5h16v14H4z', 'M8 12.5l3 3 5-6'],
+  clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v5l3 2'],
   post: ['M4 10v4h3l8 4V6L7 10z', 'M18 9a4 4 0 0 1 0 6'],
   stories: ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M9 9h6M9 13h6'],
   paper: ['M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M9 12h6M9 16h6'],
