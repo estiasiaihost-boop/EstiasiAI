@@ -2,6 +2,7 @@
 import { DOMAINS, SITUATIONS } from './constants.js';
 import { clean, err } from './validate.js';
 import { isIsoDate } from './tasks.js';
+import { STREAMS } from './streams.js';
 
 const httpUrl = (s) => {
   if (typeof s !== 'string' || !s.trim()) return '';
@@ -46,12 +47,14 @@ export function postsForUser(posts, user, today, limit = 10) {
   const country = String(user?.profile?.country || '').toLowerCase();
   const situation = user?.profile?.situation || '';
   const domain = user?.goal?.domain || '';
+  const mine = Object.hasOwn(STREAMS, user?.stream) ? STREAMS[user.stream] : []; // the subjects this student studies
   return posts
     .filter((p) => p.active !== false)
     .filter((p) => (!p.startsAt || p.startsAt <= today) && (!p.endsAt || p.endsAt >= today))
     .filter((p) => !p.target?.countries?.length || p.target.countries.includes(country))
     .filter((p) => !p.target?.situations?.length || p.target.situations.includes(situation))
     .filter((p) => !p.target?.domains?.length || p.target.domains.includes(domain))
+    .filter((p) => !p.subject || mine.includes(p.subject)) // a teacher post only goes to students of that subject
     .slice(0, limit)
-    .map(({ id, title, description, sponsorName, contactLink }) => ({ id, title, description, sponsorName, contactLink }));
+    .map(({ id, title, description, sponsorName, contactLink, subject }) => ({ id, title, description, sponsorName, contactLink, subject: subject || '' }));
 }
