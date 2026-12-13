@@ -18,6 +18,7 @@ import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDI
 import { postsForUser, validatePost } from './posts.js';
 import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPostRow, teacherStatus, validateTeacherPost } from './teacher.js';
 import { computeStats } from './stats.js';
+import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
@@ -422,6 +423,17 @@ export function createApp({
       return send(res, 200, { ok: true, today, tasks: tasks.map((t) => ({ ...t, status: effectiveStatus(t, today) })) });
     }],
 
+    // Today's timetable: the day's tasks laid on a clock (start times kept, the rest placed in free gaps).
+    ['GET', '/api/timetable', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const today = resolveToday(q.get('today'), now());
+      const date = isIsoDate(q.get('date')) ? q.get('date') : today;
+      const nowMin = date === today && isHHMM(q.get('now')) ? toMinutes(q.get('now')) : null;
+      const rows = (await needDb().listTasks(user.uid, date, date)).map((t) => ({ ...t, status: effectiveStatus(t, today) }));
+      return send(res, 200, { ok: true, date, today, ...buildTimetable(rows, { nowMin }) });
+    }],
+
     ['POST', '/api/tasks', true, async ({ req, res, body }) => {
       const user = await currentUser(req);
       const database = needDb();
@@ -439,7 +451,7 @@ export function createApp({
         category = category || guess.category;
         if (onGoal === undefined) onGoal = guess.onGoal;
       }
-      const task = await database.insertTask(user.uid, { title: v.value.title, date: v.value.date, minutes: v.value.minutes, category, onGoal, status: 'pending' });
+      const task = await database.insertTask(user.uid, { title: v.value.title, date: v.value.date, minutes: v.value.minutes, category, onGoal, status: 'pending', ...(v.value.start ? { start: v.value.start } : {}) });
       return send(res, 201, { ok: true, task });
     }],
 
