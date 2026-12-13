@@ -23,7 +23,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   await structured.createIndex({ uid: 1 });
 
   const oid = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null);
-  const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
+  const toTask = (d) => d && { id: String(d._id), title: d.title, date: d.date, minutes: d.minutes, start: typeof d.start === 'string' ? d.start : null, category: d.category, onGoal: typeof d.onGoal === 'boolean' ? d.onGoal : null, status: d.status };
   const toPost = (d) => { const { _id, ...rest } = d; return { id: String(_id), ...rest }; };
 
   return {
