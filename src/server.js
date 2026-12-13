@@ -16,6 +16,7 @@ import { lessonAnalysis, paperAnalysis, paperDetail, subjectAnalysis } from './a
 import { cleanTicks, markStructured, publicStructured, schemeOf, structuredAnalysis, validateStructuredImport } from './structured.js';
 import { applyProgress, lessonTable, progressEntries, SECONDS_PER_QUESTION, MEDIUMS, markMcq, publicQuestion, summarizeAttempts, validatePaperImport, validateSubmission } from './papers.js';
 import { postsForUser, validatePost } from './posts.js';
+import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPostRow, teacherStatus, validateTeacherPost } from './teacher.js';
 import { computeStats } from './stats.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
@@ -196,8 +197,9 @@ export function createApp({
       const user = await currentUser(req);
       const database = needDb();
       let doc = await database.getUser(user.uid);
-      if (!doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); }
-      return send(res, 200, { ok: true, uid: user.uid, ...subscriptionStatus(doc, now()) });
+      const peek = query(req).get('peek') === '1'; // the Subscription page only looks: the free days start at the first visit to Stories
+      if (!peek && !doc?.sub?.trialStart) { await database.saveUser(user.uid, { sub: { ...(doc?.sub || {}), trialStart: now().toISOString() } }); doc = await database.getUser(user.uid); }
+      return send(res, 200, { ok: true, uid: user.uid, ...subscriptionStatus(doc, now()), paidUntil: doc?.sub?.paidUntil || null, payments: Boolean(payhere) });
     }],
     ['GET', '/api/ideas', false, async ({ req, res }) => {
       const user = await currentUser(req);
@@ -225,6 +227,51 @@ export function createApp({
       const fields = checkoutFields({ merchantId: payhere.merchantId, secret: payhere.secret, uid: user.uid, name: doc?.profile?.name || user.name, email: user.email, publicUrl: payhere.publicUrl, now: now() });
       return send(res, 200, { ok: true, action: payhere.sandbox ? ENDPOINTS.sandbox : ENDPOINTS.live, fields });
     }],
+    // Teacher posts: buy a pack (one-off PayHere payment), then write posts that go to the students of one subject for 3 days.
+    ['GET', '/api/teacher', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const doc = await database.getUser(user.uid);
+      const today = new Date(now().getTime() + 5.5 * 3600000).toISOString().slice(0, 10);
+      const mine = (await database.listPosts()).filter((p) => p.teacherUid === user.uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 30)
+        .map((p) => ({ id: p.id, title: p.title, subject: p.subject, startsAt: p.startsAt, endsAt: p.endsAt, live: p.active !== false && p.endsAt >= today }));
+      return send(res, 200, { ok: true, packs: PACKS, postDays: POST_DAYS, subjects: TEACHER_SUBJECTS, name: doc?.profile?.name || user.name || '', ...teacherStatus(doc, now()), posts: mine, payments: Boolean(payhere) });
+    }],
+    ['POST', '/api/pay/pack', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      if (!payhere) return send(res, 503, { ok: false, error: 'payments_not_configured' });
+      if (typeof body.pack !== 'string' || !Object.hasOwn(PACKS, body.pack)) return send(res, 400, { ok: false, error: 'bad_pack' });
+      const doc = await needDb().getUser(user.uid);
+      const fields = checkoutFields({ merchantId: payhere.merchantId, secret: payhere.secret, uid: user.uid, name: doc?.profile?.name || user.name, email: user.email, publicUrl: payhere.publicUrl, now: now(), pack: body.pack });
+      return send(res, 200, { ok: true, action: payhere.sandbox ? ENDPOINTS.sandbox : ENDPOINTS.live, fields });
+    }],
+    ['POST', '/api/teacher/post', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const v = validateTeacherPost(body);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const doc = await database.getUser(user.uid);
+      const spent = spendCredit(doc, now());
+      if (!spent) return send(res, 402, { ok: false, error: 'no_posts_left' });
+      await database.saveUser(user.uid, { teacher: spent });
+      const post = await database.insertPost(teacherPostRow(v.value, user.uid, now()));
+      return send(res, 201, { ok: true, id: post.id, credits: spent.credits, endsAt: post.endsAt });
+    }],
+    // Owner tools: add posts to a teacher by hand (for example a bank payment), and take a post down.
+    ['POST', '/api/admin/teacher-credits', true, async ({ req, res, body }) => {
+      needSupport(req);
+      if (typeof body.uid !== 'string' || !body.uid || body.uid.length > 200 || typeof body.pack !== 'string' || !Object.hasOwn(PACKS, body.pack)) return send(res, 400, { ok: false, error: 'bad_request' });
+      const database = needDb();
+      const doc = await database.getUser(body.uid);
+      if (!doc) return send(res, 404, { ok: false, error: 'no_such_user' });
+      await database.saveUser(body.uid, { teacher: addCredits(doc, body.pack, now()) });
+      return send(res, 200, { ok: true, ...teacherStatus(await database.getUser(body.uid), now()) });
+    }],
+    ['POST', '/api/admin/teacher-posts/remove', true, async ({ req, res, body }) => {
+      needAdmin(req);
+      if (typeof body.id !== 'string' || !body.id) return send(res, 400, { ok: false, error: 'bad_id' });
+      return send(res, 200, { ok: await needDb().removePost(body.id) });
+    }],
     ['POST', '/api/pay/notify', true, async ({ res, body }) => {
       if (!payhere) return send(res, 503, { ok: false });
       const v = verifyNotify(body, payhere);
@@ -232,6 +279,11 @@ export function createApp({
       const database = needDb();
       const doc = await database.getUser(v.uid);
       if (!doc) return send(res, 404, { ok: false });
+      if (v.packId) { // a teacher bought a pack of posts
+        if (v.paymentId && doc.teacher?.lastPaymentId === v.paymentId) return send(res, 200, { ok: true, duplicate: true });
+        await database.saveUser(v.uid, { teacher: { ...addCredits(doc, v.packId, now()), lastPaymentId: v.paymentId } });
+        return send(res, 200, { ok: true });
+      }
       if (v.paymentId && doc.sub?.lastPaymentId === v.paymentId) return send(res, 200, { ok: true, duplicate: true });
       await database.saveUser(v.uid, { sub: { ...grantDays(doc, PAID_DAYS, now()), lastPaymentId: v.paymentId } });
       return send(res, 200, { ok: true });
