@@ -182,3 +182,28 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .alignbar { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .alignbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .goalchip.on { border-color: var(--accent); }
+
+/* ---- Timetable ---- */
+.tt-days { display: flex; gap: 8px; margin-top: 8px; }
+.tt-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.tt-summary > div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.tt-summary b { display: block; font-family: var(--font-mono); font-size: 18px; color: var(--teal); }
+.tt-summary small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.tt-line { list-style: none; margin: 8px 0 0; padding: 0; }
+.tt-item { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
+.tt-time { text-align: right; font-family: var(--font-mono); padding-top: 10px; }
+.tt-time b { display: block; font-size: 15px; }
+.tt-time small { color: var(--muted); font-size: 12px; }
+.tt-card { position: relative; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); min-width: 0; }
+.tt-item.now .tt-card { border-left-color: var(--teal); background: var(--warn-bg); }
+.tt-item.done .tt-card { border-left-color: var(--good); }
+.tt-item.done .ttitle { text-decoration: line-through; color: var(--muted); }
+.tt-item.missed .tt-card, .tt-item.clash .tt-card { border-left-color: var(--bad); }
+.tt-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.tt-cat { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.tt-flag { margin-left: 8px; font-size: 12px; color: var(--teal); }
+.tt-flag.bad { color: var(--bad); }
+.tt-flag.soft { color: var(--muted); }
+.tt-gap { margin: 10px 0 0 74px; padding: 4px 10px; font-size: 13px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+.tt-loose { margin-top: 16px; }
+@media (max-width: 520px) { .tt-item { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; } .tt-gap { margin-left: 60px; } .tt-summary { grid-template-columns: 1fr; } }
