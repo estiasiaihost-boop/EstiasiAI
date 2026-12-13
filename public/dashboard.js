@@ -127,7 +127,7 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
     postList.replaceChildren(...data.posts.map((p) => {
       const link = safeLink(p.contactLink);
       return h('li', { class: 'post' },
-        h('div', { class: 'phead' }, h('b', {}, p.title), h('span', { class: 'sponsor' }, p.sponsorName)),
+        h('div', { class: 'phead' }, h('b', {}, p.title), h('span', { class: 'sponsor' }, p.subject ? `${p.sponsorName} · ${p.subject}` : p.sponsorName)),
         h('p', {}, p.description),
         link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer sponsored' }, 'Contact sponsor') : null);
     }));
