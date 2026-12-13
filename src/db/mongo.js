@@ -134,6 +134,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     async listPosts() {
       return (await posts.find({}).limit(500).toArray()).map(toPost);
     },
+    async removePost(id) { const k = oid(id); return k ? (await posts.deleteOne({ _id: k })).deletedCount > 0 : false; },
     async insertPost(post) {
       const r = await posts.insertOne({ ...post });
       return { id: String(r.insertedId), ...post };
