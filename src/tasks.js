@@ -1,6 +1,7 @@
 // Daily tasks: validation, category guess (keyword fallback) and the "effective status" rule.
 import { TASK_CATEGORIES, TASK_LIMITS, TASK_STATUSES } from './constants.js';
 import { clean, daysBetween, err } from './validate.js';
+import { isHHMM } from './timetable.js';
 
 const KEYWORDS = [
   ['study', /\b(study|read|reading|revis\w*|homework|exam|lesson|learn\w*|course|past ?papers?|assignment|class|lecture|tuition|practice)\b/i],
@@ -18,17 +19,30 @@ export function keywordCategory(title) {
   return hit ? hit[0] : 'other';
 }
 
-/** AI first, then the keyword rules. The category can never leave TASK_CATEGORIES. */
-export async function categorizeTask(ai, title, log = () => {}) {
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'about', 'want', 'become', 'have', 'get', 'my', 'to', 'a', 'in', 'of']);
+const words = (s) => String(s || '').toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((w) => !STOP.has(w)) || [];
+
+/** Fallback guess when the AI is unavailable: the task and the goal share a meaningful word. */
+export function overlapsGoal(title, goal) {
+  const g = new Set(words(goal));
+  return words(title).some((w) => g.has(w));
+}
+
+/**
+ * AI first, then the keyword rules. Returns { category, onGoal }.
+ * category can never leave TASK_CATEGORIES. onGoal is null when the person has no goal saved.
+ */
+export async function categorizeTask(ai, title, goal, log = () => {}) {
+  const goalText = typeof goal === 'string' ? goal.trim().slice(0, 300) : '';
   if (ai?.categorize) {
     try {
-      const c = await ai.categorize({ title });
-      if (TASK_CATEGORIES.includes(c)) return c;
+      const c = await ai.categorize({ title, goal: goalText });
+      if (TASK_CATEGORIES.includes(c?.category)) return { category: c.category, onGoal: goalText ? c.onGoal === true : null };
     } catch (e) {
       log(`categorize fell back: ${e?.code || e?.name}`);
     }
   }
-  return keywordCategory(title);
+  return { category: keywordCategory(title), onGoal: goalText ? overlapsGoal(title, goalText) : null };
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,9 +87,18 @@ export function validateTaskInput(body, { today, partial = false }) {
       errors.push(err('minutes', `Time must be a whole number of minutes, ${TASK_LIMITS.minMinutes} to ${TASK_LIMITS.maxMinutes}.`));
     } else value.minutes = m;
   }
+  if ('start' in b && b.start !== undefined) {
+    if (b.start === '' || b.start === null) value.start = null; // clears the time
+    else if (!isHHMM(b.start)) errors.push(err('start', 'Start time must look like 18:30.'));
+    else value.start = b.start;
+  }
   if ('category' in b && b.category !== undefined && b.category !== '') {
     if (!TASK_CATEGORIES.includes(b.category)) errors.push(err('category', 'Unknown category.'));
     else value.category = b.category;
+  }
+  if ('onGoal' in b && b.onGoal !== undefined) {
+    if (typeof b.onGoal !== 'boolean') errors.push(err('onGoal', 'onGoal must be true or false.'));
+    else value.onGoal = b.onGoal;
   }
   if ('status' in b) {
     if (!TASK_STATUSES.includes(b.status)) errors.push(err('status', 'Unknown status.'));
