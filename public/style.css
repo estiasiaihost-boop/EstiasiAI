@@ -1,323 +1,619 @@
-:root {
-  /* Estiasi look: dark teal + amber (same tokens as the landing page) */
-  color-scheme: dark;
-  --bg: #0d1117;
-  --card: #161b22; --surface: #161b22; --surface-2: #21262d; --soft: #21262d;
-  --ink: #e6edf3; --fg: #e6edf3;
-  --muted: #8b949e;
-  --line: #30363d;
-  --accent: #ffb84d; --gold: #ffb84d;
-  --accent-ink: #0d1117; --on-accent: #0d1117;
-  --teal: #ffb84d;
-  --good: #4fe3c8; --warn: #ffb84d; --bad: #ff8b7e;
-  --good-bg: #0f2a27; --warn-bg: #2b2210; --bad-bg: #3a1c19;
-  --sleep: #6b7bd6; --fixed: #e0a33a; --family: #e0708f; --ess: #8fa3b8; --rest: #5fb89a; --free: #ffb84d;
-  --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif;
-  --font-body: 'Manrope', 'Noto Sans Sinhala', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font: 16px/1.5 var(--font-body);
-}
-.top { max-width: 640px; margin: 0 auto; padding: 20px 16px 8px; }
-.brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; color: var(--ink); }
-.brand small { font-family: var(--font-mono); font-weight: 500; font-size: 11px; color: var(--teal); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; letter-spacing: .08em; }
-.lp-logo { width: 28px; height: 28px; fill: none; }
-.lp-logo-ring { stroke: var(--accent); stroke-width: 2.4; }
-.lp-logo-hand { stroke: var(--fg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-h1, h2, h3 { font-family: var(--font-display); }
-button:hover:not(:disabled) { border-color: var(--teal); }
-button.primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.06); }
-.tagline { color: var(--muted); font-size: 14px; margin-top: 2px; }
-.progress { max-width: 640px; margin: 8px auto 0; padding: 0 16px; }
-.progress-bar { height: 6px; background: var(--accent); border-radius: 3px; width: 0; transition: width .25s; }
-.progress::before { content: ""; display: block; height: 6px; background: var(--line); border-radius: 3px; margin-bottom: -6px; }
-.progress-label { font-size: 13px; color: var(--muted); margin-top: 6px; }
-main { max-width: 640px; margin: 0 auto; padding: 8px 16px 48px; }
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 20px 18px;
-  margin-top: 12px;
-}
-h1, h2 { margin: 0 0 8px; line-height: 1.25; }
-h1 { font-size: 22px; }
-h2 { font-size: 18px; margin-top: 22px; }
-.badge-row { margin-top: 4px; }
-p { margin: 8px 0; }
-.muted { color: var(--muted); font-size: 14px; }
-label { display: block; font-weight: 600; margin: 14px 0 6px; }
-input[type=text], input[type=email], input[type=password], input[type=time], input[type=number], input[type=date], select, textarea {
-  width: 100%;
-  font: inherit;
-  color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-textarea { min-height: 84px; resize: vertical; }
-input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 1px;
-}
-.row { display: flex; gap: 10px; flex-wrap: wrap; }
-.row > * { flex: 1 1 140px; }
-.choices { display: grid; gap: 8px; margin-top: 6px; }
-.choice {
-  display: flex; align-items: center; gap: 10px;
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
-  font-weight: 500; margin: 0; cursor: pointer; background: var(--bg);
-}
-.choice input { margin: 0; width: 18px; height: 18px; accent-color: var(--accent); }
-.actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
-button {
-  font: inherit; font-weight: 600; cursor: pointer;
-  border-radius: 10px; padding: 11px 18px;
-  border: 1px solid var(--line); background: var(--card); color: var(--ink);
-}
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-button:disabled { opacity: .55; cursor: wait; }
-.error { background: var(--bad-bg); color: var(--bad); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 14px; }
-.error ul { margin: 4px 0 0; padding-left: 18px; }
-.notice { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 14px; }
-.badge {
-  display: inline-block; background: var(--bg); border: 1px solid var(--line);
-  border-radius: 999px; padding: 2px 10px; font-size: 13px; margin: 2px 4px 2px 0;
-}
-.fixed-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; background: var(--bg); }
-.days { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.day { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 500; font-size: 14px;
-  border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--card); }
-.day input { margin: 0; accent-color: var(--accent); }
-.summary dt { font-weight: 600; margin-top: 10px; }
-.summary dd { margin: 2px 0 0; color: var(--muted); }
-.status { border-radius: 12px; padding: 14px; margin-top: 10px; }
-.status.green { background: var(--good-bg); color: var(--good); }
-.status.yellow { background: var(--warn-bg); color: var(--warn); }
-.status.red { background: var(--bad-bg); color: var(--bad); }
-.status strong { display: block; font-size: 18px; }
-.stack { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin-top: 10px; }
-.stack div { height: 100%; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--muted); }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
-th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--muted); font-weight: 600; }
-.sr { position: absolute; left: -9999px; }
-@media (max-width: 420px) {
-  .card { padding: 16px 14px; }
-}
-
-/* ---- EstiasiAI shell and dashboard ---- */
-.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
-button.link { background: none; border: 0; padding: 4px 6px; color: var(--accent); font-weight: 600; text-decoration: underline; }
-button.google { width: 100%; margin-top: 8px; }
-.or { text-align: center; color: var(--muted); margin: 14px 0 0; font-size: 14px; }
-.top, .progress { max-width: 980px; }
-main { max-width: 980px; }
-main > .card:not(.dashcard) { max-width: 640px; margin-left: auto; margin-right: auto; }
-.dash, .graphs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 14px; align-items: start; }
-.dash > .wide, .graphs > .wide { grid-column: 1 / -1; }
-.dash .card, .graphs .card { max-width: none; margin-left: 0; margin-right: 0; }
-.rangebar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.rangebar h2 { margin: 18px 0 0; }
-.ranges { display: flex; gap: 6px; }
-button.mini { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
-button.mini.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-button.mini.good { color: var(--good); border-color: var(--good); }
-.tasks, .posts, .catbars, .counts { list-style: none; margin: 8px 0 0; padding: 0; }
-.task { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; background: var(--bg); }
-.task.done .ttitle { text-decoration: line-through; color: var(--muted); }
-.task.missed { border-color: var(--bad); }
-.tmain { display: flex; flex-direction: column; }
-.ttitle { font-weight: 600; word-break: break-word; }
-.tmeta { font-size: 13px; color: var(--muted); }
-.tactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-.catpick { width: auto; padding: 4px 8px; font-size: 13px; border-radius: 8px; }
-.clock { font-size: 44px; font-weight: 700; text-align: center; margin: 6px 0; font-variant-numeric: tabular-nums; }
-.center { justify-content: center; text-align: center; }
-.post { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; background: var(--bg); }
-.phead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.sponsor { font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
-.post a { color: var(--accent); font-weight: 600; }
-/* graphs */
-.chart-svg { width: 100%; height: auto; display: block; }
-.chart-svg .grid { stroke: var(--line); stroke-width: 1; }
-.chart-svg .axis { fill: var(--muted); font-size: 11px; }
-.bar-done, .sw.done { fill: var(--accent); background: var(--accent); }
-.bar-missed, .sw.missed { fill: var(--bad); background: var(--bad); opacity: .45; }
-.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
-.catbars li { display: grid; grid-template-columns: 74px 1fr 52px; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; }
-.cattrack { background: var(--line); border-radius: 6px; height: 12px; overflow: hidden; display: block; }
-.catfill { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
-.catmin { text-align: right; color: var(--muted); font-size: 13px; }
-.ringwrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.ring { width: 130px; height: 130px; }
-.ring-track { fill: none; stroke: var(--line); stroke-width: 12; }
-.ring-fill { fill: none; stroke: var(--good); stroke-width: 12; }
-.ring-text { fill: var(--ink); font-size: 24px; font-weight: 700; }
-.counts li { margin: 2px 0; color: var(--muted); }
-.counts b { color: var(--ink); }
-.streak-num b { font-size: 44px; line-height: 1; }
-.streak-num span { color: var(--muted); }
-.dots { display: flex; gap: 5px; margin-top: 10px; flex-wrap: wrap; }
-.dots i { width: 16px; height: 16px; border-radius: 4px; background: var(--line); display: inline-block; }
-.dots i.on { background: var(--good); }
-.dash > .graphs { grid-column: 1 / -1; }
-.card h2 { margin-top: 4px; }
-.chart-svg .axis { font-size: 12px; }
-.chart-svg { max-height: 260px; }
-
-/* goal alignment */
-.alignrow { display: grid; gap: 10px; }
-.alignnum b { font-size: 44px; line-height: 1; }
-.alignnum span { color: var(--muted); }
-.alignbar { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.alignbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
-.goalchip.on { border-color: var(--accent); }
-
-/* ---- Timetable ---- */
-.tt-days { display: flex; gap: 8px; margin-top: 8px; }
-.tt-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
-.tt-summary > div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-.tt-summary b { display: block; font-family: var(--font-mono); font-size: 18px; color: var(--teal); }
-.tt-summary small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.tt-line { list-style: none; margin: 8px 0 0; padding: 0; }
-.tt-item { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
-.tt-time { text-align: right; font-family: var(--font-mono); padding-top: 10px; }
-.tt-time b { display: block; font-size: 15px; }
-.tt-time small { color: var(--muted); font-size: 12px; }
-.tt-card { position: relative; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); min-width: 0; }
-.tt-item.now .tt-card { border-left-color: var(--teal); background: var(--warn-bg); }
-.tt-item.done .tt-card { border-left-color: var(--good); }
-.tt-item.done .ttitle { text-decoration: line-through; color: var(--muted); }
-.tt-item.missed .tt-card, .tt-item.clash .tt-card { border-left-color: var(--bad); }
-.tt-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.tt-cat { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
-.tt-flag { margin-left: 8px; font-size: 12px; color: var(--teal); }
-.tt-flag.bad { color: var(--bad); }
-.tt-flag.soft { color: var(--muted); }
-.tt-gap { margin: 10px 0 0 74px; padding: 4px 10px; font-size: 13px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
-.tt-loose { margin-top: 16px; }
-@media (max-width: 520px) { .tt-item { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; } .tt-gap { margin-left: 60px; } .tt-summary { grid-template-columns: 1fr; } }
-
-/* ---- Weekly timetable ---- */
-.wk-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
-.wk-choice { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: var(--bg); }
-.wk-choice b { font-size: 18px; }
-.wk-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.wk-bar .actions { margin: 0; }
-.wk-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-.wk { display: grid; grid-template-columns: 46px repeat(7, minmax(92px, 1fr)); min-width: 720px; }
-.wk-corner, .wk-head { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: center; font-weight: 700; font-size: 13px; z-index: 2; }
-.wk-head.today { color: var(--teal); }
-.wk-axis { position: relative; height: 576px; border-right: 1px solid var(--line); }
-.wk-axis span { position: absolute; right: 4px; transform: translateY(-50%); font: 11px var(--font-mono); color: var(--muted); }
-.wk-axis span:first-child { transform: none; }
-.wk-col { position: relative; height: 576px; border-right: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 23px, var(--line) 23px, var(--line) 24px); }
-.wk-col:last-child { border-right: 0; }
-.wk-col.today { background-color: rgba(255, 184, 77, .05); }
-.wk-b { position: absolute; left: 3px; right: 3px; border-radius: 8px; padding: 2px 6px; overflow: hidden; font-size: 12px; line-height: 1.25; border: 1px solid; }
-.wk-b b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-b small { display: block; color: var(--muted); font: 10px var(--font-mono); }
-.wk-b.sleep { background: rgba(107, 123, 214, .14); border-color: rgba(107, 123, 214, .35); color: var(--muted); }
-.wk-b.clash { outline: 2px solid var(--bad); }
-.wk-b.auto { border-style: dashed; }
-.wk-c0 { background: rgba(255, 184, 77, .22); border-color: #ffb84d; }
-.wk-c1 { background: rgba(79, 227, 200, .18); border-color: #4fe3c8; }
-.wk-c2 { background: rgba(224, 112, 143, .2); border-color: #e0708f; }
-.wk-c3 { background: rgba(107, 123, 214, .28); border-color: #8c9aee; }
-.wk-c4 { background: rgba(95, 184, 154, .2); border-color: #5fb89a; }
-.wk-c5 { background: rgba(143, 163, 184, .2); border-color: #8fa3b8; }
-.wk-sw { border: 1px solid; width: 14px; height: 14px; border-radius: 4px; display: inline-block; vertical-align: middle; margin-right: 6px; }
-.wk-sw.sleepsw { background: rgba(107, 123, 214, .14); border-color: rgba(107, 123, 214, .35); }
-.wk-sw.auto { border-style: dashed; }
-.wk-warn { margin: 10px 0 0; padding-left: 18px; color: var(--bad); font-size: 13px; }
-.wk-form { display: contents; }
-.wk-dayrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; max-width: 340px; }
-.wk-dayrow input { width: 150px; }
-.wk-days { margin-top: 8px; }
-.wk-day { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
-.wk-day h3 { margin: 0 0 6px; font-size: 15px; }
-.wk-evrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-.wk-evrow input[type=text] { flex: 1 1 180px; min-width: 0; }
-.wk-evrow input[type=time] { width: 150px; }
-.wk-evrow.auto input[type=text] { border-style: dashed; }
-.wk-start h2 { margin-top: 0; }
-.dash > .wk-form > .card, .wk-form > .card { max-width: none; }
-.dash > .wk-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 14px; align-items: start; }
-.wk-form > .wide, .wk-form > .actions { grid-column: 1 / -1; }
-
-/* ---- Timetable home (Today / Time, the day list, tips) ---- */
-.tt-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
-.tt-bigday { font-family: var(--font-display); font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 2px 0 4px; }
-.tt-bigtime { font: 700 clamp(30px, 5vw, 46px)/1.1 var(--font-mono); color: var(--teal); margin-top: 6px; }
-.tt-next { margin: 6px 0 0; color: var(--ink); }
-.tt-clockwrap { width: clamp(170px, 24vw, 230px); text-align: center; }
-.tt-hourglass { width: 100%; height: auto; max-height: 230px; display: block; }
-.hg-glass { fill: rgba(255, 255, 255, .04); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
-.hg-cap { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
-.hg-sand { fill: var(--teal); }
-.hg-stream { stroke: var(--teal); stroke-width: 2; stroke-dasharray: 3 4; animation: hg-fall .8s linear infinite; }
-@keyframes hg-fall { to { stroke-dashoffset: -14; } }
-@media (prefers-reduced-motion: reduce) { .hg-stream { animation: none; } }
-.tt-hours { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 8px; }
-.tt-hours i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--muted); }
-.tt-hours i.on { background: var(--teal); border-color: var(--teal); }
-.tt-hours i.now { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(255, 184, 77, .35); }
-.tt-glasslabels { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--muted); margin-top: 6px; }
-.tt-glassnote { margin: 4px 0 0; font-size: 12px; }
-.tt-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 0 14px; align-items: start; }
-.tt-split .card { max-width: none; margin-left: 0; margin-right: 0; }
-.tt-dayname { margin: 0; font-size: 22px; }
-.tt-rows { list-style: none; margin: 10px 0 0; padding: 0; }
-.tt-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; background: var(--bg); }
-.tt-row.edge { border-style: dashed; color: var(--muted); grid-template-columns: 112px minmax(0, 1fr); padding: 6px 12px; }
-.tt-row.clash { border-color: var(--bad); }
-.tt-rtime { font: 13px var(--font-mono); color: var(--muted); }
-.tt-rtitle { font-weight: 600; overflow-wrap: anywhere; }
-.tt-row.done .tt-rtitle { text-decoration: line-through; color: var(--muted); }
-.tt-check { width: 22px; height: 22px; accent-color: var(--teal); cursor: pointer; }
-.tt-empty { list-style: none; margin-top: 8px; }
-.tt-tips ul { margin: 8px 0 0; padding-left: 18px; }
-.tt-tips li { margin-bottom: 10px; }
-.tt-tips h2 { margin-top: 0; }
-@media (max-width: 720px) { .tt-split { grid-template-columns: 1fr; } .tt-hero { grid-template-columns: minmax(0, 1fr) 150px; } .tt-clockwrap { width: 150px; } .tt-row { grid-template-columns: 92px minmax(0, 1fr) auto; } .tt-row.edge { grid-template-columns: 92px minmax(0, 1fr); } }
-.tt-days { flex-wrap: wrap; }
-.dash > .wide, .tt-split > * { min-width: 0; }
-
-/* ---- Calendar ---- */
-.tt-remind { margin: 6px 0 10px; padding: 10px 12px; border-left: 3px solid var(--teal); background: var(--warn-bg); border-radius: 8px; color: var(--ink); }
-.cal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cal-title { margin: 0; font-size: 20px; }
-.cal-nav { display: flex; gap: 6px; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-.cal-h { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0; }
-.cal-d { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; padding: 4px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; font: inherit; }
-.cal-d b { font-size: 15px; }
-.cal-d small { font: 10px var(--font-mono); color: var(--muted); }
-.cal-d.off { opacity: .4; }
-.cal-d.planned { border-style: dashed; border-color: var(--muted); }
-.cal-d.full { background: var(--good-bg); border-color: var(--good); }
-.cal-d.partial { background: var(--warn-bg); border-color: var(--warn); }
-.cal-d.missed { background: var(--bad-bg); border-color: var(--bad); }
-.cal-d.today b { color: var(--teal); text-decoration: underline; }
-.cal-d.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
-.cal-legend { margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-.cal-sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); vertical-align: middle; margin-right: 6px; }
-.cal-sw.full { background: var(--good-bg); border-color: var(--good); }
-.cal-sw.partial { background: var(--warn-bg); border-color: var(--warn); }
-.cal-sw.missed { background: var(--bad-bg); border-color: var(--bad); }
-.cal-sw.planned { border-style: dashed; border-color: var(--muted); }
-.cal-extra h2 { margin: 0 0 4px; font-size: 18px; }
-.cal-trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
-.task.done .ttitle { text-decoration: line-through; color: var(--muted); }
-.cal-add { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; gap: 8px; margin-top: 10px; }
-@media (max-width: 720px) { .cal-d { min-height: 46px; } .cal-add { grid-template-columns: minmax(0, 1fr) 70px auto; } }
+// Sinhala translations. Key = English sentence the app shows; {} = a value the app fills in.
+export const DICT = {
+"Stories": "කතා",
+"Analyze": "විශ්ලේෂණය",
+"Task": "කාර්යයන්",
+"Post": "පළ කිරීම්",
+"Past Paper": "පෙර විභාග ප්‍රශ්න පත්‍ර",
+"Lesson": "පාඩම්",
+"Log out": "ඉවත් වන්න",
+"Loading...": "පූරණය වෙමින්...",
+"Menu": "මෙනුව",
+"Language": "භාෂාව",
+"Practice past papers. Know your weak lessons.": "පෙර විභාග ප්‍රශ්න පත්‍ර පුහුණු වන්න. ඔබේ දුර්වල පාඩම් හඳුනාගන්න.",
+"Biology": "ජීව විද්‍යාව",
+"Physics": "භෞතික විද්‍යාව",
+"Chemistry": "රසායන විද්‍යාව",
+"Combined Maths": "සංයුක්ත ගණිතය",
+"SFT": "තාක්ෂණවේදය සඳහා විද්‍යාව (SFT)",
+"ET": "ඉංජිනේරු තාක්ෂණවේදය (ET)",
+"ICT": "තොරතුරු හා සන්නිවේදන තාක්ෂණය (ICT)",
+"Accounting": "ගිණුම්කරණය",
+"Business Studies": "ව්‍යාපාර අධ්‍යයනය",
+"Economics": "ආර්ථික විද්‍යාව",
+"English": "ඉංග්‍රීසි",
+"Sinhala": "සිංහල",
+"Tamil": "දෙමළ",
+"Medium": "මාධ්‍යය",
+"Bio": "ජීව විද්‍යා",
+"Maths": "ගණිත",
+"Technology": "තාක්ෂණ",
+"Commerce": "වාණිජ",
+"Biology, Physics, Chemistry": "ජීව විද්‍යාව, භෞතික විද්‍යාව, රසායන විද්‍යාව",
+"Combined Maths, Physics, Chemistry": "සංයුක්ත ගණිතය, භෞතික විද්‍යාව, රසායන විද්‍යාව",
+"SFT, ET, ICT": "SFT, ET, ICT",
+"Accounting, Business Studies, Economics": "ගිණුම්කරණය, ව්‍යාපාර අධ්‍යයනය, ආර්ථික විද්‍යාව",
+"Welcome, {}!": "{}, ආයුබෝවන්!",
+"Welcome!": "ආයුබෝවන්!",
+"Which A/L stream are you in? We will set up your three subjects.": "ඔබ A/L කුමන විෂය ධාරාවේද? අපි ඔබේ විෂයන් තුන සකස් කරන්නෙමු.",
+"Could not save your stream. Please try again.": "ඔබේ විෂය ධාරාව සුරැකීමට නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"Could not load your account.": "ඔබේ ගිණුම පූරණය කළ නොහැකි විය.",
+"Could not reach the server.": "සේවාදායකයට සම්බන්ධ විය නොහැකි විය.",
+"Could not load the login service. Check your connection and reload.": "පිවිසුම් සේවාව පූරණය කළ නොහැකි විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කර නැවත පූරණය කරන්න.",
+"Wrong email or password.": "ඊමේල් හෝ මුරපදය වැරදියි.",
+"This email already has an account. Try logging in.": "මෙම ඊමේල් ලිපිනයට දැනටමත් ගිණුමක් ඇත. පිවිසීමට උත්සාහ කරන්න.",
+"Please use a password with at least 6 characters.": "අවම වශයෙන් අකුරු 6ක මුරපදයක් භාවිත කරන්න.",
+"That email does not look right.": "ඊමේල් ලිපිනය නිවැරදි නැති බව පෙනේ.",
+"Please enter your email and password.": "ඔබේ ඊමේල් සහ මුරපදය ඇතුළත් කරන්න.",
+"Too many attempts. Please wait a bit and try again.": "උත්සාහ ගණන වැඩියි. මදක් රැඳී සිට නැවත උත්සාහ කරන්න.",
+"Could not reach the login service. Check your connection.": "පිවිසුම් සේවාවට සම්බන්ධ විය නොහැකි විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කරන්න.",
+"The Google window was closed before finishing.": "Google කවුළුව අවසන් වීමට පෙර වසා දමන ලදී.",
+"Your browser blocked the Google window. Allow pop-ups and try again.": "ඔබේ බ්‍රවුසරය Google කවුළුව අවහිර කළා. Pop-ups ඉඩ දී නැවත උත්සාහ කරන්න.",
+"Could not reach the server. Check your connection and try again.": "සේවාදායකයට සම්බන්ධ විය නොහැකි විය. සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+"Please log in again.": "කරුණාකර නැවත පිවිසෙන්න.",
+"Too many requests. Please wait a few minutes and try again.": "ඉල්ලීම් ගණන වැඩියි. විනාඩි කිහිපයක් රැඳී සිට නැවත උත්සාහ කරන්න.",
+"This feature is not set up on the server yet.": "මෙම විශේෂාංගය සේවාදායකයේ තවමත් සකස් කර නැත.",
+"Something went wrong. Please try again.": "යම් දෝෂයක් සිදු විය. නැවත උත්සාහ කරන්න.",
+"That paper was not found.": "එම ප්‍රශ්න පත්‍රය සොයාගත නොහැකි විය.",
+"PAST PAPERS": "පෙර විභාග ප්‍රශ්න පත්‍ර",
+"LESSON BY LESSON": "පාඩමෙන් පාඩම",
+"Papers done": "සම්පූර්ණ කළ පත්‍ර",
+"Average done": "සාමාන්‍ය සම්පූර්ණ කිරීම",
+"Hours worked": "වැඩ කළ පැය",
+"Work on:": "අවධානය යොමු කරන්න:",
+"Loading papers...": "ප්‍රශ්න පත්‍ර පූරණය වෙමින්...",
+"Loading lessons...": "පාඩම් පූරණය වෙමින්...",
+"All correct": "සියල්ල නිවැරදියි",
+"{} questions": "ප්‍රශ්න {}ක්",
+"Paper II": "II පත්‍රය",
+"Paper II soon": "II පත්‍රය ඉක්මනින්",
+"MCQ soon": "MCQ ඉක්මනින්",
+"Mark": "ලකුණු",
+"Done": "සම්පූර්ණ",
+"No {} papers have been added yet.": "{} ප්‍රශ්න පත්‍ර තවමත් එක් කර නැත.",
+"No {} questions have been added yet.": "{} ප්‍රශ්න තවමත් එක් කර නැත.",
+"Lessons": "පාඩම්",
+"Questions correct": "නිවැරදි ප්‍රශ්න",
+"Correct": "නිවැරදි",
+"Questions": "ප්‍රශ්න",
+"Full quiz": "සම්පූර්ණ ප්‍රශ්නාවලිය",
+"Wrong quiz ({})": "වැරදි ප්‍රශ්න ({})",
+"Wrong quiz": "වැරදි ප්‍රශ්න",
+"No wrong answers yet": "තවම වැරදි පිළිතුරු නැත",
+"{} · {} (wrong quiz)": "{} · {} (වැරදි ප්‍රශ්න)",
+"One Gen Z can make the future.": "එක් Gen Z තරුණයෙකුට අනාගතය හැදිය හැක.",
+"Understand the universe, one law at a time.": "විශ්වය තේරුම් ගන්න, නීතියෙන් නීතියට.",
+"Everything is made of something. Learn what.": "සෑම දෙයක්ම යමකින් සෑදී ඇත. ඒ මොනවාදැයි ඉගෙන ගන්න.",
+"Maths is the universal language.": "ගණිතය විශ්ව භාෂාවයි.",
+"Build things that work.": "වැඩ කරන දේවල් නිර්මාණය කරන්න.",
+"Power the future.": "අනාගතයට බලය දෙන්න.",
+"Think in logic. Build in code.": "තර්කයෙන් සිතන්න. කේතයෙන් නිර්මාණය කරන්න.",
+"Every number tells a story.": "සෑම සංඛ්‍යාවක්ම කතාවක් කියයි.",
+"Great businesses start with great students.": "විශිෂ්ට ව්‍යාපාර ආරම්භ වන්නේ විශිෂ්ට සිසුන්ගෙනි.",
+"Understand how the world chooses.": "ලෝකය තෝරා ගන්නා ආකාරය තේරුම් ගන්න.",
+"Small steps every day.": "සෑම දිනකම කුඩා පියවරවල්.",
+"Starting soon": "ඉක්මනින් ආරම්භ වේ",
+"Getting your questions...": "ඔබේ ප්‍රශ්න ලබා ගනිමින්...",
+"There are no questions here.": "මෙහි ප්‍රශ්න නැත.",
+"{} · MCQ": "{} · MCQ",
+"{} · retry": "{} · නැවත උත්සාහය",
+"Get ready": "සූදානම් වන්න",
+"Skip": "මඟ හරින්න",
+"Cancel": "අවලංගු කරන්න",
+"Question navigator": "ප්‍රශ්න සංචාලකය",
+"Answered {} of {}": "{}න් {}ක් පිළිතුරු දී ඇත",
+"Question {} of {} · {}": "ප්‍රශ්නය {}/{} · {}",
+"Question {} of {}": "ප්‍රශ්නය {}/{}",
+"Question {}, answered": "ප්‍රශ්නය {}, පිළිතුරු දී ඇත",
+"Question {}": "ප්‍රශ්නය {}",
+"✓ Already correct": "✓ කලින් නිවැරදිව පිළිතුරු දී ඇත",
+"Question picture": "ප්‍රශ්නයේ රූපය",
+"Answer shown": "පිළිතුර පෙන්වා ඇත",
+"See answer": "පිළිතුර බලන්න",
+"Finish paper": "ප්‍රශ්න පත්‍රය අවසන් කරන්න",
+"Next →": "ඊළඟ →",
+"← Previous": "← කලින්",
+"{} question not answered yet. Finish anyway?": "ප්‍රශ්න {}ක් තවම පිළිතුරු දී නැත. කෙසේ වෙතත් අවසන් කරන්නද?",
+"{} questions not answered yet. Finish anyway?": "ප්‍රශ්න {}ක් තවම පිළිතුරු දී නැත. කෙසේ වෙතත් අවසන් කරන්නද?",
+"Yes, finish": "ඔව්, අවසන් කරන්න",
+"Keep going": "ඉදිරියට යන්න",
+"Leave this paper? Your answers will be lost.": "මෙම ප්‍රශ්න පත්‍රයෙන් ඉවත් වෙනවාද? ඔබේ පිළිතුරු නැති වේ.",
+"Leave": "ඉවත් වන්න",
+"Stay": "රැඳී සිටින්න",
+"← Leave": "← ඉවත් වන්න",
+"✗ {} is not the right answer.": "✗ {} නිවැරදි පිළිතුර නොවේ.",
+"✓ Correct answer: {}.": "✓ නිවැරදි පිළිතුර: {}.",
+"✓ Accepted answers: {}.": "✓ පිළිගත් පිළිතුරු: {}.",
+"Paper completed": "ප්‍රශ්න පත්‍රය අවසන්",
+"Wrong": "වැරදි",
+"Not answered": "පිළිතුරු නැත",
+"Time": "කාලය",
+"Time ({} extra)": "කාලය (අමතර {})",
+"Start with {}: {}% this time.": "{} සමඟ ආරම්භ කරන්න: මෙවර {}%.",
+"Perfect score. Try another paper!": "සම්පූර්ණ ලකුණු! තවත් ප්‍රශ්න පත්‍රයක් උත්සාහ කරන්න!",
+"Lesson performance": "පාඩම් අනුව කාර්යසාධනය",
+"Retry {} incorrect question": "වැරදි ප්‍රශ්න {}ක් නැවත උත්සාහ කරන්න",
+"Retry {} incorrect questions": "වැරදි ප්‍රශ්න {}ක් නැවත උත්සාහ කරන්න",
+"Nothing to retry": "නැවත උත්සාහ කිරීමට කිසිවක් නැත",
+"Review all answers": "සියලු පිළිතුරු සමාලෝචනය",
+"Back to lessons": "පාඩම් වෙත ආපසු",
+"Back to papers": "ප්‍රශ්න පත්‍ර වෙත ආපසු",
+"Answer review": "පිළිතුරු සමාලෝචනය",
+"← Results": "← ප්‍රතිඵල",
+"All ({})": "සියල්ල ({})",
+"Wrong or blank ({})": "වැරදි හෝ හිස් ({})",
+"your answer": "ඔබේ පිළිතුර",
+"SELECT A SUBJECT TO VIEW YOUR PERFORMANCE": "ඔබේ කාර්යසාධනය බැලීමට විෂයක් තෝරන්න",
+"Score, weak lessons and progress": "ලකුණු, දුර්වල පාඩම් සහ ප්‍රගතිය",
+"Overall numbers and daily tasks": "සමස්ත සංඛ්‍යාලේඛන සහ දෛනික කාර්යයන්",
+"Overall and timetable": "සමස්ත සහ කාලසටහන",
+"← Subjects": "← විෂයන්",
+"ANALYSIS PERIOD": "විශ්ලේෂණ කාලය",
+"PRACTICE TYPE": "පුහුණු වර්ගය",
+"7 days": "දින 7",
+"30 days": "දින 30",
+"All time": "සියලු කාලය",
+"All practice": "සියලු පුහුණුව",
+"Past papers": "පෙර ප්‍රශ්න පත්‍ර",
+"Your academic performance": "ඔබේ අධ්‍යයන කාර්යසාධනය",
+"Could not load your numbers. Please try again.": "ඔබේ සංඛ්‍යා පූරණය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"Could not load this paper. Please try again.": "මෙම ප්‍රශ්න පත්‍රය පූරණය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"No numbers yet": "තවම සංඛ්‍යා නැත",
+"Do your first {} quiz and this page will show your score, weak lessons and mistakes.": "ඔබේ පළමු {} ප්‍රශ්නාවලිය කරන්න, මෙම පිටුවේ ඔබේ ලකුණු, දුර්වල පාඩම් සහ වැරදි පෙන්වනු ඇත.",
+"Start a past paper": "පෙර ප්‍රශ්න පත්‍රයක් අරඹන්න",
+"Practise a lesson": "පාඩමක් පුහුණු වන්න",
+"OVERVIEW": "සමස්ත දළ විශ්ලේෂණය",
+"average paper score": "සාමාන්‍ය ප්‍රශ්න පත්‍ර ලකුණු",
+"▲ {}% vs the period before": "▲ කලින් කාලයට වඩා {}%",
+"▼ {}% vs the period before": "▼ කලින් කාලයට වඩා {}%",
+"papers completed ({} attempts)": "සම්පූර්ණ කළ ප්‍රශ්න පත්‍ර (උත්සාහ {})",
+"papers completed ({} attempt)": "සම්පූර්ණ කළ ප්‍රශ්න පත්‍ර (උත්සාහ {})",
+"questions mastered ({} of attempted)": "ප්‍රගුණ කළ ප්‍රශ්න (උත්සාහ කළ ඒවායින් {})",
+"study time": "අධ්‍යයන කාලය",
+"All {} questions: {} in total, {} done, {} right, {} wrong, {} still to do. Answers in this period: {} given, {} right ({} average).": "සියලු {} ප්‍රශ්න: මුළු {}ක්, {}ක් සම්පූර්ණ, {}ක් නිවැරදි, {}ක් වැරදි, {}ක් තව කළ යුතුයි. මෙම කාලයේ පිළිතුරු: {}ක් දී ඇත, {}ක් නිවැරදි (සාමාන්‍ය {}).",
+"Study advisor": "අධ්‍යයන උපදේශකයා",
+"Nothing urgent. Keep practising to keep your lessons strong.": "හදිසි දෙයක් නැත. ඔබේ පාඩම් ශක්තිමත්ව තබා ගැනීමට පුහුණුව දිගටම කරන්න.",
+"Do your first {} quiz to start your numbers.": "ඔබේ සංඛ්‍යා ආරම්භ කිරීමට පළමු {} ප්‍රශ්නාවලිය කරන්න.",
+"{} is your weakest lesson ({}% right). Practise {} questions and review your {} wrong answers.": "{} ඔබේ දුර්වලම පාඩමයි ({}% නිවැරදි). ප්‍රශ්න {}ක් පුහුණු වී ඔබේ වැරදි පිළිතුරු {} සමාලෝචනය කරන්න.",
+"{} is your weakest lesson ({}% right). Practise {} questions and review your {} wrong answer.": "{} ඔබේ දුර්වලම පාඩමයි ({}% නිවැරදි). ප්‍රශ්න {}ක් පුහුණු වී ඔබේ වැරදි පිළිතුර {} සමාලෝචනය කරන්න.",
+"{} questions you got wrong more than once. Try them again today.": "ඔබ එක් වරකට වඩා වැරදි කළ ප්‍රශ්න {}ක් ඇත. අද නැවත උත්සාහ කරන්න.",
+"{} question you got wrong more than once. Try them again today.": "ඔබ එක් වරකට වඩා වැරදි කළ ප්‍රශ්න {}ක් ඇත. අද නැවත උත්සාහ කරන්න.",
+"You have {} wrong questions to fix. Use the Wrong quiz in a lesson.": "ඔබට නිවැරදි කළ යුතු වැරදි ප්‍රශ්න {}ක් ඇත. පාඩමක 'වැරදි ප්‍රශ්න' ප්‍රශ්නාවලිය භාවිත කරන්න.",
+"You have {} wrong question to fix. Use the Wrong quiz in a lesson.": "ඔබට නිවැරදි කළ යුතු වැරදි ප්‍රශ්න {}ක් ඇත. පාඩමක 'වැරදි ප්‍රශ්න' ප්‍රශ්නාවලිය භාවිත කරන්න.",
+"You have not started {} lessons yet, for example {}.": "ඔබ තවම පාඩම් {}ක් ආරම්භ කර නැත, උදාහරණයක් ලෙස {}.",
+"You have not started {} lesson yet, for example {}.": "ඔබ තවම පාඩම් {}ක් ආරම්භ කර නැත, උදාහරණයක් ලෙස {}.",
+"Your paper average went down {}% compared with the period before. Revisit the lessons marked Weak.": "ඔබේ ප්‍රශ්න පත්‍ර සාමාන්‍යය කලින් කාලයට වඩා {}%ක් අඩු විය. 'දුර්වල' ලෙස සලකුණු කළ පාඩම් නැවත බලන්න.",
+"Practise": "පුහුණු වන්න",
+"Open papers": "ප්‍රශ්න පත්‍ර විවෘත කරන්න",
+"Score progress": "ලකුණු ප්‍රගතිය",
+"Sit a full past paper in this period and your scores will show here.": "මෙම කාලයේ සම්පූර්ණ පෙර ප්‍රශ්න පත්‍රයක් කළ විට ඔබේ ලකුණු මෙහි පෙන්වයි.",
+"▲ {}% from your first to your latest paper in this period": "▲ මෙම කාලයේ ඔබේ පළමු සිට අලුත්ම ප්‍රශ්න පත්‍රය දක්වා {}%",
+"▼ {}% from your first to your latest paper in this period": "▼ මෙම කාලයේ ඔබේ පළමු සිට අලුත්ම ප්‍රශ්න පත්‍රය දක්වා {}%",
+"Weakest lesson": "දුර්වලම පාඩම",
+"Answer at least 3 questions in a lesson and your weakest lesson will show here.": "පාඩමක ප්‍රශ්න අවම වශයෙන් 3කට පිළිතුරු දුන් විට ඔබේ දුර්වලම පාඩම මෙහි පෙන්වයි.",
+"Accuracy {}% ({} right out of {} answered)": "නිරවද්‍යතාව {}% (පිළිතුරු දුන් {}න් {}ක් නිවැරදි)",
+"Practise this lesson →": "මෙම පාඩම පුහුණු වන්න →",
+"Your mistake report": "ඔබේ වැරදි වාර්තාව",
+"wrong more than once": "එක් වරකට වඩා වැරදුණු",
+"wrong before, now right": "කලින් වැරදි, දැන් නිවැරදි",
+"wrong, still to fix": "වැරදි, තවම නිවැරදි කළ යුතු",
+"not yet mastered": "තවම ප්‍රගුණ කර නැත",
+"Most wrong answers by lesson:": "පාඩම් අනුව වැඩිම වැරදි පිළිතුරු:",
+"Mistake numbers cover all your practice in this subject, not only the period you picked.": "වැරදි සංඛ්‍යා ඔබ තෝරාගත් කාලය පමණක් නොව, මෙම විෂයේ ඔබේ සියලු පුහුණුව ආවරණය කරයි.",
+"Bar and colour show your average (right out of answered). Weakest first.": "තීරුව සහ වර්ණය ඔබේ සාමාන්‍යය (පිළිතුරු දුන් ඒවායින් නිවැරදි ප්‍රමාණය) පෙන්වයි. දුර්වලම මුලින්.",
+"Colour meaning": "වර්ණවල අර්ථය",
+"0-20% Very weak": "0-20% ඉතා දුර්වල",
+"21-40% Weak": "21-40% දුර්වල",
+"41-60% Average": "41-60% සාමාන්‍ය",
+"61-80% Good": "61-80% හොඳ",
+"81-100% Strong": "81-100% ශක්තිමත්",
+"No practice": "පුහුණුවක් නැත",
+"Very weak": "ඉතා දුර්වල",
+"Weak": "දුර්වල",
+"Average": "සාමාන්‍ය",
+"Good": "හොඳ",
+"Strong": "ශක්තිමත්",
+"Not started": "ආරම්භ කර නැත",
+"Total": "මුළු",
+"Right": "නිවැරදි",
+"To do": "කළ යුතු",
+"Average {}%: {} right out of {} answered. {} of {} questions still to do.": "සාමාන්‍ය {}%: පිළිතුරු දුන් {}න් {}ක් නිවැරදි. ප්‍රශ්න {}න් {}ක් තව කළ යුතුයි.",
+"Tap a paper to see everything about it.": "ප්‍රශ්න පත්‍රයක් ස්පර්ශ කර එහි සියලු විස්තර බලන්න.",
+"Not attempted as a full paper": "සම්පූර්ණ ප්‍රශ්න පත්‍රයක් ලෙස උත්සාහ කර නැත",
+"Last {}%": "අවසන් {}%",
+"{} attempts, best {}%, average {}%": "උත්සාහ {}ක්, හොඳම {}%, සාමාන්‍ය {}%",
+"{} attempt, best {}%, average {}%": "උත්සාහ {}ක්, හොඳම {}%, සාමාන්‍ය {}%",
+"{} attempts": "උත්සාහ {}ක්",
+"{} attempt": "උත්සාහ {}ක්",
+"View analysis →": "විශ්ලේෂණය බලන්න →",
+"Paper analysis": "ප්‍රශ්න පත්‍ර විශ්ලේෂණය",
+"SUMMARY": "සාරාංශය",
+"questions in paper": "ප්‍රශ්න පත්‍රයේ ප්‍රශ්න",
+"done": "සම්පූර්ණ",
+"right": "නිවැරදි",
+"wrong": "වැරදි",
+"still to do": "තව කළ යුතු",
+"Done {}% of the paper correctly ({} of {}). {} attempts. About {}s per question.": "ප්‍රශ්න පත්‍රයෙන් {}%ක් නිවැරදිව සම්පූර්ණ කර ඇත ({}න් {}). උත්සාහ {}ක්. ප්‍රශ්නයකට සාමාන්‍යයෙන් තත්පර {}ක්.",
+"Done {}% of the paper correctly ({} of {}). {} attempt. About {}s per question.": "ප්‍රශ්න පත්‍රයෙන් {}%ක් නිවැරදිව සම්පූර්ණ කර ඇත ({}න් {}). උත්සාහ {}ක්. ප්‍රශ්නයකට සාමාන්‍යයෙන් තත්පර {}ක්.",
+"Done {}% of the paper correctly ({} of {}). {} attempts.": "ප්‍රශ්න පත්‍රයෙන් {}%ක් නිවැරදිව සම්පූර්ණ කර ඇත ({}න් {}). උත්සාහ {}ක්.",
+"Done {}% of the paper correctly ({} of {}). {} attempt.": "ප්‍රශ්න පත්‍රයෙන් {}%ක් නිවැරදිව සම්පූර්ණ කර ඇත ({}න් {}). උත්සාහ {}ක්.",
+"Marks": "ලකුණු",
+"LAST FULL PAPER": "අවසන් සම්පූර්ණ ප්‍රශ්න පත්‍රය",
+"BEST": "හොඳම",
+"AVERAGE": "සාමාන්‍ය",
+"Sit this paper as a full paper and your marks will show here.": "මෙම ප්‍රශ්න පත්‍රය සම්පූර්ණයෙන් කළ විට ඔබේ ලකුණු මෙහි පෙන්වයි.",
+"Every attempt": "සෑම උත්සාහයක්ම",
+"No attempts yet.": "තවම උත්සාහ නැත.",
+"Full paper": "සම්පූර්ණ ප්‍රශ්න පත්‍රය",
+"Retry": "නැවත උත්සාහය",
+"Lesson quiz": "පාඩම් ප්‍රශ්නාවලිය",
+"{}/{} right, {}": "{}/{} නිවැරදි, {}",
+"{}/{} right": "{}/{} නිවැරදි",
+"Lessons in this paper": "මෙම ප්‍රශ්න පත්‍රයේ පාඩම්",
+"Questions still wrong": "තවමත් වැරදි ප්‍රශ්න",
+"Nothing wrong right now.": "දැනට වැරදි දෙයක් නැත.",
+"missed {} times": "{} වතාවක් වැරදුණි",
+"missed {} time": "{} වතාවක් වැරදුණි",
+"Calendar": "දින දර්ශනය",
+"Study calendar": "අධ්‍යයන දින දර්ශනය",
+"day streak": "දින අඛණ්ඩව",
+"longest streak": "දිගුම අඛණ්ඩ දින",
+"days practised": "පුහුණු වූ දින",
+"Each day is coloured by your average that day (right out of answered).": "සෑම දිනයක්ම එදින ඔබේ සාමාන්‍යයෙන් (පිළිතුරු දුන් ඒවායින් නිවැරදි) වර්ණ ගැන්වේ.",
+"Questions per week (last 4 weeks, oldest first): {}": "සතියකට ප්‍රශ්න (අවසන් සති 4, පැරණිම මුලින්): {}",
+"Previous month": "පසුගිය මාසය",
+"Next month": "ඊළඟ මාසය",
+"Tap a day to see its numbers.": "දිනයක් ස්පර්ශ කර එහි සංඛ්‍යා බලන්න.",
+"{}: {} questions answered, {} right ({}% average).": "{}: ප්‍රශ්න {}ක් පිළිතුරු දුන්නා, {}ක් නිවැරදි (සාමාන්‍ය {}%).",
+"{}: {} question answered, {} right ({}% average).": "{}: ප්‍රශ්න {}ක් පිළිතුරු දුන්නා, {}ක් නිවැරදි (සාමාන්‍ය {}%).",
+"{}: no practice.": "{}: පුහුණුවක් නැත.",
+"{}: {} questions, {} right": "{}: ප්‍රශ්න {}, නිවැරදි {}",
+"Mo": "සඳු",
+"Tu": "අඟ",
+"We": "බදා",
+"Th": "බ්‍රහ",
+"Fr": "සිකු",
+"Sa": "සෙන",
+"Su": "ඉරි",
+"January {}": "ජනවාරි {}",
+"February {}": "පෙබරවාරි {}",
+"March {}": "මාර්තු {}",
+"April {}": "අප්‍රේල් {}",
+"May {}": "මැයි {}",
+"June {}": "ජූනි {}",
+"July {}": "ජූලි {}",
+"August {}": "අගෝස්තු {}",
+"September {}": "සැප්තැම්බර් {}",
+"October {}": "ඔක්තෝබර් {}",
+"November {}": "නොවැම්බර් {}",
+"December {}": "දෙසැම්බර් {}",
+"Small steps every day beat big plans you never start.": "සෑම දිනකම කුඩා පියවරවල්, ඔබ කිසිදා ආරම්භ නොකරන විශාල සැලසුම්වලට වඩා ජයගනී.",
+"You do not need to be perfect. You need to be consistent.": "ඔබ පරිපූර්ණ විය යුතු නැත. ඔබ අඛණ්ඩව සිටිය යුතුය.",
+"Every question you get wrong today is one you will get right in the exam.": "අද ඔබ වරදින සෑම ප්‍රශ්නයක්ම විභාගයේදී නිවැරදි කරගන්නා එකකි.",
+"Calm mind, clear answers. Breathe, then begin.": "සන්සුන් මනස, පැහැදිලි පිළිතුරු. හුස්ම ගන්න, ඉන්පසු ආරම්භ කරන්න.",
+"The paper cannot read your nerves. Only your answers.": "ප්‍රශ්න පත්‍රයට ඔබේ කම්පනය කියවිය නොහැක. ඔබේ පිළිතුරු පමණක් කියවයි.",
+"Hard work is quiet. Results are loud.": "වෙහෙස නිහඬයි. ප්‍රතිඵල හඬනඟයි.",
+"One question at a time. That is how every paper is finished.": "එක් වරකට එක් ප්‍රශ්නයක්. සෑම ප්‍රශ්න පත්‍රයක්ම අවසන් වන්නේ එලෙසයි.",
+"Mistakes are not the opposite of learning. They are the proof of it.": "වැරදි ඉගෙනීමට විරුද්ධ නොවේ. ඒවා ඉගෙනීමේ සාක්ෂියයි.",
+"Your future self is already thankful for this hour.": "ඔබේ අනාගත ඔබ දැනටමත් මේ පැයට ස්තුතිවන්ත වේ.",
+"Focus on the next answer, not the whole paper.": "සම්පූර්ණ ප්‍රශ්න පත්‍රය නොව, ඊළඟ පිළිතුර ගැන අවධානය යොමු කරන්න.",
+"Discipline is choosing what you want most over what you want now.": "විනය යනු දැන් ඔබට අවශ්‍ය දේට වඩා ඔබට වැඩියෙන්ම අවශ්‍ය දේ තෝරා ගැනීමයි.",
+"Start where you are. Use what you have. Do what you can.": "ඔබ සිටින තැනින් ආරම්භ කරන්න. ඔබ සතු දේ භාවිත කරන්න. ඔබට හැකි දේ කරන්න.",
+"If it feels hard, you are growing.": "එය අමාරු යැයි හැඟෙනවා නම්, ඔබ වර්ධනය වෙමින් සිටී.",
+"Read carefully. Think slowly. Answer confidently.": "ප්‍රවේශමෙන් කියවන්න. සෙමින් සිතන්න. විශ්වාසයෙන් පිළිතුරු දෙන්න.",
+"Progress is made by the students who keep showing up.": "ප්‍රගතිය ලබන්නේ දිගටම පැමිණෙන සිසුන්ය.",
+"Do not count the days. Make the days count.": "දින ගණන් නොකරන්න. දින අර්ථවත් කරන්න.",
+"Trust the hours you have put in.": "ඔබ දැමූ පැය කෙරෙහි විශ්වාස කරන්න.",
+"A weak lesson is just a lesson you have not practised enough yet.": "දුර්වල පාඩමක් යනු ඔබ තවම ප්‍රමාණවත් ලෙස පුහුණු නොවූ පාඩමක් පමණි.",
+"Today is practice. The exam is just practice that counts.": "අද පුහුණුවයි. විභාගය ගණන් ගන්නා පුහුණුව පමණි.",
+"You are closer than you were yesterday.": "ඔබ ඊයේට වඩා ළඟයි.",
+"Stay patient. Great marks are built, not found.": "ඉවසිලිවන්ත වන්න. විශිෂ්ට ලකුණු සොයා ගන්නේ නැත, ගොඩනඟයි.",
+"Every expert was once a beginner who refused to quit.": "සෑම විශේෂඥයෙක්ම වරක් අත් නොහැරීමට ප්‍රතික්ෂේප කළ ආරම්භකයෙකි.",
+"Eliminate what is wrong, and what is left is right.": "වැරදි දේ ඉවත් කරන්න, ඉතිරි වන්නේ නිවැරදි දෙයයි.",
+"The best time to improve is the next question.": "දියුණු වීමට හොඳම වේලාව ඊළඟ ප්‍රශ්නයයි.",
+"A few quick details so we can understand your situation.": "ඔබේ තත්ත්වය තේරුම් ගැනීමට කෙටි විස්තර කිහිපයක්.",
+"A little more about your goal": "ඔබේ ඉලක්කය ගැන තව ටිකක්",
+"Add task": "කාර්යයක් එක් කරන්න",
+"Animated analog clock showing your local time": "ඔබේ දේශීය වේලාව පෙන්වන සජීවී analog ඔරලෝසුව",
+"Answer {} different questions to open it. You have done {} so far, {} to go.": "මෙය විවෘත කිරීමට වෙනස් ප්‍රශ්න {}කට පිළිතුරු දෙන්න. ඔබ මෙතෙක් {}ක් කර ඇත, තව {}ක් ඉතිරියි.",
+"Answer {} more questions and we will show how you compare.": "තව ප්‍රශ්න {}කට පිළිතුරු දෙන්න, ඔබ අනෙක් අයට සාපේක්ෂව කොහොමදැයි අපි පෙන්වන්නෙමු.",
+"Any goal is fine. Our AI will work out what kind of goal it is.": "ඕනෑම ඉලක්කයක් කමක් නැහැ. එය කුමන වර්ගයේ ඉලක්කයක්දැයි අපේ AI සොයාගනීවි.",
+"Any {} of these count.": "මේවායින් ඕනෑම {}ක් ගණන් ගනී.",
+"April": "අප්‍රේල්",
+"Area": "ක්ෂේත්‍රය",
+"At half the focus, the same hours score ": "අඩක් අවධානයෙන් නම්, එම පැය ගණනටම ලැබෙන ලකුණු ",
+"At least 6 characters": "අවම වශයෙන් අකුරු 6ක්",
+"August": "අගෝස්තු",
+"Back": "ආපසු",
+"Back to the paper": "ප්‍රශ්න පත්‍රයට ආපසු",
+"Build a habit": "පුරුද්දක් ගොඩනඟන්න",
+"Business": "ව්‍යාපාර",
+"Can you tell us a bit more?": "තව ටිකක් කියන්න පුළුවන්ද?",
+"Career": "වෘත්තිය",
+"Category for {}": "{} සඳහා කාණ්ඩය",
+"Chart of success score against hours of focused study": "අවධානයෙන් කළ පාඩම් පැය ගණනට එරෙහිව සාර්ථකත්ව ලකුණු පෙන්වන ප්‍රස්තාරය",
+"Close": "වසන්න",
+"Community": "සමාජය",
+"Completion": "සම්පූර්ණ කිරීම",
+"Consistency": "අඛණ්ඩතාව",
+"Continue": "ඉදිරියට",
+"Continue with Google": "Google සමඟ ඉදිරියට යන්න",
+"Could not delete the task.": "කාර්යය මකා දැමිය නොහැකි විය.",
+"Could not load your graphs.": "ඔබේ ප්‍රස්තාර පූරණය කළ නොහැකි විය.",
+"Could not load your tasks.": "ඔබේ කාර්යයන් පූරණය කළ නොහැකි විය.",
+"Could not prepare your questions. Try again.": "ඔබේ ප්‍රශ්න සකස් කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"Could not read that goal. Try again.": "ඒ ඉලක්කය තේරුම් ගත නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"Could not read that. Try again.": "ඒක තේරුම් ගත නොහැකි විය. නැවත උත්සාහ කරන්න.",
+"Courage": "ධෛර්යය",
+"Create account": "ගිණුමක් සාදන්න",
+"Create your account": "ඔබේ ගිණුම සාදන්න",
+"Daily focus": "දෛනික අවධානය",
+"Daily habits": "දෛනික පුරුදු",
+"Date": "දිනය",
+"December": "දෙසැම්බර්",
+"Delete": "මකන්න",
+"Delete {}": "{} මකන්න",
+"Describe your goal in a few words.": "ඔබේ ඉලක්කය වචන කිහිපයකින් විස්තර කරන්න.",
+"Did we understand your goal?": "අපි ඔබේ ඉලක්කය හරියට තේරුම් ගත්තද?",
+"Discipline": "විනය",
+"Do a paper or quiz this week to see which subject needs more time.": "කුමන විෂයට වැඩි කාලයක් අවශ්‍යදැයි බැලීමට මේ සතියේ ප්‍රශ්න පත්‍රයක් හෝ quiz එකක් කරන්න.",
+"Do one thing today to keep it": "එය රැකගැනීමට අද එක දෙයක් කරන්න",
+"Do your first quiz to start your numbers.": "ඔබේ සංඛ්‍යා ආරම්භ කිරීමට පළමු quiz එක කරන්න.",
+"Does this task help your goal?": "මේ කාර්යය ඔබේ ඉලක්කයට උදව් වෙනවාද?",
+"Email": "ඊමේල්",
+"Enter a valid email address.": "වලංගු ඊමේල් ලිපිනයක් ඇතුළත් කරන්න.",
+"Essay": "රචනා",
+"Estiasi AI home": "Estiasi AI මුල් පිටුව",
+"February": "පෙබරවාරි",
+"Finish": "අවසන් කරන්න",
+"Fix these first": "මේවා මුලින්ම හදාගන්න",
+"Focus": "අවධානය",
+"Focus next on {}: {}% correct this week.": "ඊළඟට {} කෙරෙහි අවධානය යොමු කරන්න: මේ සතියේ නිවැරදි {}%ක්.",
+"For example: Become a software engineer, lose 5 kg, save for a house, score 7.0 in IELTS, pass my exams": "උදාහරණ: මෘදුකාංග ඉංජිනේරුවෙකු වෙනවා, කිලෝ 5ක් අඩු කරනවා, ගෙයක් සඳහා සල්ලි ඉතිරි කරනවා, IELTS වල 7.0 ගන්නවා, මගේ විභාග සමත් වෙනවා",
+"Goal": "ඉලක්කය",
+"Hours of focused study per day": "දිනකට අවධානයෙන් කළ පාඩම් පැය ගණන",
+"I finished, mark it": "මම ඉවර කළා, සලකුණු කරන්න",
+"January": "ජනවාරි",
+"July": "ජූලි",
+"June": "ජූනි",
+"Kind of goal": "ඉලක්කයේ වර්ගය",
+"Languages": "භාෂා",
+"Last 14 days": "පසුගිය දින 14",
+"Learn a skill": "කුසලතාවයක් ඉගෙන ගන්න",
+"Let me choose": "මම තෝරාගන්නම්",
+"Let's start with you": "ඔබෙන්ම පටන් ගමු",
+"Loading the paper...": "ප්‍රශ්න පත්‍රය පූරණය වෙමින්...",
+"Log in": "ඇතුල් වන්න",
+"Make something": "යමක් නිර්මාණය කරන්න",
+"March": "මාර්තු",
+"Mark it": "සලකුණු කරන්න",
+"May": "මැයි",
+"Mental wellbeing": "මානසික සුවය",
+"Missed": "මග හැරුණු",
+"Money": "මුදල්",
+"Name": "නම",
+"Next": "ඊළඟ",
+"No finished tasks yet": "තවම අවසන් කළ කාර්යයන් නැත",
+"No {} papers are uploaded yet.": "{} ප්‍රශ්න පත්‍ර තවම උඩුගත කර නැත.",
+"No {} structured or essay papers have been added yet.": "{} ව්‍යුහගත හෝ රචනා ප්‍රශ්න පත්‍ර තවම එක් කර නැත.",
+"None of these, let me choose": "මේවායින් එකක්වත් නොවේ, මම තෝරාගන්නම්",
+"Not done yet": "තවම කර නැත",
+"Not enough data": "ප්‍රමාණවත් දත්ත නැත",
+"Not my goal": "මගේ ඉලක්කය නොවේ",
+"Not started yet": "තවම පටන් ගෙන නැත",
+"November": "නොවැම්බර්",
+"October": "ඔක්තෝබර්",
+"On my goal": "මගේ ඉලක්කය සඳහා",
+"One quick question": "කෙටි ප්‍රශ්නයක්",
+"Open": "විවෘත කරන්න",
+"Other": "වෙනත්",
+"Others: {}%": "අනෙක් අය: {}%",
+"Our vision": "අපේ දැක්ම",
+"Paper I (MCQ) and Paper II (Structured and Essay) from past years, in English and Sinhala.": "පසුගිය වසරවල I පත්‍රය (MCQ) සහ II පත්‍රය (ව්‍යුහගත සහ රචනා), ඉංග්‍රීසි සහ සිංහල භාෂාවෙන්.",
+"Paper II · {} structured, {} essay": "II පත්‍රය · ව්‍යුහගත {}, රචනා {}",
+"Paper type": "ප්‍රශ්න පත්‍ර වර්ගය",
+"Pass an exam": "විභාගයක් සමත් වන්න",
+"Password": "මුරපදය",
+"Patience": "ඉවසීම",
+"Pause": "විරාමය",
+"Personal development": "පෞද්ගලික සංවර්ධනය",
+"Plan your tasks, run a timer, keep your streak alive and see how every hour adds up.": "ඔබේ කාර්යයන් සැලසුම් කරන්න, timer එකක් දාන්න, ඔබේ streak එක තබාගන්න, සෑම පැයක්ම කොහොමද එකතු වෙන්නේ කියා බලන්න.",
+"Please check this is right.": "කරුණාකර මෙය නිවැරදිදැයි පරීක්ෂා කරන්න.",
+"Please choose one option.": "කරුණාකර විකල්පයක් තෝරන්න.",
+"Please choose what best describes you.": "ඔබව වඩාත්ම හොඳින් විස්තර කරන දේ තෝරන්න.",
+"Please choose your age group.": "ඔබේ වයස් කාණ්ඩය තෝරන්න.",
+"Please enter your country.": "ඔබේ රට ඇතුළත් කරන්න.",
+"Please enter your name.": "ඔබේ නම ඇතුළත් කරන්න.",
+"Please type a short answer.": "කෙටි පිළිතුරක් ටයිප් කරන්න.",
+"Preparing your questions...": "ඔබේ ප්‍රශ්න සකස් කරමින්...",
+"Preview first": "මුලින් පෙරදසුන බලන්න",
+"Previous": "කලින්",
+"Question {} · {} marks": "ප්‍රශ්නය {} · ලකුණු {}",
+"Questions per day, last 14 days: {} in total": "දිනකට ප්‍රශ්න, පසුගිය දින 14: මුළු ප්‍රශ්න {}ක්",
+"Reach a result": "ප්‍රතිඵලයක් ලබාගන්න",
+"Real past papers": "සැබෑ පෙර විභාග ප්‍රශ්න පත්‍ර",
+"Reset": "යළි සකසන්න",
+"Resilience": "ඔරොත්තු දීමේ හැකියාව",
+"Resume": "නැවත පටන් ගන්න",
+"Running my own business": "මගේම ව්‍යාපාරයක් කරගෙන යාම",
+"Save my mark": "මගේ ලකුණු සුරකින්න",
+"Saved: {} / {}. It is counted in your Analyze page.": "සුරැකිණි: {} / {}. එය ඔබේ විශ්ලේෂණ පිටුවේ ගණන් ගනී.",
+"School student": "පාසල් ශිෂ්‍යයා",
+"Score": "ලකුණු",
+"See which lessons lose you marks, week by week, and where the next hour should go.": "ඔබට ලකුණු අහිමි වන පාඩම් සතියෙන් සතියට බලන්න, ඊළඟ පැය කොතැනට යා යුතුදැයි දැනගන්න.",
+"Self marking": "ස්වයං ලකුණු දැමීම",
+"September": "සැප්තැම්බර්",
+"Sign up": "ලියාපදිංචි වන්න",
+"Sign up free": "නොමිලේ ලියාපදිංචි වන්න",
+"Something else": "වෙනත් දෙයක්",
+"Spiritual": "ආධ්‍යාත්මික",
+"Start": "ආරම්භ කරන්න",
+"Start tracking": "නිරීක්ෂණය ආරම්භ කරන්න",
+"Streak": "Streak",
+"Streak: {} · Longest: {}{}": "Streak: {} · දීර්ඝතම: {}{}",
+"Strongest: {} ({}%).": "ශක්තිමත්ම: {} ({}%).",
+"Structured Essay": "ව්‍යුහගත රචනා",
+"Structured and Essay": "ව්‍යුහගත සහ රචනා",
+"Structured and essay": "ව්‍යුහගත සහ රචනා",
+"Success equals focus times time squared": "සාර්ථකත්වය = අවධානය × කාලයේ වර්ගය",
+"Success. Open the Estiasi formula page": "සාර්ථකත්වය. Estiasi සූත්‍ර පිටුව විවෘත කරන්න",
+"Tasks completed per day": "දිනකට සම්පූර්ණ කළ කාර්යයන්",
+"Tasks completed per day: {} in the last {} days": "දිනකට සම්පූර්ණ කළ කාර්යයන්: පසුගිය දින {}ට {}ක්",
+"The Estiasi formula": "Estiasi සූත්‍රය",
+"This opens when {} students are practising ({} so far). Only averages are shown, never other students' names.": "ශිෂ්‍යයන් {}ක් පුහුණු වන විට මෙය විවෘත වේ (මෙතෙක් {}ක්). පෙන්වන්නේ සාමාන්‍ය අගයන් පමණි, අනෙක් ශිෂ්‍යයන්ගේ නම් කිසිවිටෙක නොපෙන්වයි.",
+"Time (minutes)": "කාලය (විනාඩි)",
+"Time by category": "කාණ්ඩ අනුව කාලය",
+"Timetable": "කාල සටහන",
+"Travel": "ගමන්",
+"Try the formula": "සූත්‍රය උත්සාහ කරන්න",
+"Under 18": "අවුරුදු 18ට අඩු",
+"Undo": "පෙරසේ කරන්න",
+"University or college student": "විශ්වවිද්‍යාල හෝ විද්‍යාල ශිෂ්‍යයා",
+"Use a password with at least 6 characters.": "අවම වශයෙන් අකුරු 6ක මුරපදයක් භාවිත කරන්න.",
+"We are not completely sure, so you decide.": "අපි සම්පූර්ණයෙන්ම විශ්වාස නැහැ, ඒ නිසා ඔබ තීරණය කරන්න.",
+"We will use your goal to show how much of your time goes towards it.": "ඔබේ කාලයෙන් කොපමණ ප්‍රමාණයක් ඒ සඳහා යනවාදැයි පෙන්වීමට අපි ඔබේ ඉලක්කය භාවිත කරන්නෙමු.",
+"Weak lesson report": "දුර්වල පාඩම් වාර්තාව",
+"Welcome back": "නැවත සාදරයෙන් පිළිගනිමු",
+"What best describes you?": "ඔබව වඩාත්ම හොඳින් විස්තර කරන්නේ කුමක්ද?",
+"What do you want to achieve?": "ඔබට ලබාගැනීමට අවශ්‍ය කුමක්ද?",
+"What is your goal?": "ඔබේ ඉලක්කය කුමක්ද?",
+"What kind of goal is this?": "මෙය කුමන වර්ගයේ ඉලක්කයක්ද?",
+"Which of these fits best?": "මේවායින් වඩාත්ම ගැළපෙන්නේ කුමක්ද?",
+"Working": "රැකියාව කරමින්",
+"Write your answers on paper, then tick the official marking scheme point by point. No typing.": "ඔබේ පිළිතුරු කඩදාසියක ලියා, නිල ලකුණු දීමේ පටිපාටිය ලක්ෂ්‍යයෙන් ලක්ෂ්‍යයට ටික් කරන්න. ටයිප් කිරීම අවශ්‍ය නැහැ.",
+"Yes, continue": "ඔව්, ඉදිරියට යන්න",
+"You": "ඔබ",
+"You and other students": "ඔබ සහ අනෙක් ශිෂ්‍යයන්",
+"You are ready": "ඔබ සූදානම්",
+"You can skip any question.": "ඔබට ඕනෑම ප්‍රශ්නයක් මග හැරිය හැක.",
+"Your age group": "ඔබේ වයස් කාණ්ඩය",
+"Your answers could not be saved to your account. Please log in again and retry.": "ඔබේ පිළිතුරු ඔබේ ගිණුමට සුරැකීමට නොහැකි විය. කරුණාකර නැවත ඇතුල් වී නැවත උත්සාහ කරන්න.",
+"Your country": "ඔබේ රට",
+"Your first name": "ඔබේ මුල් නම",
+"Your goal could mean a few different things.": "ඔබේ ඉලක්කයට විවිධ අරුත් කිහිපයක් තිබිය හැක.",
+"Your goal: {}": "ඔබේ ඉලක්කය: {}",
+"Your name": "ඔබේ නම",
+"Your name stays on this server and is never sent to the AI.": "ඔබේ නම රැඳෙන්නේ මෙම සේවාදායකයේ පමණි, එය කිසිවිටෙක AI වෙත යවන්නේ නැහැ.",
+"Your paper scores": "ඔබේ ප්‍රශ්න පත්‍ර ලකුණු",
+"Your totals": "ඔබේ මුළු එකතු",
+"Your week": "ඔබේ සතිය",
+"answers correct": "නිවැරදි පිළිතුරු",
+"days with stories": "කතා තිබූ දින",
+"focus time": "අවධාන කාලය",
+"papers / quizzes": "ප්‍රශ්න පත්‍ර / quiz",
+"tasks done": "සම්පූර්ණ කළ කාර්යයන්",
+"{} vs last week": "පසුගිය සතියට වඩා {}",
+"Today": "අද",
+"Tomorrow": "හෙට",
+"Add to timetable": "කාලසටහනට එක් කරන්න",
+"Start time (optional)": "ආරම්භ වේලාව (අවශ්‍ය නම්)",
+"Summary": "සාරාංශය",
+"Your day": "ඔබේ දවස",
+"Add a task": "කාර්යයක් එක් කරන්න",
+"No start time? We put it in the first free gap.": "ආරම්භ වේලාවක් නැද්ද? අපි ඉතිරි පළමු හිස් වේලාවට දානවා.",
+"Your tasks, in order, on the clock.": "ඔබේ කාර්යයන්, පිළිවෙලට, වේලාව අනුව.",
+"Free: {}": "හිස්: {}",
+"Auto time": "ස්වයංක්‍රීය වේලාව",
+"Overlaps another task": "තවත් කාර්යයක් සමඟ ගැටේ",
+"Time has passed": "වේලාව ගත වී ඇත",
+"No room left in the day": "දවසේ ඉඩ ඉතිරි නැත",
+"Nothing planned for today yet. Add your first task above.": "අදට තවම කිසිවක් සැලසුම් කර නැත. ඉහළින් පළමු කාර්යය එක් කරන්න.",
+"Nothing planned for tomorrow yet.": "හෙටට තවම කිසිවක් සැලසුම් කර නැත.",
+"nothing left": "ඉතිරි කිසිවක් නැත",
+"next: {}": "ඊළඟට: {}",
+"of {} planned": "සැලසුම් කළ {} න්",
+"My week": "මගේ සතිය",
+"Make": "හදන්න",
+"Generate": "ජනනය කරන්න",
+"Make new": "අලුතින් හදන්න",
+"Generate again": "නැවත ජනනය කරන්න",
+"Your week, in one picture": "ඔබේ සතිය, එක පින්තූරයක",
+"Make it yourself, or tell us what you want to do and we will place it for you.": "ඔබම හදන්න, නැත්නම් ඔබට කරන්න ඕන දේ කියන්න, අපි ඒවා තැන්වලට දාන්නම්.",
+"Type your wake-up time, sleep time and what you do each day.": "ඔබේ ඇහැරෙන වේලාව, නිදාගන්න වේලාව සහ දවස් වල කරන දේවල් ටයිප් කරන්න.",
+"Think for 5 minutes about your week. We build the timetable.": "මිනිත්තු 5ක් ඔබේ සතිය ගැන හිතන්න. කාලසටහන අපි හදන්නම්.",
+"Make your timetable": "ඔබේ කාලසටහන හදන්න",
+"Change your timetable": "ඔබේ කාලසටහන වෙනස් කරන්න",
+"Fill the four parts. You can change everything later.": "කොටස් හතර පුරවන්න. පසුව ඕනම දෙයක් වෙනස් කරන්න පුළුවන්.",
+"Edit any time, add or remove events, then save.": "ඕනම වෙලාවක සංස්කරණය කරන්න, දේවල් එකතු කරන්න හෝ අයින් කරන්න, ඉන්පසු සුරකින්න.",
+"1. Wake up time": "1. ඇහැරෙන වේලාව",
+"2. Sleep time": "2. නිදාගන්න වේලාව",
+"3. Weekdays": "3. සතියේ දවස්",
+"4. Weekend": "4. සති අන්තය",
+"Wake up time": "ඇහැරෙන වේලාව",
+"Sleep time": "නිදාගන්න වේලාව",
+"Weekdays": "සතියේ දවස්",
+"Weekend": "සති අන්තය",
+"All days": "සියලු දවස්",
+"Different on some days": "සමහර දවස් වල වෙනස්",
+"Hide days": "දවස් සඟවන්න",
+"Add more": "තව එකතු කරන්න",
+"Remove": "අයින් කරන්න",
+"to": "සිට",
+"Made for you": "ඔබට හදා දුන්නේ",
+"Save timetable": "කාලසටහන සුරකින්න",
+"Change": "වෙනස් කරන්න",
+"Your timetable is ready.": "ඔබේ කාලසටහන සූදානම්.",
+"Your timetable is saved.": "ඔබේ කාලසටහන සුරැකුවා.",
+"Step 1 of 3": "පියවර 1 / 3",
+"Step 2 of 3": "පියවර 2 / 3",
+"Step 3 of 3": "පියවර 3 / 3",
+"Think for 5 minutes: what do you want to do this week?": "මිනිත්තු 5ක් හිතන්න: මේ සතියේ ඔබට කරන්න ඕන මොනවාද?",
+"Studying, classes, sports, rest, anything. Write it in your own words (Sinhala, Tamil or English).": "ඉගෙනීම, පන්ති, ක්‍රීඩා, විවේකය, ඕනම දෙයක්. ඔබේම වචනවලින් ලියන්න (සිංහල, දෙමළ හෝ ඉංග්‍රීසි).",
+"Start 5 minutes": "මිනිත්තු 5 පටන් ගන්න",
+"Time is up. Write it down.": "වේලාව ඉවරයි. දැන් ලියන්න.",
+"Sleep and wake-up time": "නිදාගන්න සහ ඇහැරෙන වේලාව",
+"We never put work into your sleep.": "ඔබේ නින්දේ වේලාවට අපි වැඩ දාන්නේ නැහැ.",
+"Things that happen every week": "සෑම සතියකම වෙන දේවල්",
+"School, tuition classes, anything fixed. We plan around them.": "පාසල, tuition පන්ති, නියමිත ඕනම දෙයක්. ඒවා වටේ අපි සැලසුම් කරනවා.",
+"Generate timetable": "කාලසටහන ජනනය කරන්න",
+"Sleep": "නින්ද",
+"Your events": "ඔබේ දේවල්",
+"Made for you (dashed)": "ඔබට හදා දුන්නේ (කඩ ඉරි)",
+"From your weekly timetable": "ඔබේ සතිපතා කාලසටහනෙන්",
+"Monday": "සඳුදා",
+"Tuesday": "අඟහරුවාදා",
+"Wednesday": "බදාදා",
+"Thursday": "බ්‍රහස්පතින්දා",
+"Friday": "සිකුරාදා",
+"Saturday": "සෙනසුරාදා",
+"Sunday": "ඉරිදා",
+"Mon": "සඳු",
+"Tue": "අඟ",
+"Wed": "බදා",
+"Thu": "බ්‍රහ",
+"Fri": "සිකු",
+"Sat": "සෙන",
+"Sun": "ඉරි",
+"e.g. Chemistry class": "උදා: රසායන විද්‍යා පන්තිය",
+"Time table": "කාල සටහන",
+"More tips": "තවත් උපදෙස්",
+"Do yoga once or twice a week.": "සතියකට වතාවක් හෝ දෙකක් yoga කරන්න.",
+"Exercise 3 or 4 times a week.": "සතියකට 3-4 වතාවක් ව්‍යායාම කරන්න.",
+"1 day = 1%. Small steps every day add up.": "දවසක් = 1%. හැම දවසකම පොඩි පියවරවල් එකතු වෙනවා.",
+"Sleep 7 to 9 hours. A tired brain forgets.": "පැය 7-9ක් නිදාගන්න. වෙහෙසුණු මොළය අමතක කරනවා.",
+"Wake up": "ඇහැරෙන වේලාව",
+"Nothing planned for this day.": "මේ දවසට කිසිවක් සැලසුම් කර නැත.",
+"Nothing more planned today.": "අදට තව සැලසුම් කළ දෙයක් නැත.",
+"You can tick things only on the day itself.": "ටික් කරන්න පුළුවන් ඒ දවසේදී පමණයි.",
+"Done today": "අද කළා",
+"{} done": "{} කළා",
+"Now: {}, until {}": "දැන්: {}, {} දක්වා",
+"Next: {} at {}": "ඊළඟට: {}, {} ට",
+"Friendly reminder: take about 5 minutes to think about your week first. There is no timer, no rush.": "මතක් කිරීමක්: මුලින්ම මිනිත්තු 5ක් විතර ඔබේ සතිය ගැන හිතන්න. timer එකක් නැහැ, ඉක්මන් නැහැ.",
+"What do you want to do this week?": "මේ සතියේ ඔබට කරන්න ඕන මොනවාද?",
+"Think about your week for about 5 minutes. We build the timetable.": "මිනිත්තු 5ක් විතර ඔබේ සතිය ගැන හිතන්න. කාලසටහන අපි හදන්නම්.",
+"Extra work for": "අමතර වැඩ",
+"All done": "සියල්ල කළා",
+"Some done": "සමහරක් කළා",
+"Not done": "කළේ නැහැ",
+"Planned": "සැලසුම් කළා",
+"No extra work for this day yet.": "මේ දවසට අමතර වැඩ තවම නැහැ.",
+"Add": "එකතු කරන්න",
+"e.g. 5 push-ups": "උදා: push-ups 5ක්",
+"{} left today": "අදට ඉතිරි {}",
+"Your day has not started yet.": "ඔබේ දවස තවම පටන් අරන් නැහැ.",
+"The day is over. Time to rest.": "දවස ඉවරයි. විවේක ගන්න වෙලාව.",
+"Wake {}": "ඇහැරීම {}",
+"Sleep {}": "නින්ද {}",
+"{} min left this hour": "මේ පැයේ ඉතිරි මිනිත්තු {}",
+};
