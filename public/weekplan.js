@@ -154,35 +154,54 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  // Train wheels: four wheels (two big, two small) turn on a rail, with coupling rods that move like a real
-  // steam engine's. It is drawn each frame by requestAnimationFrame and stops when the page is left.
-  const WHEELS = [{ cx: 40, r: 34 }, { cx: 108, r: 34 }, { cx: 168, r: 24 }, { cx: 216, r: 24 }];
-  const WHEEL_Y = 70;
+  // An old steam train, side view, facing right: cab, boiler, chimney with puffing steam, cowcatcher, and four
+  // wheels (two big drivers, two small) that turn with coupling rods like a real steam engine's.
+  // Drawn each frame by requestAnimationFrame; it stops when the page is left.
+  const RAIL_Y = 120;
+  const WHEELS = [{ cx: 56, cy: 94, r: 26 }, { cx: 112, cy: 94, r: 26 }, { cx: 164, cy: 105, r: 15 }, { cx: 198, cy: 105, r: 15 }];
   function wheels() {
-    const root = svg('svg', { viewBox: '-4 0 252 120', class: 'tt-wheels', role: 'img', 'aria-label': 'Train wheels turning' });
-    root.append(svg('line', { x1: -2, y1: WHEEL_Y + 36, x2: 246, y2: WHEEL_Y + 36, class: 'tr-rail' }),
-      svg('line', { x1: WHEELS[0].cx, y1: WHEEL_Y, x2: WHEELS[3].cx, y2: WHEEL_Y, class: 'tr-axle' }));
-    const groups = WHEELS.map(({ cx, r }) => {
+    const root = svg('svg', { viewBox: '0 0 270 140', class: 'tt-wheels', role: 'img', 'aria-label': 'An old steam train, its wheels turning' });
+    const line = (x1, y1, x2, y2, cls) => svg('line', { x1, y1, x2, y2, class: cls });
+    const rect = (x, y, w, hh, cls, rx = 0) => svg('rect', { x, y, width: w, height: hh, rx, class: cls });
+    root.append(
+      line(0, RAIL_Y, 270, RAIL_Y, 'tr-rail'),
+      rect(22, 78, 214, 8, 'tr-body', 2),                       // frame
+      rect(20, 24, 62, 50, 'tr-body', 4), line(16, 22, 86, 22, 'tr-roof'), rect(32, 34, 24, 20, 'tr-detail', 3), // cab, roof, window
+      rect(82, 46, 142, 32, 'tr-body', 12),                      // boiler
+      line(112, 46, 112, 78, 'tr-detail'), line(160, 46, 160, 78, 'tr-detail'),
+      svg('path', { d: 'M126 46 Q136 34 146 46', class: 'tr-body' }), // dome
+      svg('path', { d: 'M203 46 L207 28 L223 28 L227 46', class: 'tr-body' }), line(203, 28, 227, 28, 'tr-roof'), // chimney
+      svg('path', { d: 'M236 78 L256 120 L224 120 Z', class: 'tr-body' }), // cowcatcher
+      svg('circle', { cx: 232, cy: 62, r: 4, class: 'tr-hub' }), // headlamp
+      rect(160, 84, 34, 12, 'tr-body', 3),                       // cylinder
+    );
+    const puffs = [0, 1, 2].map(() => svg('circle', { class: 'tr-puff' }));
+    root.append(...puffs);
+    const groups = WHEELS.map(({ cx, cy, r }) => {
       const g = svg('g');
-      g.append(svg('circle', { cx, cy: WHEEL_Y, r, class: 'tr-tyre' }), svg('circle', { cx, cy: WHEEL_Y, r: r * 0.78, class: 'tr-rim' }));
+      g.append(svg('circle', { cx, cy, r, class: 'tr-tyre' }), svg('circle', { cx, cy, r: r * 0.78, class: 'tr-rim' }));
       for (let i = 0; i < 6; i += 1) {
         const a = (i * Math.PI) / 3;
-        g.append(svg('line', { x1: cx, y1: WHEEL_Y, x2: cx + Math.cos(a) * r * 0.78, y2: WHEEL_Y + Math.sin(a) * r * 0.78, class: 'tr-spoke' }));
+        g.append(line(cx, cy, cx + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78, 'tr-spoke'));
       }
-      g.append(svg('circle', { cx: cx + r * 0.55, cy: WHEEL_Y, r: 4.5, class: 'tr-pin' }), svg('circle', { cx, cy: WHEEL_Y, r: 5, class: 'tr-hub' }));
+      g.append(svg('circle', { cx: cx + r * 0.55, cy, r: Math.max(3, r * 0.17), class: 'tr-pin' }), svg('circle', { cx, cy, r: Math.max(3, r * 0.19), class: 'tr-hub' }));
       return g;
     });
     const rods = [svg('line', { class: 'tr-rod' }), svg('line', { class: 'tr-rod' })];
     root.append(...groups, ...rods);
-    const pin = (w, th) => [w.cx + Math.cos(th) * w.r * 0.55, WHEEL_Y + Math.sin(th) * w.r * 0.55];
+    const pin = (w, th) => [w.cx + Math.cos(th) * w.r * 0.55, w.cy + Math.sin(th) * w.r * 0.55];
     return {
       root,
-      set(th) {
-        groups.forEach((g, i) => g.setAttribute('transform', `rotate(${(th * 180) / Math.PI} ${WHEELS[i].cx} ${WHEEL_Y})`));
+      set(th, ms = 0) {
+        groups.forEach((g, i) => g.setAttribute('transform', `rotate(${(th * 180) / Math.PI} ${WHEELS[i].cx} ${WHEELS[i].cy})`));
         [[0, 1], [2, 3]].forEach(([i, j], k) => {
           const [x1, y1] = pin(WHEELS[i], th);
           const [x2, y2] = pin(WHEELS[j], th);
           rods[k].setAttribute('x1', x1); rods[k].setAttribute('y1', y1); rods[k].setAttribute('x2', x2); rods[k].setAttribute('y2', y2);
+        });
+        puffs.forEach((c, i) => { // steam rises from the chimney, grows and fades, then starts again
+          const ph = ((ms / 2400) + i / 3) % 1;
+          c.setAttribute('cx', 216 + ph * 20); c.setAttribute('cy', 24 - ph * 22); c.setAttribute('r', 3 + ph * 8); c.setAttribute('opacity', (1 - ph) * 0.8);
         });
       },
     };
@@ -190,8 +209,8 @@ export function renderWeek(root, { session }) {
   const stopRaf = () => { if (raf) cancelAnimationFrame(raf); raf = null; };
   function spin(train) {
     stopRaf();
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6); return; }
-    const loop = (t) => { train.set((t / 3000) * Math.PI * 2); raf = requestAnimationFrame(loop); }; // one turn every 3 seconds
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6, 600); return; }
+    const loop = (t) => { train.set((t / 3000) * Math.PI * 2, t); raf = requestAnimationFrame(loop); }; // one turn every 3 seconds
     raf = requestAnimationFrame(loop);
   }
   const dur = (x) => `${Math.floor(x / 60)}h ${pad(x % 60)}m`;
