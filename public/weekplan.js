@@ -153,29 +153,55 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  function clockEye() {
-    const root = svg('svg', { viewBox: '0 0 200 200', class: 'tt-clockeye', role: 'img', 'aria-label': 'Clock' });
-    root.append(svg('circle', { cx: 100, cy: 100, r: 92, class: 'ce-ring' }));
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i * Math.PI) / 6;
-      root.append(svg('line', { x1: 100 + Math.sin(a) * 82, y1: 100 - Math.cos(a) * 82, x2: 100 + Math.sin(a) * 90, y2: 100 - Math.cos(a) * 90, class: 'ce-tick' }));
-    }
-    root.append(svg('path', { d: 'M38 100 Q100 50 162 100 Q100 150 38 100Z', class: 'ce-eye' }), svg('circle', { cx: 100, cy: 100, r: 22, class: 'ce-iris' }));
-    const hourHand = svg('line', { x1: 100, y1: 100, x2: 100, y2: 66, class: 'ce-hand' });
-    const minHand = svg('line', { x1: 100, y1: 100, x2: 100, y2: 46, class: 'ce-hand thin' });
-    root.append(hourHand, minHand, svg('circle', { cx: 100, cy: 100, r: 6, class: 'ce-pupil' }));
-    return { root, set(date) { const m = date.getMinutes(); hourHand.setAttribute('transform', `rotate(${((date.getHours() % 12) + m / 60) * 30} 100 100)`); minHand.setAttribute('transform', `rotate(${m * 6} 100 100)`); } };
+  // The sand clock: the sand on top is the part of your waking day that is still ahead, the sand below is
+  // the part that has passed. It runs from your wake-up time to your sleep time, hour by hour.
+  const GLASS = 'M32 12 H128 C128 70 84 94 83 110 C84 126 128 150 128 208 H32 C32 150 76 126 77 110 C76 94 32 70 32 12 Z';
+  function hourglass() {
+    const root = svg('svg', { viewBox: '0 0 160 220', class: 'tt-hourglass', role: 'img', 'aria-label': 'Sand clock of your day' });
+    const clip = svg('clipPath', { id: 'hg-clip' });
+    clip.append(svg('path', { d: GLASS }));
+    const top = svg('rect', { x: 20, width: 120, class: 'hg-sand', 'clip-path': 'url(#hg-clip)' });
+    const bottom = svg('rect', { x: 20, width: 120, class: 'hg-sand', 'clip-path': 'url(#hg-clip)' });
+    const stream = svg('line', { x1: 80, x2: 80, class: 'hg-stream' });
+    root.append(svg('defs'), top, bottom, stream, svg('path', { d: GLASS, class: 'hg-glass' }),
+      svg('line', { x1: 24, y1: 12, x2: 136, y2: 12, class: 'hg-cap' }), svg('line', { x1: 24, y1: 208, x2: 136, y2: 208, class: 'hg-cap' }));
+    root.firstChild.append(clip);
+    return {
+      root,
+      set(p) { // p = 0 (day not started) ... 1 (day over)
+        const topY = 12 + p * 98;
+        const botY = 208 - p * 98;
+        top.setAttribute('y', topY); top.setAttribute('height', Math.max(0, 110 - topY));
+        bottom.setAttribute('y', botY); bottom.setAttribute('height', Math.max(0, 208 - botY));
+        stream.setAttribute('y1', 108); stream.setAttribute('y2', botY);
+        stream.setAttribute('visibility', p > 0 && p < 1 ? 'visible' : 'hidden');
+      },
+    };
   }
+  const dur = (x) => `${Math.floor(x / 60)}h ${pad(x % 60)}m`;
   function hero() {
     const now = new Date();
     const timeEl = h('div', { class: 'tt-bigtime' });
     const nextEl = h('p', { class: 'tt-next' });
-    const clock = clockEye();
+    const glass = hourglass();
+    const dots = h('div', { class: 'tt-hours', 'aria-hidden': 'true' });
+    const glassNote = h('p', { class: 'tt-glassnote muted' });
+    const key = todayKey();
+    const wake = tmin(plan.wake.byDay[key] || plan.wake.all);
+    let bed = tmin(plan.sleep.byDay[key] || plan.sleep.all);
+    if (bed < 720) bed += 1440; // a bedtime after midnight
+    const hoursTotal = Math.max(1, Math.ceil((bed - wake) / 60));
+    const dotEls = Array.from({ length: hoursTotal }, () => h('i', {}));
+    dots.append(...dotEls);
     const refresh = () => {
       const d = new Date();
       timeEl.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      clock.set(d);
       const m = d.getHours() * 60 + d.getMinutes();
+      const p = m <= wake ? 0 : m >= bed ? 1 : (m - wake) / (bed - wake);
+      glass.set(p);
+      const passed = m >= bed ? hoursTotal : Math.floor(Math.max(0, m - wake) / 60);
+      dotEls.forEach((el, i) => { el.className = i < passed ? 'on' : i === passed && m >= wake && m < bed ? 'now' : ''; });
+      glassNote.textContent = m < wake ? 'Your day has not started yet.' : m >= bed ? 'The day is over. Time to rest.' : `${dur(bed - m)} left today`;
       const evs = (layout.days[todayKey()] || []).filter((b) => b.kind === 'event');
       const cur = evs.find((b) => b.startMin <= m && m < b.endMin);
       const nxt = evs.find((b) => b.startMin > m);
@@ -187,7 +213,8 @@ export function renderWeek(root, { session }) {
     return h('section', { class: 'card wide tt-hero' },
       h('div', {}, h('small', { class: 'muted' }, 'Today'), h('h1', { class: 'tt-bigday' }, NAMES[todayKey()]),
         h('p', { class: 'muted' }, now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })), timeEl, nextEl),
-      h('div', { class: 'tt-clockwrap' }, clock.root));
+      h('div', { class: 'tt-clockwrap' }, glass.root, dots,
+        h('div', { class: 'tt-glasslabels' }, h('span', {}, `Wake ${hhmm(wake)}`), h('span', {}, `Sleep ${hhmm(bed)}`)), glassNote));
   }
   function dayCard() {
     const iso = selDate;
