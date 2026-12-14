@@ -19,7 +19,7 @@ const RAIL_TOP = 262;
 const AXLE_Y = RAIL_TOP - R;
 const BIG = [96, 284, 472].map((cx) => ({ cx, cy: AXLE_Y, r: R }));
 const PILOT = { cx: -165, cy: RAIL_TOP - 46, r: 46 };
-const TRAIL = { cx: 566, cy: RAIL_TOP - 50, r: 50 };
+const PILOT2 = { cx: -62, cy: RAIL_TOP - 40, r: 40 }; // second small front wheel, in the gap before the big ones
 const PIN_R = R * 0.55;
 const ROD_LEN = 112;
 const PUFFS = 7;
@@ -106,7 +106,7 @@ export function sceneTrain() {
   // ---- wheels and rods
   const groups = BIG.map((w) => wheelGroup(w, true));
   const pilot = wheelGroup(PILOT, false);
-  const trail = wheelGroup(TRAIL, false);
+  const pilot2 = wheelGroup(PILOT2, false);
   const bar = (width) => ({ outer: line(0, 0, 0, 0, 'tr-bar'), inner: line(0, 0, 0, 0, 'tr-barin'), width });
   const side = bar(18);
   const piston = bar(13);
@@ -115,7 +115,7 @@ export function sceneTrain() {
   const bosses = BIG.map(() => circle(0, 0, 17, 'tr-boss'));
   const pinDots = BIG.map(() => circle(0, 0, 5, 'tr-hub'));
   const axles = BIG.map(({ cx }) => line(cx, 56, cx, AXLE_Y, 'tr-detail'));
-  const wheelLayer = g(...axles, pilot, ...groups, trail, piston.outer, piston.inner, crosshead, side.outer, side.inner, ...bosses, ...pinDots);
+  const wheelLayer = g(...axles, pilot, pilot2, ...groups, piston.outer, piston.inner, crosshead, side.outer, side.inner, ...bosses, ...pinDots);
   const lost = g(wheelGroup({ cx: -255, cy: RAIL_TOP - 46, r: 46 }, false)); // the front tyre that fell off, rolling away
   const lostWheel = lost.firstChild;
 
@@ -195,7 +195,7 @@ export function sceneTrain() {
       const wob = stage === 'tyres' ? 1 : 0;
       groups.forEach((gr, i) => gr.setAttribute('transform', `translate(0 ${(wob * Math.sin(th * 3 + i) * 2.5).toFixed(2)}) rotate(${deg} ${BIG[i].cx} ${BIG[i].cy})`));
       pilot.setAttribute('transform', `translate(0 ${(wob * Math.sin(th * 3 + 5) * 2).toFixed(2)}) rotate(${deg * (R / PILOT.r)} ${PILOT.cx} ${PILOT.cy})`);
-      trail.setAttribute('transform', `rotate(${deg * (R / TRAIL.r)} ${TRAIL.cx} ${TRAIL.cy})`);
+      pilot2.setAttribute('transform', `translate(0 ${(wob * Math.sin(th * 3 + 8) * 2).toFixed(2)}) rotate(${deg * (R / PILOT2.r)} ${PILOT2.cx} ${PILOT2.cy})`);
       const pins = BIG.map((w) => [w.cx + Math.cos(th) * PIN_R, w.cy + Math.sin(th) * PIN_R]);
       put2(side, pins[0][0], pins[0][1], pins[2][0], pins[2][1]);
       pins.forEach(([x, y], i) => { bosses[i].setAttribute('cx', x); bosses[i].setAttribute('cy', y); pinDots[i].setAttribute('cx', x); pinDots[i].setAttribute('cy', y); });
