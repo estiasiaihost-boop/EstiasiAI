@@ -1,175 +1,217 @@
-// The weekly timetable: wake-up and sleep times (one for all days, or different on some days) plus
-// events on each day (school, classes, study sessions). "Make" = the student types everything.
-// "Generate" = the student says what they want to do this week; the AI only reads that text into a list
-// (activity, sessions per week, minutes) and CODE places the sessions into the free time. No AI timing.
-import { DAYS } from './constants.js';
-import { isHHMM, toMinutes } from './timetable.js';
-import { clean, err, toHHMM } from './validate.js';
+// The weekly timetable. Two ways in: "Make" (type everything) and "Generate" (say what you want to do,
+// the app places it). Either way the week ends up as ONE picture, with Finish and Change.
+import { h } from './dom.js';
 
-export const WEEK_LIMITS = { titleMax: 60, eventsPerDay: 12, eventsTotal: 120, wishesMax: 800, wishItemsMax: 12, minEvent: 5 };
-export const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
-const NOON = 720;
-const DAY = 1440;
-const SHORT_SLEEP = 360; // under 6 hours gets a warning (never blocked)
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const SHORT = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+const HOUR = 24; // px per hour in the picture (the CSS grid lines use the same number)
+const THINK_SECONDS = 5 * 60;
+const pad = (n) => String(n).padStart(2, '0');
+const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const todayKey = () => DAYS[(new Date().getDay() + 6) % 7];
+const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
+const blank = () => ({ wake: { all: '06:00', byDay: {} }, sleep: { all: '22:30', byDay: {} }, events: [], wishes: '' });
+const copy = (p) => ({ wake: { all: p.wake.all, byDay: { ...p.wake.byDay } }, sleep: { all: p.sleep.all, byDay: { ...p.sleep.byDay } }, events: p.events.map((e) => ({ ...e })), wishes: p.wishes || '' });
 
-const toMin = (s) => (s === '24:00' ? DAY : toMinutes(s));
-const okTime = (s) => isHHMM(s) || s === '24:00';
-
-function dayTimes(x, field, errors) {
-  if (!x || !isHHMM(x.all)) { errors.push(err(field, field === 'wake' ? 'Please choose your wake-up time.' : 'Please choose your sleep time.')); return null; }
-  const byDay = {};
-  if (x.byDay && typeof x.byDay === 'object') {
-    for (const [d, v] of Object.entries(x.byDay)) {
-      if (!DAYS.includes(d) || v === '' || v === null || v === undefined) continue;
-      if (!isHHMM(v)) errors.push(err(field, `The time for ${DAY_NAMES[d]} is not valid.`));
-      else if (v !== x.all) byDay[d] = v;
-    }
+// ---------------------------------------------------------------- the one-picture week
+function picture(layout) {
+  const body = h('div', { class: 'wk' });
+  body.append(h('div', { class: 'wk-corner' }));
+  for (const d of DAYS) body.append(h('div', { class: `wk-head${d === todayKey() ? ' today' : ''}` }, SHORT[d]));
+  const axis = h('div', { class: 'wk-axis' });
+  for (let hr = 0; hr <= 24; hr += 2) {
+    const l = h('span', {}, `${pad(hr % 24)}:00`);
+    l.style.top = `${hr * HOUR}px`;
+    axis.append(l);
   }
-  return { all: x.all, byDay };
-}
-
-const wakeOf = (plan, i) => toMinutes(plan.wake.byDay[DAYS[i]] || plan.wake.all);
-const bedOf = (plan, i) => toMinutes(plan.sleep.byDay[DAYS[i]] || plan.sleep.all);
-
-/** Minutes slept on the night that starts on day i (ends on the next morning). */
-export function nightMinutes(plan, i) {
-  const b = bedOf(plan, i);
-  const w = wakeOf(plan, (i + 1) % 7);
-  return b >= NOON ? DAY - b + w : w - b; // a bedtime before noon means "after midnight"
-}
-
-/** Returns { errors, value }. value = { wake, sleep, events, wishes } with every field checked. */
-export function validateWeekPlan(body) {
-  const b = body && typeof body === 'object' ? body : {};
-  const errors = [];
-  const wake = dayTimes(b.wake, 'wake', errors);
-  const sleep = dayTimes(b.sleep, 'sleep', errors);
-  const events = [];
-  const rows = Array.isArray(b.events) ? b.events : [];
-  if (rows.length > WEEK_LIMITS.eventsTotal) errors.push(err('events', `You can have up to ${WEEK_LIMITS.eventsTotal} events in a week.`));
-  const perDay = {};
-  rows.slice(0, WEEK_LIMITS.eventsTotal).forEach((e, i) => {
-    const f = `events.${i}`;
-    const title = clean(e?.title, WEEK_LIMITS.titleMax);
-    if (!e || !DAYS.includes(e.day)) return errors.push(err(f, 'Choose a day for every event.'));
-    if (!title) return errors.push(err(f, `Write a name for the ${DAY_NAMES[e.day]} event.`));
-    if (!isHHMM(e.start) || !okTime(e.end)) return errors.push(err(f, `"${title}" needs a start and an end time.`));
-    if (toMin(e.end) - toMin(e.start) < WEEK_LIMITS.minEvent) return errors.push(err(f, `"${title}" must end after it starts.`));
-    perDay[e.day] = (perDay[e.day] || 0) + 1;
-    if (perDay[e.day] > WEEK_LIMITS.eventsPerDay) return errors.push(err(f, `You can have up to ${WEEK_LIMITS.eventsPerDay} events on ${DAY_NAMES[e.day]}.`));
-    events.push({ day: e.day, title, start: e.start, end: e.end, source: e.source === 'auto' ? 'auto' : 'me' });
-  });
-  const wishes = clean(b.wishes, WEEK_LIMITS.wishesMax) || '';
-  const value = { wake, sleep, events, wishes };
-  if (!errors.length) {
-    for (let i = 0; i < 7; i += 1) {
-      if (nightMinutes(value, i) <= 0) { errors.push(err('sleep', `On ${DAY_NAMES[DAYS[i]]} night the wake-up time is not after the sleep time. Check both.`)); break; }
+  body.append(axis);
+  for (const d of DAYS) {
+    const col = h('div', { class: `wk-col${d === todayKey() ? ' today' : ''}` });
+    for (const b of layout.days[d] || []) {
+      const px = ((b.endMin - b.startMin) / 60) * HOUR;
+      const el = h('div', { class: `wk-b ${b.kind === 'sleep' ? 'sleep' : `wk-c${hash(b.title) % 6}`}${b.clash ? ' clash' : ''}${b.source === 'auto' ? ' auto' : ''}`, title: `${b.title} ${b.start}-${b.end}` },
+        px >= 16 ? h('b', {}, b.title) : null, px >= 36 ? h('small', {}, `${b.start} - ${b.end}`) : null);
+      el.style.top = `${(b.startMin / 60) * HOUR}px`;
+      el.style.height = `${Math.max(px, 4)}px`;
+      col.append(el);
     }
+    body.append(col);
   }
-  return { errors, value };
+  return h('div', { class: 'wk-scroll', role: 'img', 'aria-label': 'Your week in one picture' }, body);
 }
 
-const block = (kind, s, e, extra = {}) => ({ kind, startMin: s, endMin: e, start: toHHMM(s), end: toHHMM(e), ...extra });
+// ---------------------------------------------------------------- editor pieces (shared by Make, Change and Generate)
+const timeInput = (value, onChange, label) => {
+  const i = h('input', { type: 'time', value: value || '', 'aria-label': label });
+  i.addEventListener('input', () => onChange(i.value));
+  return i;
+};
 
-/** The week as blocks per day (sleep + events), with clashes flagged. Pure: same plan, same picture. */
-export function layoutWeek(plan) {
-  const days = {};
-  const warnings = [];
-  DAYS.forEach((d, i) => {
-    const blocks = [];
-    const w = wakeOf(plan, i);
-    const prevBed = bedOf(plan, (i + 6) % 7);
-    const mStart = prevBed >= NOON ? 0 : prevBed;
-    if (w > mStart) blocks.push(block('sleep', mStart, w, { title: 'Sleep' }));
-    const bed = bedOf(plan, i);
-    if (bed >= NOON) blocks.push(block('sleep', bed, DAY, { title: 'Sleep' }));
-    plan.events.forEach((e, idx) => {
-      if (e.day === d) blocks.push(block('event', toMin(e.start), toMin(e.end), { id: `e${idx}`, title: e.title, source: e.source, clash: false }));
+/** Wake-up + sleep: one time for every day, and an optional "different on some days" list. */
+function timeSections(draft) {
+  const part = (key, number, label) => {
+    const state = draft[key];
+    const details = h('div', { class: 'wk-days', hidden: !Object.keys(state.byDay).length },
+      DAYS.map((d) => h('label', { class: 'wk-dayrow' }, h('span', {}, NAMES[d]), timeInput(state.byDay[d] || '', (v) => { if (v) state.byDay[d] = v; else delete state.byDay[d]; }, `${label} on ${NAMES[d]}`))));
+    const toggle = h('button', { type: 'button', class: 'mini' }, details.hidden ? 'Different on some days' : 'Hide days');
+    toggle.addEventListener('click', () => { details.hidden = !details.hidden; toggle.textContent = details.hidden ? 'Different on some days' : 'Hide days'; });
+    return h('section', { class: 'card' }, h('h2', {}, `${number}. ${label}`),
+      h('label', { class: 'wk-dayrow' }, h('span', {}, 'All days'), timeInput(state.all, (v) => { state.all = v; }, `${label}, all days`)),
+      toggle, details);
+  };
+  return [part('wake', 1, 'Wake up time'), part('sleep', 2, 'Sleep time')];
+}
+
+/** Day cards with event rows (name, start, end) and "Add more". group = list of day keys. */
+function daySections(draft, group, heading, number) {
+  const wrap = h('section', { class: 'card' }, h('h2', {}, number ? `${number}. ${heading}` : heading));
+  const lists = {};
+  const drawDay = (d) => {
+    const rows = draft.events.map((e, idx) => ({ e, idx })).filter(({ e }) => e.day === d);
+    lists[d].replaceChildren(...rows.map(({ e, idx }) => {
+      const name = h('input', { type: 'text', maxlength: 60, value: e.title, placeholder: 'e.g. Chemistry class', 'aria-label': `${NAMES[d]} activity` });
+      name.addEventListener('input', () => { e.title = name.value; });
+      const del = h('button', { type: 'button', class: 'mini', 'aria-label': 'Remove' }, 'Remove');
+      del.addEventListener('click', () => { draft.events.splice(idx, 1); drawDay(d); });
+      return h('div', { class: `wk-evrow${e.source === 'auto' ? ' auto' : ''}` }, name,
+        timeInput(e.start, (v) => { e.start = v; }, 'Start'), h('span', { class: 'muted' }, 'to'), timeInput(e.end, (v) => { e.end = v; }, 'End'), del,
+        e.source === 'auto' ? h('small', { class: 'tt-flag soft' }, 'Made for you') : null);
+    }));
+  };
+  for (const d of group) {
+    lists[d] = h('div', { class: 'wk-evlist' });
+    const add = h('button', { type: 'button', class: 'mini' }, 'Add more');
+    add.addEventListener('click', () => { draft.events.push({ day: d, title: '', start: '', end: '', source: 'me' }); drawDay(d); lists[d].querySelector('.wk-evrow:last-child input')?.focus(); });
+    wrap.append(h('div', { class: 'wk-day' }, h('h3', {}, NAMES[d]), lists[d], add));
+    drawDay(d);
+  }
+  return wrap;
+}
+
+const planBody = (draft, extra = {}) => ({ wake: draft.wake, sleep: draft.sleep, events: draft.events.filter((e) => e.title.trim() || e.start || e.end), ...extra });
+
+export function renderWeek(root, { session }) {
+  let plan = null;
+  let layout = null;
+  let reviewing = false;
+  let note = '';
+  let timer = null;
+  const stopTimer = () => { clearInterval(timer); timer = null; };
+
+  const errorBox = h('div', { class: 'error', role: 'alert', hidden: true });
+  const showError = (m) => { errorBox.hidden = !m; errorBox.textContent = m || ''; };
+  const wrap = h('div', { class: 'dash' });
+  root.replaceChildren(wrap);
+  const put = (...kids) => { stopTimer(); wrap.replaceChildren(...kids); };
+
+  async function load() {
+    const { status, data } = await session.call('GET', '/api/weekplan');
+    if (status !== 200) { put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, 'Could not load your timetable.'))); return; }
+    plan = data.plan; layout = data.days ? data : null;
+    view();
+  }
+
+  // ---------------------------------------------------------------- view: the picture (or the two choices)
+  function view() {
+    showError('');
+    const makeBtn = h('button', { type: 'button', class: plan ? '' : 'primary', onclick: () => make() }, plan ? 'Make new' : 'Make');
+    const genBtn = h('button', { type: 'button', class: plan ? '' : 'primary', onclick: () => generate(plan ? { ...copy(plan), events: copy(plan).events.filter((e) => e.source !== 'auto') } : undefined) }, plan ? 'Generate again' : 'Generate');
+    if (!plan) {
+      put(h('section', { class: 'card wide wk-start' }, h('h2', {}, 'Your week, in one picture'),
+        h('p', { class: 'muted' }, 'Make it yourself, or tell us what you want to do and we will place it for you.'),
+        h('div', { class: 'wk-choices' },
+          h('div', { class: 'wk-choice' }, h('b', {}, 'Make'), h('p', { class: 'muted' }, 'Type your wake-up time, sleep time and what you do each day.'), makeBtn),
+          h('div', { class: 'wk-choice' }, h('b', {}, 'Generate'), h('p', { class: 'muted' }, 'Think for 5 minutes about your week. We build the timetable.'), genBtn)), errorBox));
+      return;
+    }
+    const bar = reviewing
+      ? h('div', { class: 'wk-bar' }, h('b', {}, note || 'Your timetable is ready.'),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { reviewing = false; note = ''; view(); } }, 'Finish'), h('button', { type: 'button', onclick: () => change() }, 'Change')))
+      : h('div', { class: 'wk-bar' }, h('b', {}, 'Your week'), h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => change() }, 'Change'), makeBtn, genBtn));
+    put(h('section', { class: 'card wide' }, bar, errorBox, picture(layout),
+      layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
+      h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you (dashed)'))));
+  }
+
+  // ---------------------------------------------------------------- Make / Change: one editor with the four parts
+  function editor(draft, { title, intro }) {
+    const save = h('button', { type: 'submit', class: 'primary' }, 'Save timetable');
+    const form = h('form', { class: 'wk-form' },
+      h('section', { class: 'card wide' }, h('h1', {}, title), h('p', { class: 'muted' }, intro), errorBox),
+      ...timeSections(draft),
+      daySections(draft, DAYS.slice(0, 5), 'Weekdays', 3),
+      daySections(draft, DAYS.slice(5), 'Weekend', 4),
+      h('div', { class: 'actions' }, save, h('button', { type: 'button', onclick: () => view() }, 'Cancel')));
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      save.disabled = true;
+      try {
+        showError('');
+        const { status, data } = await session.call('PUT', '/api/weekplan', planBody(draft, { wishes: draft.wishes }));
+        if (status !== 200) throw new Error(firstError(data));
+        plan = data.plan; layout = data; reviewing = true; note = 'Your timetable is saved.';
+        view();
+      } catch (e) { showError(e.message); save.disabled = false; window.scrollTo({ top: 0 }); }
     });
-    blocks.sort((a, b2) => a.startMin - b2.startMin || a.endMin - b2.endMin);
-    const ev = blocks.filter((x) => x.kind === 'event');
-    for (const x of ev) {
-      x.clash = blocks.some((y) => y !== x && x.startMin < y.endMin && y.startMin < x.endMin);
-      if (x.clash) warnings.push({ day: d, message: `${x.title} on ${DAY_NAMES[d]} overlaps something else.` });
-    }
-    days[d] = blocks;
-    const slept = nightMinutes(plan, i);
-    if (slept > 0 && slept < SHORT_SLEEP) warnings.push({ day: d, message: `You sleep only ${Math.floor(slept / 60)}h ${slept % 60}m on ${DAY_NAMES[d]} night.` });
-  });
-  return { days, warnings };
-}
-
-// ---------------------------------------------------------------- reading the wishes
-const SPLIT = /[\n,;&]+|\s+and\s+|\s+සහ\s+/i;
-
-/** Fallback when the AI is off or fails: every line / comma part becomes one activity, 3 sessions of 60 minutes. */
-export function fallbackWishes(text) {
-  return String(text || '').split(SPLIT).map((s) => clean(s, WEEK_LIMITS.titleMax)).filter((s) => s && s.length >= 2)
-    .slice(0, WEEK_LIMITS.wishItemsMax).map((title) => ({ title, sessionsPerWeek: 3, minutes: 60 }));
-}
-
-/** Keeps whatever the AI returned inside safe limits. */
-export function cleanWishItems(items) {
-  const out = [];
-  for (const it of Array.isArray(items) ? items : []) {
-    const title = clean(it?.title, WEEK_LIMITS.titleMax);
-    if (!title) continue;
-    const s = Math.round(Number(it.sessionsPerWeek));
-    const m = Math.round(Number(it.minutes) / 5) * 5;
-    out.push({ title, sessionsPerWeek: Number.isFinite(s) ? Math.min(7, Math.max(1, s)) : 3, minutes: Number.isFinite(m) ? Math.min(240, Math.max(15, m)) : 60 });
-    if (out.length >= WEEK_LIMITS.wishItemsMax) break;
+    put(form);
   }
-  return out;
-}
+  const make = () => editor(blank(), { title: 'Make your timetable', intro: 'Fill the four parts. You can change everything later.' });
+  const change = () => editor(copy(plan), { title: 'Change your timetable', intro: 'Edit any time, add or remove events, then save.' });
 
-// ---------------------------------------------------------------- placing the sessions
-function freeWindows(busy, lo, hi) {
-  const sorted = busy.map(([s, e]) => [Math.max(lo, s), Math.min(hi, e)]).filter(([s, e]) => e > s).sort((a, b) => a[0] - b[0]);
-  const out = [];
-  let at = lo;
-  for (const [s, e] of sorted) {
-    if (s > at) out.push([at, s]);
-    at = Math.max(at, e);
+  // ---------------------------------------------------------------- Generate: wishes -> sleep/wake -> fixed events -> picture
+  function generate(startDraft) {
+    const draft = startDraft || blank();
+    let left = THINK_SECONDS;
+    const step1 = () => {
+      const text = h('textarea', { maxlength: 800, rows: 6, placeholder: 'e.g. Physics paper practice 3 times, Chemistry revision, gym, learn English' });
+      text.value = draft.wishes;
+      text.addEventListener('input', () => { draft.wishes = text.value; next.disabled = draft.wishes.trim().length < 3; });
+      const clock = h('div', { class: 'clock', role: 'timer', 'aria-live': 'off' }, '5:00');
+      const go = h('button', { type: 'button' }, 'Start 5 minutes');
+      const draw = () => { clock.textContent = left > 0 ? `${Math.floor(left / 60)}:${pad(left % 60)}` : 'Time is up. Write it down.'; };
+      go.addEventListener('click', () => {
+        if (timer) { stopTimer(); go.textContent = 'Resume'; return; }
+        if (left <= 0) left = THINK_SECONDS;
+        go.textContent = 'Pause';
+        timer = setInterval(() => { left -= 1; draw(); if (left <= 0) { stopTimer(); go.textContent = 'Start 5 minutes'; text.focus(); } }, 1000);
+      });
+      const next = h('button', { type: 'button', class: 'primary', disabled: draft.wishes.trim().length < 3 }, 'Next');
+      next.addEventListener('click', step2);
+      put(h('section', { class: 'card wide' }, h('p', { class: 'muted' }, 'Step 1 of 3'), h('h1', {}, 'Think for 5 minutes: what do you want to do this week?'),
+        h('p', { class: 'muted' }, 'Studying, classes, sports, rest, anything. Write it in your own words (Sinhala, Tamil or English).'),
+        clock, h('div', { class: 'actions center' }, go), text,
+        h('div', { class: 'actions' }, next, h('button', { type: 'button', onclick: () => view() }, 'Cancel'))));
+    };
+    const step2 = () => {
+      put(h('section', { class: 'card wide' }, h('p', { class: 'muted' }, 'Step 2 of 3'), h('h1', {}, 'Sleep and wake-up time'), h('p', { class: 'muted' }, 'We never put work into your sleep.')),
+        ...timeSections(draft),
+        h('div', { class: 'actions wide' }, h('button', { type: 'button', class: 'primary', onclick: step3 }, 'Next'), h('button', { type: 'button', onclick: step1 }, 'Back')));
+    };
+    const step3 = () => {
+      const make = h('button', { type: 'button', class: 'primary' }, 'Generate timetable');
+      make.addEventListener('click', async () => {
+        make.disabled = true;
+        try {
+          showError('');
+          const body = planBody(draft, { wishes: draft.wishes });
+          body.events = body.events.filter((e) => e.source !== 'auto');
+          const { status, data } = await session.call('POST', '/api/weekplan/generate', body);
+          if (status !== 200) throw new Error(firstError(data));
+          plan = data.plan; layout = data; reviewing = true;
+          note = data.unplaced?.length ? `Ready. There was no room this week for: ${data.unplaced.join(', ')}.` : 'Your timetable is ready.';
+          view();
+        } catch (e) { showError(e.message); make.disabled = false; }
+      });
+      put(h('section', { class: 'card wide' }, h('p', { class: 'muted' }, 'Step 3 of 3'), h('h1', {}, 'Things that happen every week'),
+        h('p', { class: 'muted' }, 'School, tuition classes, anything fixed. We plan around them.'), errorBox),
+        daySections(draft, DAYS.slice(0, 5), 'Weekdays'), daySections(draft, DAYS.slice(5), 'Weekend'),
+        h('div', { class: 'actions wide' }, make, h('button', { type: 'button', onclick: step2 }, 'Back')));
+    };
+    step1();
   }
-  if (at < hi) out.push([at, hi]);
-  return out;
-}
 
-/**
- * items: [{ title, sessionsPerWeek, minutes }]. plan: a validated plan (its events are kept as they are).
- * Returns { events, unplaced }. New events have source "auto". Each activity is spread over different days,
- * sessions go to the day with the least generated study time, and a day never gets more than the cap.
- */
-export function generateEvents(items, plan) {
-  const cap = (i) => (i >= 5 ? 420 : 300);
-  const days = DAYS.map((d, i) => {
-    const wake = wakeOf(plan, i);
-    const bed = bedOf(plan, i);
-    const lo = wake + 30;
-    const hi = Math.min(bed >= NOON ? bed - 30 : DAY - 30, DAY - 30);
-    const busy = plan.events.filter((e) => e.day === d).map((e) => [toMin(e.start) - 10, toMin(e.end) + 10]);
-    return { d, lo, hi, busy, used: 0, titles: new Set() };
-  });
-  const sessions = [];
-  const maxN = Math.max(0, ...items.map((x) => x.sessionsPerWeek));
-  for (let k = 0; k < maxN; k += 1) for (const it of items) if (k < it.sessionsPerWeek) sessions.push(it);
-
-  const events = [];
-  const unplaced = [];
-  for (const it of sessions) {
-    const fits = (day, i) => day.used + it.minutes <= cap(i) && freeWindows(day.busy, day.lo, day.hi).some(([s, e]) => e - s >= it.minutes);
-    let pool = days.map((day, i) => ({ day, i })).filter(({ day, i }) => !day.titles.has(it.title) && fits(day, i));
-    if (!pool.length) pool = days.map((day, i) => ({ day, i })).filter(({ day, i }) => fits(day, i));
-    if (!pool.length) { if (!unplaced.includes(it.title)) unplaced.push(it.title); continue; }
-    pool.sort((a, b) => a.day.used - b.day.used || a.i - b.i);
-    const { day } = pool[0];
-    const [ws] = freeWindows(day.busy, day.lo, day.hi).find(([s, e]) => e - s >= it.minutes);
-    const start = Math.ceil(ws / 5) * 5;
-    const end = start + it.minutes;
-    day.busy.push([start - 15, end + 15]);
-    day.used += it.minutes;
-    day.titles.add(it.title);
-    events.push({ day: day.d, title: it.title, start: toHHMM(start), end: toHHMM(end), source: 'auto' });
-  }
-  return { events, unplaced };
+  guardLoad();
+  function guardLoad() { load().catch((e) => put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, e.message)))); }
+  return stopTimer;
 }
