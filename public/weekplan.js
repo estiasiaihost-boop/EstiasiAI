@@ -154,42 +154,67 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  // An old steam locomotive, close up (like a photo of its drive wheels): three big coupled wheels with many
-  // thin spokes, counterweights, bolted hubs and a long side rod across the crank pins, one small wheel at the
-  // edge, a piston rod running off to the left, springs above the axles and the rail with its sleepers.
-  // It is drawn each frame by requestAnimationFrame and stops when the page is left.
+  // The whole old steam locomotive, facing left: boiler, chimney with smoke, cab, a small leading wheel, three big
+  // coupled wheels with a side rod, a piston rod and a small wheel under the cab. Drawn each frame by
+  // requestAnimationFrame; the gear bar (3 very fast, 2 normal, 1 regular, N reverse) sets speed and smoke time.
   const R = 92; // radius of the three big wheels
   const RAIL_TOP = 262;
   const AXLE_Y = RAIL_TOP - R;
   const BIG = [96, 284, 472].map((cx) => ({ cx, cy: AXLE_Y, r: R }));
-  const SMALL = { cx: 598, cy: RAIL_TOP - 50, r: 50 };
+  const PILOT = { cx: -165, cy: RAIL_TOP - 46, r: 46 };
+  const TRAIL = { cx: 598, cy: RAIL_TOP - 50, r: 50 };
   const PIN_R = R * 0.55;
-  const ROD_LEN = 132; // the piston rod from the first crank pin to its crosshead on the left
+  const ROD_LEN = 112; // the piston rod from the first crank pin to its crosshead on the left
+  const PUFFS = 7;
+  const SLEEPER_GAP = 74;
+  const GEARS = [
+    { key: '3', turn: 1.8, smoke: 3, dir: -1, name: 'very fast' },
+    { key: '2', turn: 4, smoke: 5, dir: -1, name: 'normal' },
+    { key: '1', turn: 7, smoke: 10, dir: -1, name: 'regular' },
+    { key: 'N', turn: 5, smoke: 5, dir: 1, name: 'reverse' },
+  ];
   function wheels() {
-    const root = svg('svg', { viewBox: '-100 0 740 310', class: 'tt-wheels', role: 'img', 'aria-label': 'The drive wheels of an old steam locomotive, turning' });
+    const root = svg('svg', { viewBox: '-230 -270 870 580', class: 'tt-wheels', role: 'img', 'aria-label': 'An old steam locomotive moving along the rail' });
     const el = (tag, attrs) => svg(tag, attrs);
     const line = (x1, y1, x2, y2, cls) => el('line', { x1, y1, x2, y2, class: cls });
     const rect = (x, y, w, hh, cls, rx = 0) => el('rect', { x, y, width: w, height: hh, rx, class: cls });
     const polar = (cx, cy, r, a) => `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
 
-    // rail, sleepers, a few stones
-    const ground = [rect(-110, RAIL_TOP, 760, 9, 'tr-rail'), rect(-110, RAIL_TOP + 9, 760, 4, 'tr-detail-fill')];
-    for (let x = -120; x < 660; x += 74) ground.push(rect(x, RAIL_TOP + 16, 48, 11, 'tr-sleeper', 2));
-    for (let i = 0; i < 26; i += 1) ground.push(el('circle', { cx: (i * 53) % 640, cy: RAIL_TOP + 32 + ((i * 17) % 14), r: 2 + (i % 3), class: 'tr-stone' }));
-    root.append(...ground);
+    // rail and a strip of sleepers and stones that scrolls past as the wheels turn
+    const scroll = el('g');
+    for (let x = -320; x < 700; x += SLEEPER_GAP) scroll.append(rect(x, RAIL_TOP + 16, 48, 11, 'tr-sleeper', 2));
+    for (let i = 0; i < 20; i += 1) scroll.append(el('circle', { cx: -320 + i * 53, cy: RAIL_TOP + 32 + ((i * 17) % 14), r: 2 + (i % 3), class: 'tr-stone' }));
+    root.append(scroll, rect(-240, RAIL_TOP, 890, 9, 'tr-rail'), rect(-240, RAIL_TOP + 9, 890, 4, 'tr-detail-fill'));
 
-    // frame beam behind the wheels and a spring stack above every axle
-    root.append(rect(-110, 56, 760, 24, 'tr-body', 2), rect(-110, 80, 760, 7, 'tr-detail-fill'));
+    // boiler, smokebox, chimney, domes, headlamp, cab
+    root.append(
+      rect(-140, -60, 620, 92, 'tr-body', 16),
+      rect(-176, -60, 44, 92, 'tr-body', 8),
+      rect(-122, -128, 20, 70, 'tr-body', 2),
+      el('path', { d: 'M -138 -150 L -86 -150 L -98 -124 L -126 -124 Z', class: 'tr-body' }),
+      rect(120, -92, 64, 34, 'tr-body', 14),
+      rect(262, -84, 44, 26, 'tr-body', 10),
+      rect(60, -108, 8, 50, 'tr-body', 3),
+      el('circle', { cx: -176, cy: -14, r: 11, class: 'tr-lamp' }),
+      rect(470, -138, 170, 14, 'tr-body', 3),
+      rect(480, -124, 150, 156, 'tr-body', 3),
+      rect(508, -100, 76, 56, 'tr-window', 3),
+      rect(-176, 32, 806, 10, 'tr-body', 2),
+    );
+    [-60, 20, 340, 410].forEach((x) => root.append(line(x, -60, x, 32, 'tr-detail')));
+
+    // frame beam and spring stacks above the big axles
+    root.append(rect(-240, 56, 880, 24, 'tr-body', 2), rect(-240, 80, 880, 7, 'tr-detail-fill'));
     BIG.forEach(({ cx }) => {
-      root.append(rect(cx - 36, 22, 72, 34, 'tr-body', 4));
-      for (let i = 1; i < 6; i += 1) root.append(line(cx - 36, 22 + i * 5.6, cx + 36, 22 + i * 5.6, 'tr-detail'));
+      root.append(rect(cx - 36, 26, 72, 30, 'tr-body', 4));
+      for (let i = 1; i < 5; i += 1) root.append(line(cx - 36, 26 + i * 6, cx + 36, 26 + i * 6, 'tr-detail'));
       root.append(line(cx, 56, cx, AXLE_Y, 'tr-detail'));
     });
 
     const wheelGroup = ({ cx, cy, r }, counterweight) => {
       const g = el('g');
       g.append(el('circle', { cx, cy, r, class: 'tr-tyre' }), el('circle', { cx, cy, r: r * 0.9, class: 'tr-rim' }));
-      const spokes = Math.round(r / 4.6); // many thin spokes, like the photo
+      const spokes = Math.max(10, Math.round(r / 4.6)); // many thin spokes, like the photo
       for (let i = 0; i < spokes; i += 1) {
         const ang = (i * 2 * Math.PI) / spokes;
         g.append(el('line', { x1: cx + Math.cos(ang) * r * 0.2, y1: cy + Math.sin(ang) * r * 0.2, x2: cx + Math.cos(ang) * r * 0.9, y2: cy + Math.sin(ang) * r * 0.9, class: 'tr-spoke' }));
@@ -205,41 +230,77 @@ export function renderWeek(root, { session }) {
       return g;
     };
     const groups = BIG.map((w) => wheelGroup(w, true));
-    const smallGroup = wheelGroup(SMALL, false);
-    root.append(...groups, smallGroup);
+    const pilotGroup = wheelGroup(PILOT, false);
+    const trailGroup = wheelGroup(TRAIL, false);
+    root.append(pilotGroup, ...groups, trailGroup);
 
-    // side rod across the three crank pins (outer dark bar + inner light bar = a metal bar), bosses, piston rod
-    const bar = (width, inner) => ({ outer: el('line', { class: 'tr-bar', 'stroke-width': width }), inner: el('line', { class: 'tr-barin', 'stroke-width': width - 6 }), inner2: inner });
+    // side rod across the three crank pins, bosses, piston rod and its crosshead
+    const bar = (width) => ({ outer: el('line', { class: 'tr-bar', 'stroke-width': width }), inner: el('line', { class: 'tr-barin', 'stroke-width': width - 6 }) });
     const side = bar(18);
     const piston = bar(13);
     const crosshead = rect(0, 0, 26, 24, 'tr-body', 3);
     const bosses = BIG.map(() => el('circle', { r: 17, class: 'tr-boss' }));
     const pinDots = BIG.map(() => el('circle', { r: 5, class: 'tr-hub' }));
     root.append(piston.outer, piston.inner, crosshead, side.outer, side.inner, ...bosses, ...pinDots);
+
+    // smoke puffs (a ring of circles that rise from the chimney, grow and fade)
+    const puffs = Array.from({ length: PUFFS }, () => el('circle', { cx: -112, cy: -150, r: 8, class: 'tr-smoke' }));
+    root.append(...puffs);
+
     const put2 = (b, x1, y1, x2, y2) => { for (const n of [b.outer, b.inner]) { n.setAttribute('x1', x1); n.setAttribute('y1', y1); n.setAttribute('x2', x2); n.setAttribute('y2', y2); } };
     return {
       root,
-      set(th) {
+      // th: wheel angle (radians, clockwise); phase: where the smoke cycle is (any number); drift: -1..1 (which way smoke leans)
+      set(th, phase = 0, drift = 1) {
         const deg = (th * 180) / Math.PI;
         groups.forEach((g, i) => g.setAttribute('transform', `rotate(${deg} ${BIG[i].cx} ${BIG[i].cy})`));
-        smallGroup.setAttribute('transform', `rotate(${deg * (R / SMALL.r)} ${SMALL.cx} ${SMALL.cy})`);
+        pilotGroup.setAttribute('transform', `rotate(${deg * (R / PILOT.r)} ${PILOT.cx} ${PILOT.cy})`);
+        trailGroup.setAttribute('transform', `rotate(${deg * (R / TRAIL.r)} ${TRAIL.cx} ${TRAIL.cy})`);
+        scroll.setAttribute('transform', `translate(${((((-R * th) % (SLEEPER_GAP * 2)) + SLEEPER_GAP * 2) % (SLEEPER_GAP * 2)) - SLEEPER_GAP * 2} 0)`);
         const pins = BIG.map((w) => [w.cx + Math.cos(th) * PIN_R, w.cy + Math.sin(th) * PIN_R]);
         put2(side, pins[0][0], pins[0][1], pins[2][0], pins[2][1]);
         pins.forEach(([x, y], i) => { bosses[i].setAttribute('cx', x); bosses[i].setAttribute('cy', y); pinDots[i].setAttribute('cx', x); pinDots[i].setAttribute('cy', y); });
-        // crosshead slides along a horizontal guide at axle height; its distance follows the crank
-        const dy = pins[0][1] - AXLE_Y;
+        const dy = pins[0][1] - AXLE_Y; // the crosshead slides along a horizontal guide at axle height
         const cxh = pins[0][0] - Math.sqrt(ROD_LEN * ROD_LEN - dy * dy);
         put2(piston, pins[0][0], pins[0][1], cxh, AXLE_Y);
         crosshead.setAttribute('x', cxh - 13); crosshead.setAttribute('y', AXLE_Y - 12);
+        puffs.forEach((c, i) => {
+          const a = (((phase + i / PUFFS) % 1) + 1) % 1;
+          c.setAttribute('cx', -112 + drift * 90 * a);
+          c.setAttribute('cy', -150 - 105 * a);
+          c.setAttribute('r', 7 + 26 * a);
+          c.setAttribute('opacity', (0.75 * (1 - a)).toFixed(2));
+        });
       },
     };
   }
   const stopRaf = () => { if (raf) cancelAnimationFrame(raf); raf = null; };
-  function spin(train) {
+  function spin(train, state) {
     stopRaf();
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6); return; }
-    const loop = (t) => { train.set((t / 4500) * Math.PI * 2); raf = requestAnimationFrame(loop); }; // one turn every 4.5 seconds
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6, 0.3, 1); return; }
+    let th = 0; let w = 0; let phase = 0; let last = null;
+    const loop = (t) => {
+      const dt = last === null ? 0 : Math.min(0.1, (t - last) / 1000);
+      last = t;
+      const g = state.gear;
+      w += ((g.dir * Math.PI * 2) / g.turn - w) * Math.min(1, dt * 3); // ease to the new speed
+      th += w * dt;
+      phase += dt / g.smoke; // one puff lives for g.smoke seconds
+      train.set(th, phase, Math.max(-1, Math.min(1, -w * 1.2)));
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
+  }
+  function gearBar(state) {
+    const name = h('small', { class: 'tt-gearname muted' });
+    const buttons = GEARS.map((g) => h('button', { type: 'button', class: 'tt-gear', title: `Gear ${g.key}: ${g.name}`, 'aria-label': `Gear ${g.key}: ${g.name}`, onclick: () => pick(g) }, g.key));
+    const pick = (g) => {
+      state.gear = g;
+      buttons.forEach((b, i) => { b.classList.toggle('on', GEARS[i] === g); b.setAttribute('aria-pressed', String(GEARS[i] === g)); });
+      name.textContent = g.name;
+    };
+    pick(state.gear);
+    return h('div', { class: 'tt-gears' }, h('small', { class: 'muted' }, 'Gear'), ...buttons, name);
   }
   const dur = (x) => `${Math.floor(x / 60)}h ${pad(x % 60)}m`;
   function hero() {
@@ -247,7 +308,8 @@ export function renderWeek(root, { session }) {
     const timeEl = h('div', { class: 'tt-bigtime' });
     const nextEl = h('p', { class: 'tt-next' });
     const train = wheels();
-    spin(train);
+    const state = { gear: GEARS[2] };
+    spin(train, state);
     const dots = h('div', { class: 'tt-hours', 'aria-hidden': 'true' });
     const glassNote = h('p', { class: 'tt-glassnote muted' });
     const key = todayKey();
@@ -275,7 +337,7 @@ export function renderWeek(root, { session }) {
     return h('section', { class: 'card wide tt-hero' },
       h('div', {}, h('small', { class: 'muted' }, 'Today'), h('h1', { class: 'tt-bigday' }, NAMES[todayKey()]),
         h('p', { class: 'muted' }, now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })), timeEl, nextEl),
-      h('div', { class: 'tt-clockwrap' }, train.root, dots,
+      h('div', { class: 'tt-clockwrap' }, h('div', { class: 'tt-trainrow' }, train.root, gearBar(state)), dots,
         h('div', { class: 'tt-glasslabels' }, h('span', {}, `Wake ${hhmm(wake)}`), h('span', {}, `Sleep ${hhmm(bed)}`)), glassNote));
   }
   function dayCard() {
