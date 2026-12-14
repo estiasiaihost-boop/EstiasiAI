@@ -260,15 +260,20 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tt-bigday { font-family: var(--font-display); font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 2px 0 4px; }
 .tt-bigtime { font: 700 clamp(30px, 5vw, 46px)/1.1 var(--font-mono); color: var(--teal); margin-top: 6px; }
 .tt-next { margin: 6px 0 0; color: var(--ink); }
-.tt-clockwrap { width: clamp(120px, 22vw, 200px); }
-.tt-clockeye { width: 100%; height: auto; display: block; }
-.ce-ring { fill: none; stroke: var(--line); stroke-width: 3; }
-.ce-tick { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
-.ce-eye { fill: var(--bg); stroke: var(--teal); stroke-width: 3; stroke-linejoin: round; }
-.ce-iris { fill: none; stroke: var(--teal); stroke-width: 3; }
-.ce-hand { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
-.ce-hand.thin { stroke-width: 3; }
-.ce-pupil { fill: var(--teal); }
+.tt-clockwrap { width: clamp(170px, 24vw, 230px); text-align: center; }
+.tt-hourglass { width: 100%; height: auto; max-height: 230px; display: block; }
+.hg-glass { fill: rgba(255, 255, 255, .04); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.hg-cap { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.hg-sand { fill: var(--teal); }
+.hg-stream { stroke: var(--teal); stroke-width: 2; stroke-dasharray: 3 4; animation: hg-fall .8s linear infinite; }
+@keyframes hg-fall { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .hg-stream { animation: none; } }
+.tt-hours { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 8px; }
+.tt-hours i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--muted); }
+.tt-hours i.on { background: var(--teal); border-color: var(--teal); }
+.tt-hours i.now { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(255, 184, 77, .35); }
+.tt-glasslabels { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--muted); margin-top: 6px; }
+.tt-glassnote { margin: 4px 0 0; font-size: 12px; }
 .tt-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 0 14px; align-items: start; }
 .tt-split .card { max-width: none; margin-left: 0; margin-right: 0; }
 .tt-dayname { margin: 0; font-size: 22px; }
@@ -284,7 +289,7 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tt-tips ul { margin: 8px 0 0; padding-left: 18px; }
 .tt-tips li { margin-bottom: 10px; }
 .tt-tips h2 { margin-top: 0; }
-@media (max-width: 720px) { .tt-split { grid-template-columns: 1fr; } .tt-hero { grid-template-columns: minmax(0, 1fr) 110px; } .tt-row { grid-template-columns: 92px minmax(0, 1fr) auto; } .tt-row.edge { grid-template-columns: 92px minmax(0, 1fr); } }
+@media (max-width: 720px) { .tt-split { grid-template-columns: 1fr; } .tt-hero { grid-template-columns: minmax(0, 1fr) 150px; } .tt-clockwrap { width: 150px; } .tt-row { grid-template-columns: 92px minmax(0, 1fr) auto; } .tt-row.edge { grid-template-columns: 92px minmax(0, 1fr); } }
 .tt-days { flex-wrap: wrap; }
 .dash > .wide, .tt-split > * { min-width: 0; }
 
