@@ -256,23 +256,28 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .wk-form > .wide, .wk-form > .actions { grid-column: 1 / -1; }
 
 /* ---- Timetable home (Today / Time, the day list, tips) ---- */
-.tt-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.tt-hero { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); gap: 20px; align-items: center; }
 .tt-bigday { font-family: var(--font-display); font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 2px 0 4px; }
 .tt-bigtime { font: 700 clamp(30px, 5vw, 46px)/1.1 var(--font-mono); color: var(--teal); margin-top: 6px; }
 .tt-next { margin: 6px 0 0; color: var(--ink); }
-.tt-clockwrap { width: clamp(220px, 32vw, 340px); text-align: center; }
+.tt-clockwrap { width: 100%; max-width: 760px; margin-left: auto; text-align: center; }
 .tt-wheels { width: 100%; height: auto; display: block; }
-.tr-rail { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
-.tr-body { fill: var(--bg); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-.tr-roof { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.tr-rail { fill: var(--muted); }
+.tr-detail-fill { fill: var(--line); }
+.tr-sleeper { fill: var(--line); }
+.tr-stone { fill: var(--line); opacity: .8; }
+.tr-body { fill: var(--card); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .tr-detail { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
-.tr-puff { fill: var(--muted); }
-.tr-tyre { fill: var(--bg); stroke: var(--ink); stroke-width: 4; }
-.tr-rim { fill: none; stroke: var(--muted); stroke-width: 2; }
-.tr-spoke { stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; }
+.tr-tyre { fill: var(--bg); stroke: var(--ink); stroke-width: 6; }
+.tr-rim { fill: none; stroke: var(--muted); stroke-width: 3; }
+.tr-spoke { stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; }
+.tr-counter { fill: var(--surface-2); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.tr-hubplate { fill: var(--card); stroke: var(--ink); stroke-width: 4; }
+.tr-bolt { fill: var(--muted); }
 .tr-hub { fill: var(--teal); }
-.tr-pin { fill: var(--bg); stroke: var(--teal); stroke-width: 2.5; }
-.tr-rod { stroke: var(--teal); stroke-width: 5; stroke-linecap: round; }
+.tr-bar { stroke: var(--ink); stroke-linecap: round; }
+.tr-barin { stroke: var(--surface-2); stroke-linecap: round; }
+.tr-boss { fill: var(--card); stroke: var(--ink); stroke-width: 4; }
 .tt-hours { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 8px; }
 .tt-hours i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--muted); }
 .tt-hours i.on { background: var(--teal); border-color: var(--teal); }
@@ -294,7 +299,7 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tt-tips ul { margin: 8px 0 0; padding-left: 18px; }
 .tt-tips li { margin-bottom: 10px; }
 .tt-tips h2 { margin-top: 0; }
-@media (max-width: 720px) { .tt-split { grid-template-columns: 1fr; } .tt-hero { grid-template-columns: 1fr; } .tt-clockwrap { width: min(300px, 100%); margin: 0 auto; } .tt-row { grid-template-columns: 92px minmax(0, 1fr) auto; } .tt-row.edge { grid-template-columns: 92px minmax(0, 1fr); } }
+@media (max-width: 720px) { .tt-split { grid-template-columns: 1fr; } .tt-hero { grid-template-columns: 1fr; } .tt-clockwrap { width: 100%; margin: 0 auto; } .tt-row { grid-template-columns: 92px minmax(0, 1fr) auto; } .tt-row.edge { grid-template-columns: 92px minmax(0, 1fr); } }
 .tt-days { flex-wrap: wrap; }
 .dash > .wide, .tt-split > * { min-width: 0; }
 
