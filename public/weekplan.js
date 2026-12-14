@@ -105,9 +105,10 @@ export function renderWeek(root, { session }) {
   let note = '';
   let timer = null;
   let tick = null;
+  let raf = null;
   let selDate = ymd(new Date());
   let done = {};
-  const stopTimer = () => { clearInterval(timer); timer = null; clearInterval(tick); tick = null; };
+  const stopTimer = () => { clearInterval(timer); timer = null; clearInterval(tick); tick = null; if (raf) cancelAnimationFrame(raf); raf = null; };
 
   const errorBox = h('div', { class: 'error', role: 'alert', hidden: true });
   const showError = (m) => { errorBox.hidden = !m; errorBox.textContent = m || ''; };
@@ -116,7 +117,7 @@ export function renderWeek(root, { session }) {
   const put = (...kids) => {
     clearInterval(timer); timer = null;
     wrap.replaceChildren(...kids);
-    if (!wrap.querySelector('.tt-hero')) { clearInterval(tick); tick = null; } // the clock only runs while it is on screen
+    if (!wrap.querySelector('.tt-hero')) { clearInterval(tick); tick = null; stopRaf(); } // the clock and the wheels only run while they are on screen
   };
 
   async function load() {
@@ -153,40 +154,55 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  // The sand clock shows ONE HOUR: at xx:00 all the sand is on top, at xx:30 half and half, at xx:45 a quarter
-  // is left on top. At the next full hour it starts again. The dots below it count the hours of your day.
-  const GLASS = 'M32 12 H128 C128 70 84 94 83 110 C84 126 128 150 128 208 H32 C32 150 76 126 77 110 C76 94 32 70 32 12 Z';
-  function hourglass() {
-    const root = svg('svg', { viewBox: '0 0 160 220', class: 'tt-hourglass', role: 'img', 'aria-label': 'Sand clock: the minutes of this hour' });
-    const clip = svg('clipPath', { id: 'hg-clip' });
-    clip.append(svg('path', { d: GLASS }));
-    const top = svg('rect', { x: 20, width: 120, class: 'hg-sand', 'clip-path': 'url(#hg-clip)' });
-    const bottom = svg('rect', { x: 20, width: 120, class: 'hg-sand', 'clip-path': 'url(#hg-clip)' });
-    const stream = svg('line', { x1: 80, x2: 80, class: 'hg-stream' });
-    root.append(svg('defs'), top, bottom, stream, svg('path', { d: GLASS, class: 'hg-glass' }),
-      svg('line', { x1: 24, y1: 12, x2: 136, y2: 12, class: 'hg-cap' }), svg('line', { x1: 24, y1: 208, x2: 136, y2: 208, class: 'hg-cap' }));
-    root.firstChild.append(clip);
+  // Train wheels: four wheels (two big, two small) turn on a rail, with coupling rods that move like a real
+  // steam engine's. It is drawn each frame by requestAnimationFrame and stops when the page is left.
+  const WHEELS = [{ cx: 40, r: 34 }, { cx: 108, r: 34 }, { cx: 168, r: 24 }, { cx: 216, r: 24 }];
+  const WHEEL_Y = 70;
+  function wheels() {
+    const root = svg('svg', { viewBox: '-4 0 252 120', class: 'tt-wheels', role: 'img', 'aria-label': 'Train wheels turning' });
+    root.append(svg('line', { x1: -2, y1: WHEEL_Y + 36, x2: 246, y2: WHEEL_Y + 36, class: 'tr-rail' }),
+      svg('line', { x1: WHEELS[0].cx, y1: WHEEL_Y, x2: WHEELS[3].cx, y2: WHEEL_Y, class: 'tr-axle' }));
+    const groups = WHEELS.map(({ cx, r }) => {
+      const g = svg('g');
+      g.append(svg('circle', { cx, cy: WHEEL_Y, r, class: 'tr-tyre' }), svg('circle', { cx, cy: WHEEL_Y, r: r * 0.78, class: 'tr-rim' }));
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i * Math.PI) / 3;
+        g.append(svg('line', { x1: cx, y1: WHEEL_Y, x2: cx + Math.cos(a) * r * 0.78, y2: WHEEL_Y + Math.sin(a) * r * 0.78, class: 'tr-spoke' }));
+      }
+      g.append(svg('circle', { cx: cx + r * 0.55, cy: WHEEL_Y, r: 4.5, class: 'tr-pin' }), svg('circle', { cx, cy: WHEEL_Y, r: 5, class: 'tr-hub' }));
+      return g;
+    });
+    const rods = [svg('line', { class: 'tr-rod' }), svg('line', { class: 'tr-rod' })];
+    root.append(...groups, ...rods);
+    const pin = (w, th) => [w.cx + Math.cos(th) * w.r * 0.55, WHEEL_Y + Math.sin(th) * w.r * 0.55];
     return {
       root,
-      set(p) { // p = 0 (day not started) ... 1 (day over)
-        const topY = 12 + p * 98;
-        const botY = 208 - p * 98;
-        top.setAttribute('y', topY); top.setAttribute('height', Math.max(0, 110 - topY));
-        bottom.setAttribute('y', botY); bottom.setAttribute('height', Math.max(0, 208 - botY));
-        stream.setAttribute('y1', 108); stream.setAttribute('y2', botY);
-        stream.setAttribute('visibility', p > 0 && p < 1 ? 'visible' : 'hidden');
+      set(th) {
+        groups.forEach((g, i) => g.setAttribute('transform', `rotate(${(th * 180) / Math.PI} ${WHEELS[i].cx} ${WHEEL_Y})`));
+        [[0, 1], [2, 3]].forEach(([i, j], k) => {
+          const [x1, y1] = pin(WHEELS[i], th);
+          const [x2, y2] = pin(WHEELS[j], th);
+          rods[k].setAttribute('x1', x1); rods[k].setAttribute('y1', y1); rods[k].setAttribute('x2', x2); rods[k].setAttribute('y2', y2);
+        });
       },
     };
+  }
+  const stopRaf = () => { if (raf) cancelAnimationFrame(raf); raf = null; };
+  function spin(train) {
+    stopRaf();
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6); return; }
+    const loop = (t) => { train.set((t / 3000) * Math.PI * 2); raf = requestAnimationFrame(loop); }; // one turn every 3 seconds
+    raf = requestAnimationFrame(loop);
   }
   const dur = (x) => `${Math.floor(x / 60)}h ${pad(x % 60)}m`;
   function hero() {
     const now = new Date();
     const timeEl = h('div', { class: 'tt-bigtime' });
     const nextEl = h('p', { class: 'tt-next' });
-    const glass = hourglass();
+    const train = wheels();
+    spin(train);
     const dots = h('div', { class: 'tt-hours', 'aria-hidden': 'true' });
     const glassNote = h('p', { class: 'tt-glassnote muted' });
-    const hourNote = h('p', { class: 'tt-hournote' });
     const key = todayKey();
     const wake = tmin(plan.wake.byDay[key] || plan.wake.all);
     let bed = tmin(plan.sleep.byDay[key] || plan.sleep.all);
@@ -198,10 +214,8 @@ export function renderWeek(root, { session }) {
       const d = new Date();
       timeEl.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       const m = d.getHours() * 60 + d.getMinutes();
-            glass.set((d.getMinutes() + d.getSeconds() / 60) / 60); // sand = the minutes of this hour
       const passed = m >= bed ? hoursTotal : Math.floor(Math.max(0, m - wake) / 60);
       dotEls.forEach((el, i) => { el.className = i < passed ? 'on' : i === passed && m >= wake && m < bed ? 'now' : ''; });
-      hourNote.textContent = `${60 - d.getMinutes()} min left this hour`;
       glassNote.textContent = m < wake ? 'Your day has not started yet.' : m >= bed ? 'The day is over. Time to rest.' : `${dur(bed - m)} left today`;
       const evs = (layout.days[todayKey()] || []).filter((b) => b.kind === 'event');
       const cur = evs.find((b) => b.startMin <= m && m < b.endMin);
@@ -214,8 +228,8 @@ export function renderWeek(root, { session }) {
     return h('section', { class: 'card wide tt-hero' },
       h('div', {}, h('small', { class: 'muted' }, 'Today'), h('h1', { class: 'tt-bigday' }, NAMES[todayKey()]),
         h('p', { class: 'muted' }, now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })), timeEl, nextEl),
-      h('div', { class: 'tt-clockwrap' }, glass.root, dots,
-        h('div', { class: 'tt-glasslabels' }, h('span', {}, `Wake ${hhmm(wake)}`), h('span', {}, `Sleep ${hhmm(bed)}`)), hourNote, glassNote));
+      h('div', { class: 'tt-clockwrap' }, train.root, dots,
+        h('div', { class: 'tt-glasslabels' }, h('span', {}, `Wake ${hhmm(wake)}`), h('span', {}, `Sleep ${hhmm(bed)}`)), glassNote));
   }
   function dayCard() {
     const iso = selDate;
