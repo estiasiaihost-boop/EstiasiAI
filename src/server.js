@@ -19,6 +19,7 @@ import { postsForUser, validatePost } from './posts.js';
 import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPostRow, teacherStatus, validateTeacherPost } from './teacher.js';
 import { computeStats } from './stats.js';
 import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
+import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWeekPlan } from './weekplan.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
@@ -432,6 +433,44 @@ export function createApp({
       const nowMin = date === today && isHHMM(q.get('now')) ? toMinutes(q.get('now')) : null;
       const rows = (await needDb().listTasks(user.uid, date, date)).map((t) => ({ ...t, status: effectiveStatus(t, today) }));
       return send(res, 200, { ok: true, date, today, ...buildTimetable(rows, { nowMin }) });
+    }],
+
+    // The weekly timetable (wake/sleep + events). "Make" saves what the student typed; "generate" places their wishes.
+    ['GET', '/api/weekplan', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const plan = (await needDb().getUser(user.uid))?.weekPlan || null;
+      return send(res, 200, { ok: true, plan, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
+    }],
+
+    ['PUT', '/api/weekplan', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const v = validateWeekPlan(body);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const plan = { ...v.value, updatedAt: now().toISOString() };
+      await needDb().saveUser(user.uid, { weekPlan: plan });
+      return send(res, 200, { ok: true, plan, ...layoutWeek(plan) });
+    }],
+
+    ['POST', '/api/weekplan/generate', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const wishes = clean(body?.wishes, 800);
+      if (!wishes || wishes.length < 3) return send(res, 400, { ok: false, errors: [{ field: 'wishes', message: 'Write what you want to do this week.' }] });
+      // Only the fixed things the student typed are kept; earlier generated sessions are replaced.
+      const fixed = (Array.isArray(body.events) ? body.events : []).filter((e) => e?.source !== 'auto');
+      const base = validateWeekPlan({ wake: body.wake, sleep: body.sleep, events: fixed, wishes });
+      if (base.errors.length) return send(res, 400, { ok: false, errors: base.errors });
+      let items = null;
+      let aiUsed = false;
+      if (ai && allow(req.socket.remoteAddress)) {
+        try { items = cleanWishItems(await ai.extractWishes({ text: wishes })); aiUsed = items.length > 0; } catch (e) { log(`wishes fell back: ${e?.code || e?.name}`); }
+      }
+      if (!items?.length) items = fallbackWishes(wishes);
+      const made = generateEvents(items, base.value);
+      const final = validateWeekPlan({ ...base.value, events: [...base.value.events, ...made.events] });
+      if (final.errors.length) return send(res, 400, { ok: false, errors: final.errors });
+      const plan = { ...final.value, updatedAt: now().toISOString() };
+      await needDb().saveUser(user.uid, { weekPlan: plan });
+      return send(res, 200, { ok: true, plan, ...layoutWeek(plan), placed: made.events.length, unplaced: made.unplaced, aiUsed });
     }],
 
     ['POST', '/api/tasks', true, async ({ req, res, body }) => {
