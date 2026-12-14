@@ -9,6 +9,11 @@ const HOUR = 24; // px per hour in the picture (the CSS grid lines use the same 
 const THINK_SECONDS = 5 * 60;
 const pad = (n) => String(n).padStart(2, '0');
 const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hhmm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const tmin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const dateOf = (dayKey) => { const d = new Date(); d.setDate(d.getDate() + DAYS.indexOf(dayKey) - ((d.getDay() + 6) % 7)); return d; };
+const TIPS = ['Do yoga once or twice a week.', 'Exercise 3 or 4 times a week.', '1 day = 1%. Small steps every day add up.', 'Sleep 7 to 9 hours. A tired brain forgets.'];
 const todayKey = () => DAYS[(new Date().getDay() + 6) % 7];
 const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
 const blank = () => ({ wake: { all: '06:00', byDay: {} }, sleep: { all: '22:30', byDay: {} }, events: [], wishes: '' });
@@ -97,18 +102,25 @@ export function renderWeek(root, { session }) {
   let reviewing = false;
   let note = '';
   let timer = null;
-  const stopTimer = () => { clearInterval(timer); timer = null; };
+  let tick = null;
+  let selDay = todayKey();
+  let done = {};
+  const stopTimer = () => { clearInterval(timer); timer = null; clearInterval(tick); tick = null; };
 
   const errorBox = h('div', { class: 'error', role: 'alert', hidden: true });
   const showError = (m) => { errorBox.hidden = !m; errorBox.textContent = m || ''; };
   const wrap = h('div', { class: 'dash' });
   root.replaceChildren(wrap);
-  const put = (...kids) => { stopTimer(); wrap.replaceChildren(...kids); };
+  const put = (...kids) => {
+    clearInterval(timer); timer = null;
+    wrap.replaceChildren(...kids);
+    if (!wrap.querySelector('.tt-hero')) { clearInterval(tick); tick = null; } // the clock only runs while it is on screen
+  };
 
   async function load() {
     const { status, data } = await session.call('GET', '/api/weekplan');
     if (status !== 200) { put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, 'Could not load your timetable.'))); return; }
-    plan = data.plan; layout = data.days ? data : null;
+    plan = data.plan; layout = data.days ? data : null; done = data.done || {};
     view();
   }
 
@@ -129,9 +141,101 @@ export function renderWeek(root, { session }) {
       ? h('div', { class: 'wk-bar' }, h('b', {}, note || 'Your timetable is ready.'),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { reviewing = false; note = ''; view(); } }, 'Finish'), h('button', { type: 'button', onclick: () => change() }, 'Change')))
       : h('div', { class: 'wk-bar' }, h('b', {}, 'Your week'), h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => change() }, 'Change'), makeBtn, genBtn));
-    put(h('section', { class: 'card wide' }, bar, errorBox, picture(layout),
-      layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
-      h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you (dashed)'))));
+    put(hero(), h('div', { class: 'tt-split wide' }, dayCard(), tipsCard()),
+      h('section', { class: 'card wide' }, bar, errorBox, picture(layout),
+        layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
+        h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you (dashed)'))));
+  }
+
+  // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  function clockEye() {
+    const root = svg('svg', { viewBox: '0 0 200 200', class: 'tt-clockeye', role: 'img', 'aria-label': 'Clock' });
+    root.append(svg('circle', { cx: 100, cy: 100, r: 92, class: 'ce-ring' }));
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI) / 6;
+      root.append(svg('line', { x1: 100 + Math.sin(a) * 82, y1: 100 - Math.cos(a) * 82, x2: 100 + Math.sin(a) * 90, y2: 100 - Math.cos(a) * 90, class: 'ce-tick' }));
+    }
+    root.append(svg('path', { d: 'M38 100 Q100 50 162 100 Q100 150 38 100Z', class: 'ce-eye' }), svg('circle', { cx: 100, cy: 100, r: 22, class: 'ce-iris' }));
+    const hourHand = svg('line', { x1: 100, y1: 100, x2: 100, y2: 66, class: 'ce-hand' });
+    const minHand = svg('line', { x1: 100, y1: 100, x2: 100, y2: 46, class: 'ce-hand thin' });
+    root.append(hourHand, minHand, svg('circle', { cx: 100, cy: 100, r: 6, class: 'ce-pupil' }));
+    return { root, set(date) { const m = date.getMinutes(); hourHand.setAttribute('transform', `rotate(${((date.getHours() % 12) + m / 60) * 30} 100 100)`); minHand.setAttribute('transform', `rotate(${m * 6} 100 100)`); } };
+  }
+  function hero() {
+    const now = new Date();
+    const timeEl = h('div', { class: 'tt-bigtime' });
+    const nextEl = h('p', { class: 'tt-next' });
+    const clock = clockEye();
+    const refresh = () => {
+      const d = new Date();
+      timeEl.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      clock.set(d);
+      const m = d.getHours() * 60 + d.getMinutes();
+      const evs = (layout.days[todayKey()] || []).filter((b) => b.kind === 'event');
+      const cur = evs.find((b) => b.startMin <= m && m < b.endMin);
+      const nxt = evs.find((b) => b.startMin > m);
+      nextEl.replaceChildren(...(cur ? [`Now: ${cur.title}, until ${cur.end}`] : nxt ? [`Next: ${nxt.title} at ${nxt.start}`] : ['Nothing more planned today.']));
+    };
+    refresh();
+    clearInterval(tick);
+    tick = setInterval(refresh, 20000);
+    return h('section', { class: 'card wide tt-hero' },
+      h('div', {}, h('small', { class: 'muted' }, 'Today'), h('h1', { class: 'tt-bigday' }, NAMES[todayKey()]),
+        h('p', { class: 'muted' }, now.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })), timeEl, nextEl),
+      h('div', { class: 'tt-clockwrap' }, clock.root));
+  }
+  function dayCard() {
+    const d = selDay;
+    const dt = dateOf(d);
+    const iso = ymd(dt);
+    const isToday = iso === ymd(new Date());
+    const evs = (layout.days[d] || []).filter((b) => b.kind === 'event');
+    const wake = plan.wake.byDay[d] || plan.wake.all;
+    const bed = plan.sleep.byDay[d] || plan.sleep.all;
+    const keyOf = (b) => `${d}|${b.start}|${b.title}`;
+    const ticked = new Set(done[iso] || []);
+    const count = h('small', { class: 'muted' });
+    const fill = h('i', {});
+    const bar = h('div', { class: 'alignbar', role: 'img', 'aria-label': 'Done today' }, fill);
+    const paint = () => {
+      const n = evs.filter((b) => ticked.has(keyOf(b))).length;
+      count.textContent = evs.length ? `${n}/${evs.length} done` : '';
+      fill.style.width = `${evs.length ? Math.round((n / evs.length) * 100) : 0}%`;
+      bar.hidden = !evs.length;
+    };
+    const row = (b) => {
+      const box = h('input', { type: 'checkbox', class: 'tt-check', 'aria-label': `Done: ${b.title}`, disabled: !isToday });
+      box.checked = ticked.has(keyOf(b));
+      box.addEventListener('change', async () => {
+        const want = box.checked;
+        if (want) ticked.add(keyOf(b)); else ticked.delete(keyOf(b));
+        li.classList.toggle('done', want);
+        paint();
+        try {
+          const { status, data } = await session.call('POST', '/api/weekplan/done', { date: iso, key: keyOf(b), done: want, today: iso });
+          if (status !== 200) throw new Error(firstError(data));
+          done = data.done || done;
+        } catch (e) {
+          box.checked = !want; if (want) ticked.delete(keyOf(b)); else ticked.add(keyOf(b)); li.classList.toggle('done', !want); paint(); showError(e.message);
+        }
+      });
+      const li = h('li', { class: `tt-row${box.checked ? ' done' : ''}${b.clash ? ' clash' : ''}` },
+        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title), box);
+      return li;
+    };
+    const edge = (time, label) => h('li', { class: 'tt-row edge' }, h('span', { class: 'tt-rtime' }, time), h('span', { class: 'tt-rtitle' }, label));
+    const chips = h('div', { class: 'tt-days' }, DAYS.map((k) => h('button', { type: 'button', class: `mini${k === d ? ' on' : ''}`, 'aria-pressed': String(k === d), onclick: () => { selDay = k; view(); } }, SHORT[k])));
+    paint();
+    return h('section', { class: 'card tt-daycard' },
+      h('small', { class: 'muted' }, 'Time table'), h('h2', { class: 'tt-dayname' }, NAMES[d], isToday ? h('span', { class: 'tt-flag' }, ' Today') : null),
+      h('p', { class: 'muted' }, dt.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })), chips, count, bar,
+      h('ul', { class: 'tt-rows' }, edge(wake, 'Wake up'), ...evs.map(row), evs.length ? null : h('li', { class: 'muted tt-empty' }, 'Nothing planned for this day.'), edge(bed, 'Sleep')),
+      isToday ? null : h('p', { class: 'muted' }, 'You can tick things only on the day itself.'));
+  }
+  function tipsCard() {
+    return h('aside', { class: 'card tt-tips' }, h('h2', {}, 'More tips'), h('ul', {}, TIPS.map((t) => h('li', {}, t))));
   }
 
   // ---------------------------------------------------------------- Make / Change: one editor with the four parts
