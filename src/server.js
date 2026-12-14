@@ -438,8 +438,9 @@ export function createApp({
     // The weekly timetable (wake/sleep + events). "Make" saves what the student typed; "generate" places their wishes.
     ['GET', '/api/weekplan', false, async ({ req, res }) => {
       const user = await currentUser(req);
-      const plan = (await needDb().getUser(user.uid))?.weekPlan || null;
-      return send(res, 200, { ok: true, plan, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
+      const doc = await needDb().getUser(user.uid);
+      const plan = doc?.weekPlan || null;
+      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
     }],
 
     ['PUT', '/api/weekplan', true, async ({ req, res, body }) => {
@@ -449,6 +450,26 @@ export function createApp({
       const plan = { ...v.value, updatedAt: now().toISOString() };
       await needDb().saveUser(user.uid, { weekPlan: plan });
       return send(res, 200, { ok: true, plan, ...layoutWeek(plan) });
+    }],
+
+    // Tick an event of today's weekly timetable. Only today can be ticked; ticks older than 14 days are dropped.
+    ['POST', '/api/weekplan/done', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body.today, now());
+      const key = typeof body.key === 'string' ? body.key.trim().slice(0, 100) : '';
+      if (!isIsoDate(body.date) || body.date !== today || !key || typeof body.done !== 'boolean') {
+        return send(res, 400, { ok: false, errors: [{ field: 'key', message: 'You can tick things only on the day itself.' }] });
+      }
+      const database = needDb();
+      const doc = await database.getUser(user.uid);
+      if (!doc?.weekPlan) return send(res, 400, { ok: false, errors: [{ field: 'key', message: 'Make your timetable first.' }] });
+      const oldest = addDays(today, -14);
+      const done = Object.fromEntries(Object.entries(doc.planDone || {}).filter(([d]) => d >= oldest));
+      const set = new Set(done[today] || []);
+      if (body.done) set.add(key); else set.delete(key);
+      done[today] = [...set].slice(0, 80);
+      await database.saveUser(user.uid, { planDone: done });
+      return send(res, 200, { ok: true, done });
     }],
 
     ['POST', '/api/weekplan/generate', true, async ({ req, res, body }) => {
