@@ -615,4 +615,5 @@ export const DICT = {
 "The day is over. Time to rest.": "நாள் முடிந்தது. ஓய்வெடுக்கும் நேரம்.",
 "Wake {}": "எழுதல் {}",
 "Sleep {}": "தூக்கம் {}",
+"{} min left this hour": "இந்த மணி நேரத்தில் மீதம் {} நிமிடம்",
 };
