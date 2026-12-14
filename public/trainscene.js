@@ -76,13 +76,13 @@ function figure() {
 }
 
 export function sceneTrain() {
-  const root = svg('svg', { viewBox: '-230 -270 870 580', class: 'tt-wheels', role: 'img', 'aria-label': 'Your train' });
+  const root = svg('svg', { viewBox: '-300 -270 940 580', class: 'tt-wheels', role: 'img', 'aria-label': 'Your train' });
 
   // ---- ground: rail fixed, sleepers and stones scroll past
   const scroll = g();
   for (let x = -320; x < 700; x += GAP) scroll.append(rect(x, RAIL_TOP + 16, 48, 11, 'tr-sleeper', 2));
   for (let i = 0; i < 20; i += 1) scroll.append(circle(-320 + i * 53, RAIL_TOP + 32 + ((i * 17) % 14), 2 + (i % 3), 'tr-stone'));
-  root.append(scroll, rect(-240, RAIL_TOP, 890, 9, 'tr-rail'), rect(-240, RAIL_TOP + 9, 890, 4, 'tr-detail-fill'));
+  root.append(scroll, rect(-310, RAIL_TOP, 960, 9, 'tr-rail'), rect(-310, RAIL_TOP + 9, 960, 4, 'tr-detail-fill'));
 
   // ---- the locomotive body (lowered onto the rail when there are no wheels)
   const body = g(
@@ -93,6 +93,12 @@ export function sceneTrain() {
   );
   [-60, 20, 340, 410].forEach((x) => body.append(line(x, -60, x, 32, 'tr-detail')));
   body.append(rect(-240, 56, 880, 24, 'tr-body', 2), rect(-240, 80, 880, 7, 'tr-detail-fill'));
+  // the bracket over the small front wheels, the cow-catcher (slatted plough) and the headlamp beams, like the sketch
+  body.append(path('M -176 87 L 20 87 L -10 150 L -150 150 Z', 'tr-body'), line(-120, 87, -100, 150, 'tr-detail'), line(-60, 87, -50, 150, 'tr-detail'));
+  const plow = g(path('M -176 56 L -176 262 L -300 262 L -176 100 Z', 'tr-body'));
+  for (let i = 1; i < 7; i += 1) plow.append(line(-176, 100 + i * 23, -176 - i * 21, 262, 'tr-detail'));
+  body.append(plow);
+  [-26, -14, -2].forEach((dy, i) => body.append(line(-190, -14 + dy * 0.3, -300, -14 + dy * 1.6, 'tr-beam')));
   BIG.forEach(({ cx }) => {
     body.append(rect(cx - 36, 26, 72, 30, 'tr-body', 4));
     for (let i = 1; i < 5; i += 1) body.append(line(cx - 36, 26 + i * 6, cx + 36, 26 + i * 6, 'tr-detail'));
@@ -166,6 +172,7 @@ export function sceneTrain() {
     show(bodyWrap, loco);
     show(wheelLayer, wheeled);
     show(scratches, name !== 'train');
+    show(plow, name !== 'pushed');
     show(pilot, name !== 'fire');
     show(lost, name === 'fire');
     show(fire, name === 'fire');
