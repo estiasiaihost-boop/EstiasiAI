@@ -18,8 +18,8 @@ export const R = 92; // radius of the three big wheels
 const RAIL_TOP = 262;
 const AXLE_Y = RAIL_TOP - R;
 const BIG = [96, 284, 472].map((cx) => ({ cx, cy: AXLE_Y, r: R }));
-const PILOT = { cx: -165, cy: RAIL_TOP - 46, r: 46 };
-const PILOT2 = { cx: -62, cy: RAIL_TOP - 40, r: 40 }; // second small front wheel, in the gap before the big ones
+const PILOT = { cx: -142, cy: RAIL_TOP - 42, r: 42 };
+const PILOT2 = { cx: -56, cy: RAIL_TOP - 42, r: 42 }; // second small front wheel, in the gap before the big ones
 const PIN_R = R * 0.55;
 const ROD_LEN = 112;
 const PUFFS = 7;
@@ -116,7 +116,7 @@ export function sceneTrain() {
   const pinDots = BIG.map(() => circle(0, 0, 5, 'tr-hub'));
   const axles = BIG.map(({ cx }) => line(cx, 56, cx, AXLE_Y, 'tr-detail'));
   const wheelLayer = g(...axles, pilot, pilot2, ...groups, piston.outer, piston.inner, crosshead, side.outer, side.inner, ...bosses, ...pinDots);
-  const lost = g(wheelGroup({ cx: -255, cy: RAIL_TOP - 46, r: 46 }, false)); // the front tyre that fell off, rolling away
+  const lost = g(wheelGroup({ cx: -230, cy: RAIL_TOP - 42, r: 42 }, false)); // the front tyre that fell off, rolling away
   const lostWheel = lost.firstChild;
 
   // ---- fire and sparks at the front (front tyre gone)
@@ -205,7 +205,7 @@ export function sceneTrain() {
       crosshead.setAttribute('x', cxh - 13); crosshead.setAttribute('y', AXLE_Y - 12);
     }
     if (stage === 'fire') {
-      lostWheel.setAttribute('transform', `translate(${-((t * 12) % 30)} 0) rotate(${deg * 0.8} -255 ${RAIL_TOP - 46})`);
+      lostWheel.setAttribute('transform', `translate(${-((t * 12) % 30)} 0) rotate(${deg * 0.8} -230 ${RAIL_TOP - 42})`);
       flames.forEach((f, i) => f.setAttribute('transform', `translate(0 ${RAIL_TOP}) scale(1 ${(0.75 + 0.35 * Math.abs(Math.sin(t * 9 + i * 1.7))).toFixed(2)}) translate(0 ${-RAIL_TOP})`));
       sparks.forEach((c, i) => {
         const a = (((t * 2.2 + i / sparks.length) % 1) + 1) % 1;
