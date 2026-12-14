@@ -1,18 +1,20 @@
 // The weekly timetable. Two ways in: "Make" (type everything) and "Generate" (say what you want to do,
 // the app places it). Either way the week ends up as ONE picture, with Finish and Change.
 import { h } from './dom.js';
+import { calendarSection } from './calendar.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const SHORT = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
 const HOUR = 24; // px per hour in the picture (the CSS grid lines use the same number)
-const THINK_SECONDS = 5 * 60;
 const pad = (n) => String(n).padStart(2, '0');
 const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hhmm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 const tmin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const dateOf = (dayKey) => { const d = new Date(); d.setDate(d.getDate() + DAYS.indexOf(dayKey) - ((d.getDay() + 6) % 7)); return d; };
+const isoDate = (iso) => new Date(`${iso}T00:00:00`);
+const plusDays = (iso, n) => { const d = isoDate(iso); d.setDate(d.getDate() + n); return ymd(d); };
+const WEEKDAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const TIPS = ['Do yoga once or twice a week.', 'Exercise 3 or 4 times a week.', '1 day = 1%. Small steps every day add up.', 'Sleep 7 to 9 hours. A tired brain forgets.'];
 const todayKey = () => DAYS[(new Date().getDay() + 6) % 7];
 const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
@@ -103,7 +105,7 @@ export function renderWeek(root, { session }) {
   let note = '';
   let timer = null;
   let tick = null;
-  let selDay = todayKey();
+  let selDate = ymd(new Date());
   let done = {};
   const stopTimer = () => { clearInterval(timer); timer = null; clearInterval(tick); tick = null; };
 
@@ -134,7 +136,7 @@ export function renderWeek(root, { session }) {
         h('p', { class: 'muted' }, 'Make it yourself, or tell us what you want to do and we will place it for you.'),
         h('div', { class: 'wk-choices' },
           h('div', { class: 'wk-choice' }, h('b', {}, 'Make'), h('p', { class: 'muted' }, 'Type your wake-up time, sleep time and what you do each day.'), makeBtn),
-          h('div', { class: 'wk-choice' }, h('b', {}, 'Generate'), h('p', { class: 'muted' }, 'Think for 5 minutes about your week. We build the timetable.'), genBtn)), errorBox));
+          h('div', { class: 'wk-choice' }, h('b', {}, 'Generate'), h('p', { class: 'muted' }, 'Think about your week for about 5 minutes. We build the timetable.'), genBtn)), errorBox));
       return;
     }
     const bar = reviewing
@@ -142,6 +144,7 @@ export function renderWeek(root, { session }) {
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { reviewing = false; note = ''; view(); } }, 'Finish'), h('button', { type: 'button', onclick: () => change() }, 'Change')))
       : h('div', { class: 'wk-bar' }, h('b', {}, 'Your week'), h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => change() }, 'Change'), makeBtn, genBtn));
     put(hero(), h('div', { class: 'tt-split wide' }, dayCard(), tipsCard()),
+      calendarSection({ session, getPlan: () => plan, getLayout: () => layout, getDone: () => done, getSel: () => selDate, onSelect: (iso) => { selDate = iso; view(); } }),
       h('section', { class: 'card wide' }, bar, errorBox, picture(layout),
         layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you (dashed)'))));
@@ -187,9 +190,9 @@ export function renderWeek(root, { session }) {
       h('div', { class: 'tt-clockwrap' }, clock.root));
   }
   function dayCard() {
-    const d = selDay;
-    const dt = dateOf(d);
-    const iso = ymd(dt);
+    const iso = selDate;
+    const dt = isoDate(iso);
+    const d = WEEKDAY[dt.getDay()];
     const isToday = iso === ymd(new Date());
     const evs = (layout.days[d] || []).filter((b) => b.kind === 'event');
     const wake = plan.wake.byDay[d] || plan.wake.all;
@@ -226,7 +229,7 @@ export function renderWeek(root, { session }) {
       return li;
     };
     const edge = (time, label) => h('li', { class: 'tt-row edge' }, h('span', { class: 'tt-rtime' }, time), h('span', { class: 'tt-rtitle' }, label));
-    const chips = h('div', { class: 'tt-days' }, DAYS.map((k) => h('button', { type: 'button', class: `mini${k === d ? ' on' : ''}`, 'aria-pressed': String(k === d), onclick: () => { selDay = k; view(); } }, SHORT[k])));
+    const chips = h('div', { class: 'tt-days' }, DAYS.map((k, i) => h('button', { type: 'button', class: `mini${k === d ? ' on' : ''}`, 'aria-pressed': String(k === d), onclick: () => { selDate = plusDays(iso, i - DAYS.indexOf(d)); view(); } }, SHORT[k])));
     paint();
     return h('section', { class: 'card tt-daycard' },
       h('small', { class: 'muted' }, 'Time table'), h('h2', { class: 'tt-dayname' }, NAMES[d], isToday ? h('span', { class: 'tt-flag' }, ' Today') : null),
@@ -266,25 +269,15 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- Generate: wishes -> sleep/wake -> fixed events -> picture
   function generate(startDraft) {
     const draft = startDraft || blank();
-    let left = THINK_SECONDS;
     const step1 = () => {
       const text = h('textarea', { maxlength: 800, rows: 6, placeholder: 'e.g. Physics paper practice 3 times, Chemistry revision, gym, learn English' });
       text.value = draft.wishes;
       text.addEventListener('input', () => { draft.wishes = text.value; next.disabled = draft.wishes.trim().length < 3; });
-      const clock = h('div', { class: 'clock', role: 'timer', 'aria-live': 'off' }, '5:00');
-      const go = h('button', { type: 'button' }, 'Start 5 minutes');
-      const draw = () => { clock.textContent = left > 0 ? `${Math.floor(left / 60)}:${pad(left % 60)}` : 'Time is up. Write it down.'; };
-      go.addEventListener('click', () => {
-        if (timer) { stopTimer(); go.textContent = 'Resume'; return; }
-        if (left <= 0) left = THINK_SECONDS;
-        go.textContent = 'Pause';
-        timer = setInterval(() => { left -= 1; draw(); if (left <= 0) { stopTimer(); go.textContent = 'Start 5 minutes'; text.focus(); } }, 1000);
-      });
       const next = h('button', { type: 'button', class: 'primary', disabled: draft.wishes.trim().length < 3 }, 'Next');
       next.addEventListener('click', step2);
-      put(h('section', { class: 'card wide' }, h('p', { class: 'muted' }, 'Step 1 of 3'), h('h1', {}, 'Think for 5 minutes: what do you want to do this week?'),
-        h('p', { class: 'muted' }, 'Studying, classes, sports, rest, anything. Write it in your own words (Sinhala, Tamil or English).'),
-        clock, h('div', { class: 'actions center' }, go), text,
+      put(h('section', { class: 'card wide' }, h('p', { class: 'muted' }, 'Step 1 of 3'), h('h1', {}, 'What do you want to do this week?'),
+        h('p', { class: 'tt-remind' }, 'Friendly reminder: take about 5 minutes to think about your week first. There is no timer, no rush.'),
+        h('p', { class: 'muted' }, 'Studying, classes, sports, rest, anything. Write it in your own words (Sinhala, Tamil or English).'), text,
         h('div', { class: 'actions' }, next, h('button', { type: 'button', onclick: () => view() }, 'Cancel'))));
     };
     const step2 = () => {
