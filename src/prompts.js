@@ -58,6 +58,14 @@ export function followupsUser({ goal, classification, profile }) {
 export const CATEGORIZE_SYSTEM = `You put one daily task into a category for a task tracking app.
 ${DATA_RULE}
 category must be exactly one of: ${TASK_CATEGORIES.join(', ')}
-Use other only when nothing fits. Return only the JSON object.`;
+Use other only when nothing fits.
+onGoal is true only when finishing this task clearly moves the person towards their stated goal. If no goal is given, or the link is weak or unclear, onGoal is false. Return only the JSON object.`;
 
-export const categorizeUser = ({ title }) => JSON.stringify({ task: title });
+export const categorizeUser = ({ title, goal }) => JSON.stringify({ task: title, goal: goal || '' });
+
+export const WISHES_SYSTEM = `A student writes what they want to do in one week. Turn it into a list of activities.
+${DATA_RULE}
+Use only activities the student actually wrote. Never invent new ones. Keep each title short, in the student's own language.
+sessionsPerWeek is a whole number from 1 to 7 and minutes is how long one session lasts (15 to 240). If the student gave numbers (for example "physics 3 times, 2 hours each"), use them. If not, choose sensible values for a student: 2 to 4 sessions of 45 to 90 minutes. Return only the JSON object.`;
+
+export const wishesUser = ({ text }) => JSON.stringify({ week: text });
