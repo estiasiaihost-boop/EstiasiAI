@@ -341,3 +341,16 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .cal-add { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; gap: 8px; margin-top: 10px; }
 @media (max-width: 720px) { .cal-d { min-height: 46px; } .cal-add { grid-template-columns: minmax(0, 1fr) 70px auto; } }
 
+
+/* the train scene: people, damage, fire */
+.tr-fig { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; fill: none; }
+.tr-head { fill: var(--card); stroke: var(--ink); stroke-width: 4; }
+.tr-scratch { stroke: var(--bad); stroke-width: 3; stroke-linecap: round; opacity: .85; }
+.tr-flame { fill: var(--bad); transform-box: fill-box; transform-origin: bottom; }
+.tr-flame2 { fill: var(--teal); }
+.tr-spark { fill: var(--teal); }
+.tr-tear { fill: #6cb6ff; }
+.tr-scrap { fill: var(--surface-2); stroke: var(--muted); stroke-width: 3; stroke-linejoin: round; }
+.tr-rust { stroke: var(--warn); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.tt-wheels[data-stage="tyres"] .tr-tyre, .tt-wheels[data-stage="fire"] .tr-tyre { stroke-dasharray: 64 12; }
+.tt-trainnote { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--ink); }
