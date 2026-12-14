@@ -1,13 +1,14 @@
 // Timetable: today's (or tomorrow's) tasks laid out on a clock, with free gaps, a "now" marker and quick add.
 import { h } from './dom.js';
 import { cap, duration } from './charts.js';
+import { renderWeek } from './weekplan.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hhmm = (min) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 
-export function renderTimetable(root, { session, config }) {
+function renderToday(root, { session, config }) {
   const today = ymd(new Date());
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ymd(d); })();
   let date = today;
@@ -53,6 +54,17 @@ export function renderTimetable(root, { session, config }) {
   const drawDays = () => dayBar.replaceChildren(dayBtn('Today', today), dayBtn('Tomorrow', tomorrow));
 
   // ---------------------------------------------------------------- timeline
+  const planCard = h('section', { class: 'card wide', hidden: true }, h('h2', {}, 'From your weekly timetable'));
+  const planList = h('ul', { class: 'tasks' });
+  planCard.append(planList);
+  let weekDays = null;
+  const dayKey = (iso) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${iso}T00:00:00`).getDay()];
+  const drawPlan = () => {
+    const list = (weekDays?.[dayKey(date)] || []).filter((b) => b.kind === 'event');
+    planCard.hidden = !list.length;
+    planList.replaceChildren(...list.map((b) => h('li', { class: 'task' }, h('span', { class: 'ttitle' }, b.title), h('span', { class: 'tmeta' }, ` ${b.start} - ${b.end}`))));
+  };
+  session.call('GET', '/api/weekplan').then(({ status, data }) => { if (status === 200 && data.days) { weekDays = data.days; drawPlan(); } }).catch(() => {});
   const summary = h('div', { class: 'tt-summary' });
   const line = h('ol', { class: 'tt-line' });
   const loose = h('div', { class: 'tt-loose', hidden: true });
@@ -91,6 +103,7 @@ export function renderTimetable(root, { session, config }) {
 
   function draw() {
     drawDays();
+    drawPlan();
     const data = last;
     if (!data) return;
     const live = date === today ? nowMinutes() : null;
@@ -128,9 +141,10 @@ export function renderTimetable(root, { session, config }) {
     draw();
   }
 
-  const head = h('section', { class: 'card wide' }, h('h1', {}, 'Timetable'),
+  const head = h('section', { class: 'card wide' }, h('h2', {}, 'Today'),
     h('p', { class: 'muted' }, `${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. Your tasks, in order, on the clock.`), dayBar, errorBox);
   root.replaceChildren(h('div', { class: 'dash' }, head,
+    planCard,
     h('section', { class: 'card' }, h('h2', {}, 'Add a task'), form),
     h('section', { class: 'card' }, h('h2', {}, 'Summary'), summary),
     h('section', { class: 'card wide' }, h('h2', {}, 'Your day'), line, loose)));
@@ -138,4 +152,19 @@ export function renderTimetable(root, { session, config }) {
   guard(load);
   tick = setInterval(() => { if (last) draw(); }, 60000); // keeps "next" and "time has passed" fresh
   return () => { clearInterval(tick); tick = null; };
+}
+
+export function renderTimetable(root, opts) {
+  let tab = 'week';
+  let leave = () => {};
+  const panel = h('div', { class: 'wide' });
+  const tabs = h('div', { class: 'tt-days' });
+  const show = () => {
+    leave();
+    tabs.replaceChildren(...[['week', 'My week'], ['today', 'Today']].map(([key, label]) => h('button', { type: 'button', class: `mini${tab === key ? ' on' : ''}`, 'aria-pressed': String(tab === key), onclick: () => { tab = key; show(); } }, label)));
+    leave = (tab === 'week' ? renderWeek : renderToday)(panel, opts) || (() => {});
+  };
+  root.replaceChildren(h('div', { class: 'dash' }, h('section', { class: 'card wide' }, h('h1', {}, 'Timetable'), tabs), panel));
+  show();
+  return () => leave();
 }
