@@ -616,4 +616,9 @@ export const DICT = {
 "Wake {}": "ඇහැරීම {}",
 "Sleep {}": "නින්ද {}",
 "{} min left this hour": "මේ පැයේ ඉතිරි මිනිත්තු {}",
+  "Gear": "Gear",
+  "very fast": "ඉතා වේගවත්",
+  "normal": "සාමාන්\u200dය",
+  "regular": "සුපුරුදු",
+  "reverse": "පසුපසට",
 };
