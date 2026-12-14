@@ -154,63 +154,91 @@ export function renderWeek(root, { session }) {
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
   const NS = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  // An old steam train, side view, facing right: cab, boiler, chimney with puffing steam, cowcatcher, and four
-  // wheels (two big drivers, two small) that turn with coupling rods like a real steam engine's.
-  // Drawn each frame by requestAnimationFrame; it stops when the page is left.
-  const RAIL_Y = 120;
-  const WHEELS = [{ cx: 56, cy: 94, r: 26 }, { cx: 112, cy: 94, r: 26 }, { cx: 164, cy: 105, r: 15 }, { cx: 198, cy: 105, r: 15 }];
+  // An old steam locomotive, close up (like a photo of its drive wheels): three big coupled wheels with many
+  // thin spokes, counterweights, bolted hubs and a long side rod across the crank pins, one small wheel at the
+  // edge, a piston rod running off to the left, springs above the axles and the rail with its sleepers.
+  // It is drawn each frame by requestAnimationFrame and stops when the page is left.
+  const R = 92; // radius of the three big wheels
+  const RAIL_TOP = 262;
+  const AXLE_Y = RAIL_TOP - R;
+  const BIG = [96, 284, 472].map((cx) => ({ cx, cy: AXLE_Y, r: R }));
+  const SMALL = { cx: 598, cy: RAIL_TOP - 50, r: 50 };
+  const PIN_R = R * 0.55;
+  const ROD_LEN = 132; // the piston rod from the first crank pin to its crosshead on the left
   function wheels() {
-    const root = svg('svg', { viewBox: '0 0 270 140', class: 'tt-wheels', role: 'img', 'aria-label': 'An old steam train, its wheels turning' });
-    const line = (x1, y1, x2, y2, cls) => svg('line', { x1, y1, x2, y2, class: cls });
-    const rect = (x, y, w, hh, cls, rx = 0) => svg('rect', { x, y, width: w, height: hh, rx, class: cls });
-    root.append(
-      line(0, RAIL_Y, 270, RAIL_Y, 'tr-rail'),
-      rect(22, 78, 214, 8, 'tr-body', 2),                       // frame
-      rect(20, 24, 62, 50, 'tr-body', 4), line(16, 22, 86, 22, 'tr-roof'), rect(32, 34, 24, 20, 'tr-detail', 3), // cab, roof, window
-      rect(82, 46, 142, 32, 'tr-body', 12),                      // boiler
-      line(112, 46, 112, 78, 'tr-detail'), line(160, 46, 160, 78, 'tr-detail'),
-      svg('path', { d: 'M126 46 Q136 34 146 46', class: 'tr-body' }), // dome
-      svg('path', { d: 'M203 46 L207 28 L223 28 L227 46', class: 'tr-body' }), line(203, 28, 227, 28, 'tr-roof'), // chimney
-      svg('path', { d: 'M236 78 L256 120 L224 120 Z', class: 'tr-body' }), // cowcatcher
-      svg('circle', { cx: 232, cy: 62, r: 4, class: 'tr-hub' }), // headlamp
-      rect(160, 84, 34, 12, 'tr-body', 3),                       // cylinder
-    );
-    const puffs = [0, 1, 2].map(() => svg('circle', { class: 'tr-puff' }));
-    root.append(...puffs);
-    const groups = WHEELS.map(({ cx, cy, r }) => {
-      const g = svg('g');
-      g.append(svg('circle', { cx, cy, r, class: 'tr-tyre' }), svg('circle', { cx, cy, r: r * 0.78, class: 'tr-rim' }));
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i * Math.PI) / 3;
-        g.append(line(cx, cy, cx + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.78, 'tr-spoke'));
-      }
-      g.append(svg('circle', { cx: cx + r * 0.55, cy, r: Math.max(3, r * 0.17), class: 'tr-pin' }), svg('circle', { cx, cy, r: Math.max(3, r * 0.19), class: 'tr-hub' }));
-      return g;
+    const root = svg('svg', { viewBox: '-100 0 740 310', class: 'tt-wheels', role: 'img', 'aria-label': 'The drive wheels of an old steam locomotive, turning' });
+    const el = (tag, attrs) => svg(tag, attrs);
+    const line = (x1, y1, x2, y2, cls) => el('line', { x1, y1, x2, y2, class: cls });
+    const rect = (x, y, w, hh, cls, rx = 0) => el('rect', { x, y, width: w, height: hh, rx, class: cls });
+    const polar = (cx, cy, r, a) => `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
+
+    // rail, sleepers, a few stones
+    const ground = [rect(-110, RAIL_TOP, 760, 9, 'tr-rail'), rect(-110, RAIL_TOP + 9, 760, 4, 'tr-detail-fill')];
+    for (let x = -120; x < 660; x += 74) ground.push(rect(x, RAIL_TOP + 16, 48, 11, 'tr-sleeper', 2));
+    for (let i = 0; i < 26; i += 1) ground.push(el('circle', { cx: (i * 53) % 640, cy: RAIL_TOP + 32 + ((i * 17) % 14), r: 2 + (i % 3), class: 'tr-stone' }));
+    root.append(...ground);
+
+    // frame beam behind the wheels and a spring stack above every axle
+    root.append(rect(-110, 56, 760, 24, 'tr-body', 2), rect(-110, 80, 760, 7, 'tr-detail-fill'));
+    BIG.forEach(({ cx }) => {
+      root.append(rect(cx - 36, 22, 72, 34, 'tr-body', 4));
+      for (let i = 1; i < 6; i += 1) root.append(line(cx - 36, 22 + i * 5.6, cx + 36, 22 + i * 5.6, 'tr-detail'));
+      root.append(line(cx, 56, cx, AXLE_Y, 'tr-detail'));
     });
-    const rods = [svg('line', { class: 'tr-rod' }), svg('line', { class: 'tr-rod' })];
-    root.append(...groups, ...rods);
-    const pin = (w, th) => [w.cx + Math.cos(th) * w.r * 0.55, w.cy + Math.sin(th) * w.r * 0.55];
+
+    const wheelGroup = ({ cx, cy, r }, counterweight) => {
+      const g = el('g');
+      g.append(el('circle', { cx, cy, r, class: 'tr-tyre' }), el('circle', { cx, cy, r: r * 0.9, class: 'tr-rim' }));
+      const spokes = Math.round(r / 4.6); // many thin spokes, like the photo
+      for (let i = 0; i < spokes; i += 1) {
+        const ang = (i * 2 * Math.PI) / spokes;
+        g.append(el('line', { x1: cx + Math.cos(ang) * r * 0.2, y1: cy + Math.sin(ang) * r * 0.2, x2: cx + Math.cos(ang) * r * 0.9, y2: cy + Math.sin(ang) * r * 0.9, class: 'tr-spoke' }));
+      }
+      if (counterweight) { // the crescent plate on the side opposite the crank pin
+        const a0 = Math.PI - 1.0;
+        const a1 = Math.PI + 1.0;
+        g.append(el('path', { d: `M ${polar(cx, cy, r * 0.84, a0)} A ${r * 0.84} ${r * 0.84} 0 0 1 ${polar(cx, cy, r * 0.84, a1)} L ${polar(cx, cy, r * 0.36, a1)} A ${r * 0.36} ${r * 0.36} 0 0 0 ${polar(cx, cy, r * 0.36, a0)} Z`, class: 'tr-counter' }));
+      }
+      g.append(el('circle', { cx, cy, r: r * 0.22, class: 'tr-hubplate' }));
+      for (let i = 0; i < 6; i += 1) g.append(el('circle', { cx: cx + Math.cos((i * Math.PI) / 3) * r * 0.15, cy: cy + Math.sin((i * Math.PI) / 3) * r * 0.15, r: 2.4, class: 'tr-bolt' }));
+      g.append(el('circle', { cx, cy, r: r * 0.07, class: 'tr-hub' }));
+      return g;
+    };
+    const groups = BIG.map((w) => wheelGroup(w, true));
+    const smallGroup = wheelGroup(SMALL, false);
+    root.append(...groups, smallGroup);
+
+    // side rod across the three crank pins (outer dark bar + inner light bar = a metal bar), bosses, piston rod
+    const bar = (width, inner) => ({ outer: el('line', { class: 'tr-bar', 'stroke-width': width }), inner: el('line', { class: 'tr-barin', 'stroke-width': width - 6 }), inner2: inner });
+    const side = bar(18);
+    const piston = bar(13);
+    const crosshead = rect(0, 0, 26, 24, 'tr-body', 3);
+    const bosses = BIG.map(() => el('circle', { r: 17, class: 'tr-boss' }));
+    const pinDots = BIG.map(() => el('circle', { r: 5, class: 'tr-hub' }));
+    root.append(piston.outer, piston.inner, crosshead, side.outer, side.inner, ...bosses, ...pinDots);
+    const put2 = (b, x1, y1, x2, y2) => { for (const n of [b.outer, b.inner]) { n.setAttribute('x1', x1); n.setAttribute('y1', y1); n.setAttribute('x2', x2); n.setAttribute('y2', y2); } };
     return {
       root,
-      set(th, ms = 0) {
-        groups.forEach((g, i) => g.setAttribute('transform', `rotate(${(th * 180) / Math.PI} ${WHEELS[i].cx} ${WHEELS[i].cy})`));
-        [[0, 1], [2, 3]].forEach(([i, j], k) => {
-          const [x1, y1] = pin(WHEELS[i], th);
-          const [x2, y2] = pin(WHEELS[j], th);
-          rods[k].setAttribute('x1', x1); rods[k].setAttribute('y1', y1); rods[k].setAttribute('x2', x2); rods[k].setAttribute('y2', y2);
-        });
-        puffs.forEach((c, i) => { // steam rises from the chimney, grows and fades, then starts again
-          const ph = ((ms / 2400) + i / 3) % 1;
-          c.setAttribute('cx', 216 + ph * 20); c.setAttribute('cy', 24 - ph * 22); c.setAttribute('r', 3 + ph * 8); c.setAttribute('opacity', (1 - ph) * 0.8);
-        });
+      set(th) {
+        const deg = (th * 180) / Math.PI;
+        groups.forEach((g, i) => g.setAttribute('transform', `rotate(${deg} ${BIG[i].cx} ${BIG[i].cy})`));
+        smallGroup.setAttribute('transform', `rotate(${deg * (R / SMALL.r)} ${SMALL.cx} ${SMALL.cy})`);
+        const pins = BIG.map((w) => [w.cx + Math.cos(th) * PIN_R, w.cy + Math.sin(th) * PIN_R]);
+        put2(side, pins[0][0], pins[0][1], pins[2][0], pins[2][1]);
+        pins.forEach(([x, y], i) => { bosses[i].setAttribute('cx', x); bosses[i].setAttribute('cy', y); pinDots[i].setAttribute('cx', x); pinDots[i].setAttribute('cy', y); });
+        // crosshead slides along a horizontal guide at axle height; its distance follows the crank
+        const dy = pins[0][1] - AXLE_Y;
+        const cxh = pins[0][0] - Math.sqrt(ROD_LEN * ROD_LEN - dy * dy);
+        put2(piston, pins[0][0], pins[0][1], cxh, AXLE_Y);
+        crosshead.setAttribute('x', cxh - 13); crosshead.setAttribute('y', AXLE_Y - 12);
       },
     };
   }
   const stopRaf = () => { if (raf) cancelAnimationFrame(raf); raf = null; };
   function spin(train) {
     stopRaf();
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6, 600); return; }
-    const loop = (t) => { train.set((t / 3000) * Math.PI * 2, t); raf = requestAnimationFrame(loop); }; // one turn every 3 seconds
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { train.set(0.6); return; }
+    const loop = (t) => { train.set((t / 4500) * Math.PI * 2); raf = requestAnimationFrame(loop); }; // one turn every 4.5 seconds
     raf = requestAnimationFrame(loop);
   }
   const dur = (x) => `${Math.floor(x / 60)}h ${pad(x % 60)}m`;
