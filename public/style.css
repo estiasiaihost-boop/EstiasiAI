@@ -256,11 +256,11 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .wk-form > .wide, .wk-form > .actions { grid-column: 1 / -1; }
 
 /* ---- Timetable home (Today / Time, the day list, tips) ---- */
-.tt-hero { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); gap: 20px; align-items: center; }
+.tt-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; }
 .tt-bigday { font-family: var(--font-display); font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 2px 0 4px; }
 .tt-bigtime { font: 700 clamp(30px, 5vw, 46px)/1.1 var(--font-mono); color: var(--teal); margin-top: 6px; }
 .tt-next { margin: 6px 0 0; color: var(--ink); }
-.tt-clockwrap { width: 100%; max-width: 570px; margin-left: auto; text-align: center; }
+.tt-clockwrap { width: 100%; max-width: 380px; margin: 0 auto; text-align: center; }
 .tt-wheels { width: 100%; height: auto; display: block; }
 .tr-rail { fill: var(--muted); }
 .tr-detail-fill { fill: var(--line); }
