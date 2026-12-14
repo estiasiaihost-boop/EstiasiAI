@@ -1,8 +1,9 @@
 // AI providers. "openai" talks to the OpenAI Chat Completions API with strict JSON-schema output.
 // "mock" is a keyword-based stand-in so the whole quiz can be tried without an API key.
 import { CLARITY, DOMAINS, EFFORT_TYPES, GOAL_TYPES, RISK, TASK_CATEGORIES } from './constants.js';
-import { CATEGORIZE_SYSTEM, CLASSIFY_SYSTEM, FOLLOWUPS_SYSTEM, categorizeUser, classifyUser, followupsUser } from './prompts.js';
-import { keywordCategory } from './tasks.js';
+import { CATEGORIZE_SYSTEM, CLASSIFY_SYSTEM, FOLLOWUPS_SYSTEM, WISHES_SYSTEM, categorizeUser, classifyUser, followupsUser, wishesUser } from './prompts.js';
+import { cleanWishItems, fallbackWishes } from './weekplan.js';
+import { keywordCategory, overlapsGoal } from './tasks.js';
 import { AiError, sanitizeClassification, sanitizeFollowups } from './sanitize.js';
 
 const CLASSIFY_SCHEMA = {
@@ -58,10 +59,31 @@ const FOLLOWUPS_SCHEMA = {
 const CATEGORIZE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['category'],
-  properties: { category: { type: 'string', enum: TASK_CATEGORIES } },
+  required: ['category', 'onGoal'],
+  properties: { category: { type: 'string', enum: TASK_CATEGORIES }, onGoal: { type: 'boolean' } },
 };
-const sanitizeCategory = (raw) => (TASK_CATEGORIES.includes(raw?.category) ? raw.category : 'other');
+const sanitizeCategory = (raw) => ({
+  category: TASK_CATEGORIES.includes(raw?.category) ? raw.category : 'other',
+  onGoal: raw?.onGoal === true,
+});
+
+const WISHES_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'sessionsPerWeek', 'minutes'],
+        properties: { title: { type: 'string' }, sessionsPerWeek: { type: 'integer' }, minutes: { type: 'integer' } },
+      },
+    },
+  },
+};
+const sanitizeWishes = (raw) => ({ items: cleanWishItems(raw?.items) });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -138,6 +160,7 @@ export function createOpenAI({
     classify: (input) => call(CLASSIFY_SYSTEM, classifyUser(input), 'goal_classification', CLASSIFY_SCHEMA, sanitizeClassification),
     followups: (input) => call(FOLLOWUPS_SYSTEM, followupsUser(input), 'goal_followups', FOLLOWUPS_SCHEMA, sanitizeFollowups),
     categorize: (input) => call(CATEGORIZE_SYSTEM, categorizeUser(input), 'task_category', CATEGORIZE_SCHEMA, sanitizeCategory),
+    extractWishes: async (input) => (await call(WISHES_SYSTEM, wishesUser(input), 'week_wishes', WISHES_SCHEMA, sanitizeWishes)).items,
   };
 }
 
@@ -154,8 +177,11 @@ const MOCK_RULES = [
 export function createMock() {
   return {
     provider: 'mock',
-    async categorize({ title }) {
-      return keywordCategory(title);
+    async categorize({ title, goal }) {
+      return { category: keywordCategory(title), onGoal: overlapsGoal(title, goal) };
+    },
+    async extractWishes({ text }) {
+      return fallbackWishes(text);
     },
     async classify({ goal, clarification }) {
       const text = `${goal} ${clarification || ''}`;
