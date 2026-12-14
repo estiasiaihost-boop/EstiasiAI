@@ -162,7 +162,7 @@ export function renderWeek(root, { session }) {
   const AXLE_Y = RAIL_TOP - R;
   const BIG = [96, 284, 472].map((cx) => ({ cx, cy: AXLE_Y, r: R }));
   const PILOT = { cx: -165, cy: RAIL_TOP - 46, r: 46 };
-  const TRAIL = { cx: 598, cy: RAIL_TOP - 50, r: 50 };
+  const TRAIL = { cx: 566, cy: RAIL_TOP - 50, r: 50 };
   const PIN_R = R * 0.55;
   const ROD_LEN = 112; // the piston rod from the first crank pin to its crosshead on the left
   const PUFFS = 7;
