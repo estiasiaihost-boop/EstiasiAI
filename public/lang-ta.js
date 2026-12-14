@@ -610,4 +610,9 @@ export const DICT = {
 "No extra work for this day yet.": "இந்த நாளுக்கு கூடுதல் வேலை இல்லை.",
 "Add": "சேர்",
 "e.g. 5 push-ups": "எ.கா. 5 புஷ்-அப்",
+"{} left today": "இன்றைக்கு மீதம் {}",
+"Your day has not started yet.": "உங்கள் நாள் இன்னும் தொடங்கவில்லை.",
+"The day is over. Time to rest.": "நாள் முடிந்தது. ஓய்வெடுக்கும் நேரம்.",
+"Wake {}": "எழுதல் {}",
+"Sleep {}": "தூக்கம் {}",
 };
