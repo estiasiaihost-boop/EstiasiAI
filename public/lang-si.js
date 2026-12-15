@@ -655,4 +655,7 @@ export const DICT = {
 "Reminder messages before the task and at its end.": "කාර්යයට පෙරත් එහි අවසානයේත් මතක් කිරීමේ පණිවිඩ.",
 "Notifications are on. They show while this page is open in your browser.": "දැනුම්දීම් ක්‍රියාත්මකයි. මෙම පිටුව බ්‍රවුසරයේ විවෘතව ඇති විට පෙන්වයි.",
 "You can press Start and Done only on the day itself.": "Start සහ Done ඔබන්න පුළුවන් ඒ දවසේම පමණි.",
+"Week summary": "සතිය සාරාංශය",
+"Last 7 days": "පසුගිය දින 7",
+"On time": "වේලාවට",
 };
