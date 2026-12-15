@@ -44,6 +44,30 @@ function buildWheel(outerR, innerR, spokes, counterweight) {
   return w;
 }
 
+/** Demo scene 2/3 wheel: chipped, bent rim, cracked and bent spokes, a chip scar. */
+function chippedRim(radius, n, seed) {
+  const pts = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * Math.PI * 2; let r = radius; const wave = Math.sin(i * 1.9 + seed);
+    if (wave > 0.78) r = radius - radius * 0.14; else if (wave < -0.72) r = radius - radius * 0.07;
+    pts.push(`${num(Math.cos(a) * r)},${num(Math.sin(a) * r)}`);
+  }
+  return `M ${pts.join(' L ')} Z`;
+}
+function buildDamaged(outerR, innerR, spokes, seed, cw) {
+  const w = g(path(chippedRim(outerR, 28, seed), 'tr-bodyfill'), path(chippedRim(innerR, 24, seed + 1.2), 'tr-thin'));
+  for (let i = 0; i < spokes; i += 1) {
+    const a = (i / spokes) * Math.PI * 2; const ex = Math.cos(a) * (innerR - 1); const ey = Math.sin(a) * (innerR - 1); const sw = cw ? 2.1 : 1.6;
+    if ((i + seed) % 7 === 0) w.append(line(0, 0, Math.cos(a) * innerR * 0.56, Math.sin(a) * innerR * 0.56, 'tr-crack', cw ? 2 : 1.6));
+    else if ((i + seed) % 5 === 0) w.append(path(`M 0,0 L ${num(Math.cos(a + 0.12) * innerR * 0.52)},${num(Math.sin(a + 0.12) * innerR * 0.52)} L ${num(ex)},${num(ey)}`, 'tr-stroke', sw));
+    else w.append(line(0, 0, ex, ey, 'tr-stroke', sw));
+  }
+  if (cw) { const c = innerR - 3; w.append(path(`M ${-c * 0.65},${-c * 0.75} A ${c},${c} 0 0,0 ${-c * 0.65},${c * 0.75} L ${-c * 0.32},${c * 0.38} A ${c * 0.5},${c * 0.5} 0 0,1 ${-c * 0.32},${-c * 0.38} Z`, 'tr-bodyfill')); }
+  w.append(path(`M ${num(outerR * 0.72)},${num(-outerR * 0.35)} L ${num(outerR * 0.92)},${num(-outerR * 0.22)}`, 'tr-crack'));
+  w.append(circle(0, 0, outerR * 0.22, 'tr-bodyfill'));
+  return w;
+}
+
 /** A thin-spoked wheel for the walking / cycle / handcar rigs. */
 function railWheel(r, spokes, hub) {
   const w = g(circle(0, 0, r, 'tr-bodyfill'), circle(0, 0, r - 3.5, 'tr-thin'));
@@ -163,6 +187,31 @@ function makeHandcar(engine) {
   };
 }
 
+/** Scene 5 from the demo: the wrecked engine as a waste pile, with a person crying beside it. */
+function makeWaste() {
+  const pile = g(
+    path('M22,126 A30,30 0 0,1 68,108 L58,116 A20,20 0 0,0 28,128 Z', 'tr-bodyfill'), path('M254,126 A28,28 0 0,0 212,106 L220,115 A18,18 0 0,1 248,128 Z', 'tr-bodyfill'),
+    line(82, 126, 124, 114, 'tr-rust'), line(154, 125, 196, 118, 'tr-rust'),
+    path('M12,126 L48,96 L66,126 Z', 'tr-bodyfill'), path('M36,112 L116,84 L188,96 L274,78 L286,126 L28,126 Z', 'tr-bodyfill'),
+    path('M64,92 L92,48 L108,54 L88,92 Z', 'tr-bodyfill'), path('M98,88 C108,60 156,56 176,84 L164,96 L104,96 Z', 'tr-bodyfill'), path('M166,86 L186,44 L232,42 L248,78 Z', 'tr-bodyfill'),
+    rect(194, 52, 24, 22, 'tr-dark', 2), path('M74,98 L104,76 L122,88 L152,68 L174,84 L212,62 L242,82', 'tr-rust'), path('M114,106 L146,114 M178,102 L222,112', 'tr-rust'),
+  );
+  const tag = g(rect(0, 0, 68, 22, 'tr-dark', 4)); tag.setAttribute('transform', 'translate(112 12)');
+  const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text'); tx.setAttribute('x', '34'); tx.setAttribute('y', '15'); tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('class', 'tr-wastelabel'); tx.textContent = 'WASTE'; tag.append(tx);
+  pile.append(tag); pile.setAttribute('transform', 'translate(220 290)');
+  const tl = path('M-4,2 C-6,6 -6,9 -4,10 C-2,9 -2,6 -4,2 Z', 'tr-tear2'); const trr = path('M4,2 C2,6 2,9 4,10 C6,9 6,6 4,2 Z', 'tr-tear2');
+  const head = g(circle(0, 0, 10, 'tr-bodyfill'), path('M-5,-1 Q-3,-3 -1,-1', 'tr-thin'), path('M2,-1 Q4,-3 6,-1', 'tr-thin'), path('M-2,5 Q1,3 4,5', 'tr-thin'), tl, trr);
+  head.setAttribute('transform', 'translate(16 16)');
+  const person = g(path('M22,74 L6,96 L18,118', 'tr-stroke', 3), line(18, 118, 28, 118, 'tr-stroke', 3), path('M24,74 L38,98 L32,118', 'tr-stroke', 3), line(32, 118, 42, 118, 'tr-stroke', 3),
+    path('M22,74 Q14,48 16,28', 'tr-stroke', 3.2), head, path('M16,36 L4,24 L10,16', 'tr-stroke', 2.6), path('M18,40 L26,56 L14,62', 'tr-stroke', 2.6));
+  person.setAttribute('transform', 'translate(568 314)');
+  const root = g(pile, person);
+  return { root, set(t) {
+    person.setAttribute('transform', `translate(568 ${num(314 + Math.sin(t * 5.2) * 0.7)})`);
+    [[tl, 0], [trr, 0.45]].forEach(([el, o]) => { const a = (t * 1.1 + o) % 1; el.setAttribute('transform', `translate(0 ${num(a * 22)})`); el.setAttribute('opacity', num(Math.max(0, (1 - a) * 0.95))); });
+  } };
+}
+
 /** A stick person. place(x, footY, { dir, lean, ph, amp, lift, arms, t }): dir -1 faces left. */
 function figure() {
   const head = circle(0, 0, 10, 'tr-head');
@@ -200,6 +249,7 @@ export function sceneTrain() {
   root.append(defs);
   const grad = (id, tag, attrs, stops) => { const e = svg(tag, { id, ...attrs }); stops.forEach(([o, c, op]) => e.append(svg('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }))); defs.append(e); };
   grad('trBeam', 'linearGradient', { x1: '100%', y1: '50%', x2: '0%', y2: '50%' }, [['0%', '#f5b942', 0.5], ['55%', '#f5b942', 0.14], ['100%', '#f5b942', 0]]);
+  grad('trScrape', 'radialGradient', { cx: '50%', cy: '65%', r: '55%' }, [['0%', '#fff099', 0.95], ['45%', '#ff6b1a', 0.75], ['100%', '#ff2a00', 0]]);
   grad('trFire', 'radialGradient', { cx: '50%', cy: '50%', r: '50%' }, [['0%', '#ff7b29', 0.85], ['100%', '#ff3b00', 0]]);
 
   // ---- ground: rails fixed, sleepers scroll past
@@ -256,7 +306,9 @@ export function sceneTrain() {
   // wheels, cylinder and the rods
   const leads = LEAD.map(() => buildWheel(22, 16, 8, false));
   const drives = DRIVE_X.map(() => buildWheel(44, 35, 14, true));
-  const cracks = drives.map((w) => { const c = path('M30,-26 L36,-17 L31,-10 L38,-3', 'tr-crack'); w.append(c); const c2 = path('M-34,18 L-26,24 L-30,31', 'tr-crack'); w.append(c2); return [c, c2]; }).flat();
+  const dLeads = LEAD.map((_, i) => buildDamaged(22, 16, 8, i ? 4 : 1, false));
+  const dDrives = DRIVE_X.map((_, i) => buildDamaged(44, 35, 14, [2, 5, 8][i], true));
+  const stub = g(line(-18, -2, 12, 3, 'tr-crack', 3), path('M6,-3 L15,2 L8,7', 'tr-crack')); stub.setAttribute('transform', 'translate(222 392)');
   const rod = (cls, sw) => line(0, 0, 0, 0, cls, sw);
   const coupling = rod('tr-stroke', 6.5); const couplingCore = rod('tr-thin');
   const mainRod = rod('tr-stroke', 5.5); const pistonRod = rod('tr-stroke', 3.5); const valveStem = line(282, 322, 334, 322, 'tr-stroke', 2.2);
@@ -266,7 +318,7 @@ export function sceneTrain() {
     path('M202,376 L304,376 L296,392 L210,392 Z', 'tr-bodyfill'),
     rect(232, 330, 56, 38, 'tr-bodyfill', 4), rect(238, 314, 44, 16, 'tr-bodyfill', 3), line(232, 349, 288, 349, 'tr-thin'),
     line(288, 338, 352, 338, 'tr-stroke', 2.4), line(288, 358, 352, 358, 'tr-stroke', 2.4),
-    ...leads, ...drives,
+    ...leads, ...drives, ...dLeads, ...dDrives, stub,
     pistonRod, valveStem, eccRod, radiusRod, comboLever, coupling, couplingCore, mainRod, crosshead,
   );
   const loco = g(glow, under, body, scr, run);
@@ -274,20 +326,20 @@ export function sceneTrain() {
   locoWrap.setAttribute('transform', `translate(${LOCO_X} 0)`);
   const bodyShift = g(locoWrap);
 
-  // the front wheel that falls off in the "fire" stage rolls away to the left
-  const lostInner = buildWheel(22, 16, 8, false);
-  const lost = g(lostInner);
-
-  // flames and sparks under the nose when a wheel is gone
-  const fire = g();
-  const flames = [188, 208, 228, 248].map((x) => path(`M ${x} ${GROUND - 2} C ${x - 12} ${GROUND - 20} ${x - 3} ${GROUND - 32} ${x} ${GROUND - 50} C ${x + 3} ${GROUND - 32} ${x + 12} ${GROUND - 20} ${x} ${GROUND - 2} Z`, 'tr-flame'));
-  const inner = [188, 208, 228, 248].map((x) => path(`M ${x} ${GROUND - 2} C ${x - 6} ${GROUND - 10} ${x - 2} ${GROUND - 16} ${x} ${GROUND - 25} C ${x + 2} ${GROUND - 16} ${x + 6} ${GROUND - 10} ${x} ${GROUND - 2} Z`, 'tr-flame2'));
-  const sparks = Array.from({ length: 8 }, () => circle(0, 0, 2.2, 'tr-spark'));
-  fire.append(...flames, ...inner, ...sparks);
+  const lost = g();
+  // scraping fire under the nose when the front wheel is gone (demo scene 3)
+  const scrapeGlow = svg('ellipse', { cx: 226, cy: 416, rx: 52, ry: 26, class: 'tr-scrapeglow' });
+  const tongue = path('M185,422 L202,402 L214,414 L228,390 L242,412 L258,398 L272,422', 'tr-tongue');
+  const fSparks = Array.from({ length: 16 }, () => line(0, 0, 0, 0, 'tr-spark2'));
+  const fire = g(scrapeGlow, tongue, ...fSparks);
+  // sparks kicked up by chipped rims (demo scene 2)
+  const SPARK_X = [292, 354, 454, 556, 658];
+  const rSparks = Array.from({ length: 10 }, () => line(0, 0, 0, 0, 'tr-spark2'));
+  const rsp = g(...rSparks);
 
   // ---- people, scrap and trolley (their own units, scaled onto the same ground)
   const pusher = figure(); const crier = figure();
-  const walker = makeWalker(); const cycler = makeCycle(); const handcar = makeHandcar(false); const steamcar = makeHandcar(true);
+  const waste = makeWaste(); const walker = makeWalker(); const cycler = makeCycle(); const handcar = makeHandcar(false); const steamcar = makeHandcar(true);
   const tears = Array.from({ length: 3 }, () => circle(0, 0, 3, 'tr-tear'));
   const scrap = g(
     path('M 20 262 L 60 214 L 130 232 L 150 262 Z', 'tr-scrap'), path('M 120 262 L 150 196 L 230 188 L 262 262 Z', 'tr-scrap'),
@@ -300,7 +352,7 @@ export function sceneTrain() {
   const side = g(scrap, bin, pusher.root, crier.root, ...tears);
   side.setAttribute('transform', `translate(${SIDE.tx} ${GROUND}) scale(${SIDE.s}) translate(0 -262)`);
 
-  root.append(ground, beam, bodyShift, lost, fire, side, walker.root, cycler.root, handcar.root, steamcar.root, ...smoke, ...jets);
+  root.append(ground, beam, bodyShift, lost, fire, rsp, side, waste.root, walker.root, cycler.root, handcar.root, steamcar.root, ...smoke, ...jets);
 
   const LOCO_STAGES = ['train', 'scratch', 'tyres', 'fire', 'pushed'];
   const WHEELED = ['train', 'scratch', 'tyres', 'fire'];
@@ -317,17 +369,16 @@ export function sceneTrain() {
     show(under, name !== 'pushed');
     show(glow, WHEELED.includes(name));
     show(scr, name !== 'train');
-    cracks.forEach((c) => show(c, name === 'tyres' || name === 'fire'));
-    show(leads[0], name !== 'fire');
-    show(lost, name === 'fire');
-    show(fire, name === 'fire');
-    show(scrap, name === 'scrap'); show(bin, name === 'scrap');
-    show(pusher.root, name === 'pushed'); show(crier.root, name === 'scrap');
-    tears.forEach((c) => show(c, name === 'scrap'));
+    const dmg = name === 'tyres' || name === 'fire';
+    leads.forEach((w) => show(w, !dmg)); drives.forEach((w) => show(w, !dmg));
+    show(dLeads[0], name === 'tyres'); show(dLeads[1], dmg); dDrives.forEach((w) => show(w, dmg)); show(stub, name === 'fire');
+    show(fire, name === 'fire'); show(rsp, name === 'tyres');
+    show(waste.root, name === 'scrap');
+    show(pusher.root, name === 'pushed');
     show(walker.root, name === 'walk'); show(cycler.root, name === 'cycle'); show(handcar.root, name === 'cart'); show(steamcar.root, name === 'engine');
-    show(side, name === 'pushed' || name === 'scrap');
+    show(side, name === 'pushed');
     if (name === 'pushed') bodyShift.setAttribute('transform', 'translate(0 80)');
-    else if (name === 'fire') bodyShift.setAttribute('transform', `rotate(-1.4 786 ${GROUND}) translate(0 3)`);
+    else if (name === 'fire') bodyShift.setAttribute('transform', 'translate(0 8) rotate(3.2 510 380)');
     else bodyShift.removeAttribute('transform');
     emit = { x: STACK.x, y: STACK.y, on: WHEELED.includes(name), k: 1 };
     smoke.forEach((c) => show(c, emit.on));
@@ -345,9 +396,25 @@ export function sceneTrain() {
     frame.lastTh = th;
 
     if (WHEELED.includes(stage)) {
-      const wob = stage === 'tyres' ? 1 : 0;
-      drives.forEach((w, i) => w.setAttribute('transform', `translate(${DRIVE_X[i]} ${num(DRIVE_Y + wob * Math.sin(th * 3 + i * 1.3) * 2.4)}) rotate(${num(deg + wob * Math.sin(th * 2 + i) * 3)})`));
-      leads.forEach((w, i) => w.setAttribute('transform', `translate(${LEAD[i][0]} ${num(LEAD[i][1] + wob * Math.sin(th * 3 + 4 + i) * 1.6)}) rotate(${num(deg * 2)})`));
+      const dm = stage === 'tyres' || stage === 'fire';
+      const ratio = Math.min(1, speed * 1.2);
+      [drives, dDrives].forEach((set) => set.forEach((w, i) => {
+        const ph = [0, 2.1, 4.2][i]; const wx = dm ? Math.cos(th + ph) * 2.4 : 0; const wy = dm ? Math.sin(th + ph) * 2.4 : 0;
+        w.setAttribute('transform', `translate(${num(DRIVE_X[i] + wx)} ${num(DRIVE_Y + wy)}) rotate(${num(deg)})`);
+      }));
+      [leads, dLeads].forEach((set) => set.forEach((w, i) => {
+        const ph = [1.0, 3.3][i]; const wx = dm ? Math.cos(th * 2 + ph) * 2 : 0; const wy = dm ? Math.sin(th * 2 + ph) * 2 : 0;
+        w.setAttribute('transform', `translate(${num(LEAD[i][0] + wx)} ${num(LEAD[i][1] + wy)}) rotate(${num(deg * 2)})`);
+      }));
+      if (stage === 'tyres') {
+        const bump = (Math.abs(Math.sin(th * 2)) * 3.2 + Math.sin(th * 5) * 1.1) * ratio; const pitch = Math.sin(th * 1.5) * 0.85 * ratio;
+        bodyShift.setAttribute('transform', `translate(0 ${num(-bump)}) rotate(${num(pitch)} 510 380)`);
+        rSparks.forEach((c, i) => {
+          const a = (((t * (1.2 + ratio * 1.8) + i / 10) % 1) + 1) % 1; const sx = SPARK_X[i % 5] + a * (45 + (i % 5) * 18); const sy = 422 + (-35 - (i % 4) * 14) * a + 55 * a * a;
+          setLine(c, sx, sy, sx - 7, sy - 3); c.setAttribute('opacity', num(ratio > 0.05 ? Math.max(0, (1 - a) * 0.9) : 0));
+        });
+      }
+      if (stage === 'fire') bodyShift.setAttribute('transform', `translate(0 ${num(8 - Math.sin(t * 15) * 2.4 * ratio)}) rotate(${num(3.2 + Math.sin(th * 2) * 1.1 * ratio)} 510 380)`);
       const px = Math.cos(th) * CRANK; const py = Math.sin(th) * CRANK;
       const [c1x, c2x, c3x] = DRIVE_X.map((x) => x + px); const cy = DRIVE_Y + py;
       coupling.setAttribute('x1', num(c1x)); coupling.setAttribute('y1', num(cy)); coupling.setAttribute('x2', num(c3x)); coupling.setAttribute('y2', num(cy));
@@ -374,17 +441,19 @@ export function sceneTrain() {
       });
     }
     if (stage === 'fire') {
-      const x = -((t * 22) % 56);
-      lost.setAttribute('transform', `translate(${num(x)} 0)`);
-      lostInner.setAttribute('transform', `translate(166 396) rotate(${num(deg * 2)})`);
-      flames.forEach((f, i) => f.setAttribute('transform', `translate(0 ${GROUND}) scale(1 ${num(0.75 + 0.35 * Math.abs(Math.sin(t * 9 + i * 1.7)))}) translate(0 ${-GROUND})`));
-      sparks.forEach((c, i) => { const a = (((t * 2.2 + i / sparks.length) % 1) + 1) % 1; c.setAttribute('cx', num(238 - i * 8 - a * 50)); c.setAttribute('cy', num(GROUND - 6 - Math.sin(a * Math.PI) * 40)); c.setAttribute('opacity', num(1 - a)); });
+      const r2 = Math.min(1, speed * 1.2); const on = r2 > 0.03;
+      const fl = on ? (0.55 + Math.sin(t * 45) * 0.25 + Math.cos(t * 80) * 0.15) * Math.min(1, r2 * 1.4 + 0.25) : 0.35;
+      scrapeGlow.setAttribute('opacity', num(fl)); tongue.setAttribute('opacity', num(fl));
+      const j = Math.sin(t * 60) * 5;
+      tongue.setAttribute('d', `M182,424 L200,${num(398 + j)} L214,415 L228,${num(384 - j)} L244,413 L260,${num(395 + j)} L276,424`);
+      fSparks.forEach((c, i) => {
+        const a = (((t * (1.5 + r2 * 2.2) + i / 16) % 1) + 1) % 1; const sx = 216 + a * (55 + (i % 6) * 24) * (0.6 + r2); const sy = 422 + (-45 - (i % 5) * 18) * a + 75 * a * a;
+        setLine(c, sx, sy, sx - 9, sy - 4); c.setAttribute('opacity', num(Math.max(0, (1 - a) * 0.95)));
+      });
     }
     if (stage === 'pushed') pusher.place(677, 262, { dir: -1, lean: 0.32, ph: (-ground2 / 30) * Math.PI, amp: 14, lift: 4, arms: 'push', t });
-    if (stage === 'scrap') {
-      crier.place(470, 262, { dir: -1, lean: 0.12, ph: 0, amp: 8, lift: 0, arms: 'face', t });
-      tears.forEach((c, i) => { const a = (((t * 0.9 + i / 3) % 1) + 1) % 1; c.setAttribute('cx', 457 + i * 3); c.setAttribute('cy', 262 - 92 + a * 60); c.setAttribute('opacity', num(1 - a)); });
-    }
+    if (stage === 'scrap') waste.set(t);
+
     const mv = Math.min(1, speed * 3);
     if (stage === 'walk') walker.set(-th * 10, mv);
     if (stage === 'cycle') cycler.set(-th * 5.5, -th * 5.5 * 0.65, mv, t);
