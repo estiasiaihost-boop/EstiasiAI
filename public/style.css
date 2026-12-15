@@ -351,7 +351,7 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tr-spark { fill: var(--teal); }
 .tr-tear { fill: #6cb6ff; }
 .tr-scrap { fill: var(--surface-2); stroke: var(--muted); stroke-width: 3; stroke-linejoin: round; }
-.tr-rust { stroke: var(--warn); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.tr-rust { fill: none; stroke: var(--warn); stroke-width: 2; stroke-linecap: round; opacity: .8; }
 .tt-wheels[data-stage="tyres"] .tr-tyre, .tt-wheels[data-stage="fire"] .tr-tyre { stroke-dasharray: 64 12; }
 .tt-trainnote { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--ink); }
 .tr-beam { stroke: var(--teal); stroke-width: 3; stroke-linecap: round; opacity: .55; }
@@ -370,10 +370,15 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tr-crack { stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .tr-puff { fill: none; stroke: var(--ink); stroke-width: 1.6; }
 .tr-puff-soft { stroke: var(--muted); stroke-width: 1.4; }
-.tt-wheels[data-stage="tyres"] .tr-outer, .tt-wheels[data-stage="fire"] .tr-outer { stroke-dasharray: 20 4; }
 
 /* recovery scenes (walk / cycle / handcar / steam handcar) */
 .tr-eye { fill: var(--ink); }
 .tr-wind { stroke: var(--amber, #ffb84d); stroke-width: 1.5; stroke-linecap: round; fill: none; }
 .tr-upgrade { stroke: var(--good, #3fb950); stroke-width: 1.6; stroke-linecap: round; fill: none; }
 .tr-steam { stroke: var(--muted); stroke-width: 1.5; fill: rgba(214,222,235,.08); }
+.tr-wastelabel { fill: var(--bad, #ff6b6b); font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.tr-tear2 { fill: #7fdbff; }
+
+.tr-scrapeglow { fill: url(#trScrape); mix-blend-mode: screen; }
+.tr-tongue { fill: none; stroke: #ff8c3b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tr-spark2 { stroke: #ffd166; stroke-width: 2; stroke-linecap: round; }
