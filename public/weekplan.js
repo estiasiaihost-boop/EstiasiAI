@@ -4,6 +4,9 @@ import { h } from './dom.js';
 import { calendarSection } from './calendar.js';
 import { sceneTrain } from './trainscene.js';
 import { trainState, NOTES } from './trainstate.js';
+import { getMode, remind, rulesCard } from './rules.js';
+import { clearFocus, openFocus, pendingFocus, wasAwayTooLong } from './focus.js';
+import { clock, rowState } from './runrules.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -110,6 +113,10 @@ export function renderWeek(root, { session }) {
   let raf = null;
   let selDate = ymd(new Date());
   let done = {};
+  let run = {};
+  let repaintRows = null;
+  const sentRem = new Set();
+  const toasts = h('div', { class: 'tt-toasts' });
   const trainCtl = { cur: trainState([], ymd(new Date())) };
   let trainTick = 0;
   const stopTimer = () => { clearInterval(timer); timer = null; clearInterval(tick); tick = null; if (raf) cancelAnimationFrame(raf); raf = null; };
@@ -120,7 +127,7 @@ export function renderWeek(root, { session }) {
   root.replaceChildren(wrap);
   const put = (...kids) => {
     clearInterval(timer); timer = null;
-    wrap.replaceChildren(...kids);
+    wrap.replaceChildren(toasts, ...kids);
     if (!wrap.querySelector('.tt-hero')) { clearInterval(tick); tick = null; stopRaf(); } // the clock and the wheels only run while they are on screen
   };
 
@@ -128,8 +135,9 @@ export function renderWeek(root, { session }) {
     await loadTrain();
     const { status, data } = await session.call('GET', '/api/weekplan');
     if (status !== 200) { put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, 'Could not load your timetable.'))); return; }
-    plan = data.plan; layout = data.days ? data : null; done = data.done || {};
+    plan = data.plan; layout = data.days ? data : null; done = data.done || {}; run = data.run || {};
     view();
+    resumeFocus();
   }
 
   // ---------------------------------------------------------------- view: the picture (or the two choices)
@@ -235,6 +243,8 @@ export function renderWeek(root, { session }) {
       const evs = (layout.days[todayKey()] || []).filter((b) => b.kind === 'event');
       const cur = evs.find((b) => b.startMin <= m && m < b.endMin);
       const nxt = evs.find((b) => b.startMin > m);
+      checkReminders(m);
+      repaintRows?.();
       nextEl.replaceChildren(...(cur ? [`Now: ${cur.title}, until ${cur.end}`] : nxt ? [`Next: ${nxt.title} at ${nxt.start}`] : ['Nothing more planned today.']));
     };
     refresh();
@@ -255,47 +265,96 @@ export function renderWeek(root, { session }) {
     const wake = plan.wake.byDay[d] || plan.wake.all;
     const bed = plan.sleep.byDay[d] || plan.sleep.all;
     const keyOf = (b) => `${d}|${b.start}|${b.title}`;
-    const ticked = new Set(done[iso] || []);
+    const isPast = iso < ymd(new Date());
     const count = h('small', { class: 'muted' });
     const fill = h('i', {});
     const bar = h('div', { class: 'alignbar', role: 'img', 'aria-label': 'Done today' }, fill);
-    const paint = () => {
-      const n = evs.filter((b) => ticked.has(keyOf(b))).length;
+    const rowsEl = h('ul', { class: 'tt-rows' });
+    const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+    const stateOf = (b) => rowState({ isToday, isPast, nowMin: nowMin(), startMin: tmin(b.start), endMin: tmin(b.end), run: (run[iso] || {})[keyOf(b)], done: (done[iso] || []).includes(keyOf(b)) });
+    const call = async (key, action, extra = {}) => {
+      const n = new Date();
+      const { status, data } = await session.call('POST', '/api/weekplan/run', { date: iso, key, action, at: `${pad(n.getHours())}:${pad(n.getMinutes())}`, mode: getMode(), today: iso, ...extra });
+      if (status !== 200) throw new Error(firstError(data));
+      done = data.done || done; run = data.run || run;
+      drawRows(); loadTrain();
+      window.dispatchEvent(new Event('estiasi-week'));
+    };
+    const doAct = async (b, action) => {
+      showError('');
+      try {
+        await call(keyOf(b), action);
+        if (action === 'start' && getMode() === 'advanced') focusFor(keyOf(b), b.title, b.start, b.end);
+      } catch (e) { showError(e.message); }
+    };
+    function focusFor(key, title, start, end) {
+      openFocus({ date: iso, key, title, start, end }, {
+        onDone: () => call(key, 'finish').catch((e) => showError(e.message)),
+        onGiveUp: () => call(key, 'abandon').catch((e) => showError(e.message)),
+        onLeft: () => call(key, 'abandon').then(() => showError('You left the page for 5 minutes, so this task was marked not done.')).catch((e) => showError(e.message)),
+      });
+    }
+    const actCell = (b, st) => {
+      const r = (run[iso] || {})[keyOf(b)] || {};
+      if (st === 'start') return h('button', { type: 'button', class: 'primary tt-act', onclick: () => doAct(b, 'start') }, 'Start');
+      if (st === 'running') return h('span', { class: 'tt-actbox' }, h('small', { class: 'muted' }, `Started ${r.s}`), h('button', { type: 'button', class: 'primary tt-act', onclick: () => doAct(b, 'finish') }, 'Done'),
+        getMode() === 'advanced' ? h('button', { type: 'button', class: 'mini', onclick: () => focusFor(keyOf(b), b.title, b.start, b.end) }, 'Focus') : null);
+      if (st === 'done') return h('span', { class: 'tt-actbox' }, h('span', { class: 'tt-flag' }, 'Done'), r.ls ? h('small', { class: 'tt-flag bad' }, 'Late start') : null, r.le ? h('small', { class: 'tt-flag bad' }, 'Late end') : null);
+      if (st === 'wait') return h('small', { class: 'muted' }, `Opens ${clock(tmin(b.start) - 10)}`);
+      if (st === 'missed') return h('span', { class: 'tt-flag bad' }, 'Missed');
+      if (st === 'left') return h('span', { class: 'tt-flag bad' }, 'Left the page');
+      return null;
+    };
+    function drawRows() {
+      const states = evs.map(stateOf);
+      const n = states.filter((x) => x === 'done').length;
       count.textContent = evs.length ? `${n}/${evs.length} done` : '';
       fill.style.width = `${evs.length ? Math.round((n / evs.length) * 100) : 0}%`;
       bar.hidden = !evs.length;
-    };
-    const row = (b) => {
-      const box = h('input', { type: 'checkbox', class: 'tt-check', 'aria-label': `Done: ${b.title}`, disabled: !isToday });
-      box.checked = ticked.has(keyOf(b));
-      box.addEventListener('change', async () => {
-        const want = box.checked;
-        if (want) ticked.add(keyOf(b)); else ticked.delete(keyOf(b));
-        li.classList.toggle('done', want);
-        paint();
-        try {
-          const { status, data } = await session.call('POST', '/api/weekplan/done', { date: iso, key: keyOf(b), done: want, today: iso });
-          if (status !== 200) throw new Error(firstError(data));
-          done = data.done || done;
-        } catch (e) {
-          box.checked = !want; if (want) ticked.delete(keyOf(b)); else ticked.add(keyOf(b)); li.classList.toggle('done', !want); paint(); showError(e.message);
-        }
-      });
-      const li = h('li', { class: `tt-row${box.checked ? ' done' : ''}${b.clash ? ' clash' : ''}` },
-        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title), box);
-      return li;
-    };
+      rowsEl.replaceChildren(edge(wake, 'Wake up'), ...evs.map((b, i) => h('li', { class: `tt-row${states[i] === 'done' ? ' done' : ''}${b.clash ? ' clash' : ''}` },
+        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title), actCell(b, states[i]))),
+      ...(evs.length ? [] : [h('li', { class: 'muted tt-empty' }, 'Nothing planned for this day.')]), edge(bed, 'Sleep'));
+    }
+    repaintRows = isToday ? drawRows : null;
     const edge = (time, label) => h('li', { class: 'tt-row edge' }, h('span', { class: 'tt-rtime' }, time), h('span', { class: 'tt-rtitle' }, label));
     const chips = h('div', { class: 'tt-days' }, DAYS.map((k, i) => h('button', { type: 'button', class: `mini${k === d ? ' on' : ''}`, 'aria-pressed': String(k === d), onclick: () => { selDate = plusDays(iso, i - DAYS.indexOf(d)); view(); } }, SHORT[k])));
-    paint();
+    drawRows();
     return h('section', { class: 'card tt-daycard' },
       h('small', { class: 'muted' }, 'Time table'), h('h2', { class: 'tt-dayname' }, NAMES[d], isToday ? h('span', { class: 'tt-flag' }, ' Today') : null),
       h('p', { class: 'muted' }, dt.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })), chips, count, bar,
-      h('ul', { class: 'tt-rows' }, edge(wake, 'Wake up'), ...evs.map(row), evs.length ? null : h('li', { class: 'muted tt-empty' }, 'Nothing planned for this day.'), edge(bed, 'Sleep')),
-      isToday ? null : h('p', { class: 'muted' }, 'You can tick things only on the day itself.'));
+      rowsEl,
+      isToday ? null : h('p', { class: 'muted' }, 'You can press Start and Done only on the day itself.'));
   }
   function tipsCard() {
-    return h('aside', { class: 'card tt-tips' }, h('h2', {}, 'More tips'), h('ul', {}, TIPS.map((t) => h('li', {}, t))));
+    return rulesCard({ onChange: () => { repaintRows?.(); } });
+  }
+  // reminders: 10 minutes before a task starts, and when it should end (if it is still running)
+  function checkReminders(m) {
+    const iso = ymd(new Date());
+    if (!plan || !layout) return;
+    const k = todayKey();
+    for (const b of (layout.days[k] || []).filter((x) => x.kind === 'event')) {
+      const key = `${k}|${b.start}|${b.title}`;
+      const r = (run[iso] || {})[key];
+      const isDone = (done[iso] || []).includes(key);
+      const s0 = tmin(b.start) - 10; const e0 = tmin(b.end);
+      if (m >= s0 && m < s0 + 3 && !r?.s && !sentRem.has(`s|${key}`)) { sentRem.add(`s|${key}`); remind(toasts, `Starts at ${b.start}`, `${b.title}. Press Start now (10 minutes before to 10 minutes after).`); }
+      if (m >= e0 && m < e0 + 3 && r?.s && !isDone && !sentRem.has(`e|${key}`)) { sentRem.add(`e|${key}`); remind(toasts, `Time is up: ${b.title}`, 'Press Done within 30 minutes.'); }
+    }
+  }
+  // a focus session that was open when the page closed or reloaded
+  async function resumeFocus() {
+    const f = pendingFocus();
+    if (!f) return;
+    const iso = ymd(new Date());
+    if (f.date !== iso || !(layout?.days)) { clearFocus(); return; }
+    const call = async (action) => {
+      const n = new Date();
+      const { status, data } = await session.call('POST', '/api/weekplan/run', { date: iso, key: f.key, action, at: `${pad(n.getHours())}:${pad(n.getMinutes())}`, mode: 'advanced', today: iso });
+      if (status === 200) { done = data.done || done; run = data.run || run; window.dispatchEvent(new Event('estiasi-week')); loadTrain(); view(); } else showError(firstError(data));
+    };
+    if (wasAwayTooLong(f)) { clearFocus(); await call('abandon'); showError('You left the page for 5 minutes, so this task was marked not done.'); return; }
+    openFocus(f, { onDone: () => call('finish'), onGiveUp: () => call('abandon'), onLeft: async () => { await call('abandon'); showError('You left the page for 5 minutes, so this task was marked not done.'); } });
   }
 
   // ---------------------------------------------------------------- Make / Change: one editor with the four parts
