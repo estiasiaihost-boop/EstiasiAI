@@ -1,7 +1,7 @@
 // Month calendar for the Timetable page. Every day is coloured by how the work went:
 // green = everything done, amber = some done, red = nothing done (a day that has passed),
 // outlined = planned, plain = nothing planned. Work = the weekly timetable events + the day's tasks.
-// Beside it: "Extra work" for the chosen day (the tasks of that date) with tick boxes and a quick add.
+// Beside it: the week summary, point by point.
 import { h } from './dom.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -69,9 +69,8 @@ export function calendarSection({ session, getPlan, getLayout, getDone, getSel, 
     if (status !== 200) return;
     cache.set(start, data.tasks);
     drawGrid();
-    drawExtra();
   }
-  const move = (n) => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); drawGrid(); drawExtra(); load().catch(() => {}); };
+  const move = (n) => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); drawGrid(); load().catch(() => {}); };
   const nav = h('div', { class: 'cal-nav' },
     h('button', { type: 'button', class: 'mini', 'aria-label': 'Previous month', onclick: () => move(-1) }, '‹'),
     h('button', { type: 'button', class: 'mini', onclick: () => { month = isoDate(today); month.setDate(1); onSelect(today); } }, 'Today'),
@@ -80,77 +79,24 @@ export function calendarSection({ session, getPlan, getLayout, getDone, getSel, 
     ...[['full', 'All done'], ['partial', 'Some done'], ['missed', 'Not done'], ['planned', 'Planned']].map(([c, l]) => h('span', {}, h('i', { class: `cal-sw ${c}` }), l)));
   const calCard = h('section', { class: 'card' }, h('small', { class: 'muted' }, 'Calendar'), h('div', { class: 'cal-top' }, title, nav), grid, legend);
 
-  // ---------------------------------------------------------------- extra work for the chosen day
-  const extraList = h('ul', { class: 'tasks' });
-  const extraTitle = h('h2', {});
-  const taskIn = h('input', { type: 'text', maxlength: 120, placeholder: 'e.g. 5 push-ups', 'aria-label': 'Extra work' });
-  const minIn = h('input', { type: 'number', min: 1, max: 720, value: 30, inputmode: 'numeric', 'aria-label': 'Minutes' });
-  const addBtn = h('button', { class: 'primary', type: 'submit' }, 'Add');
-  const form = h('form', { class: 'cal-add' }, taskIn, minIn, addBtn);
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (!taskIn.value.trim()) return;
-    addBtn.disabled = true;
-    try {
-      showError('');
-      const { status, data } = await session.call('POST', '/api/tasks', { title: taskIn.value, minutes: Number(minIn.value), date: getSel(), today });
-      if (status !== 201) throw new Error(firstError(data));
-      cache.set(gridStart(), [...tasks(), data.task]);
-      taskIn.value = '';
-      drawGrid(); drawExtra();
-    } catch (e) { showError(e.message); }
-    addBtn.disabled = false;
-  });
-  function drawExtra() {
-    const sel = getSel();
-    extraTitle.textContent = isoDate(sel).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    const list = byDate(sel);
-    extraList.replaceChildren(...(list.length ? list.map((t) => {
-      const box = h('input', { type: 'checkbox', class: 'tt-check', 'aria-label': `Done: ${t.title}` });
-      box.checked = t.status === 'done';
-      const li = h('li', { class: `task ${t.status}` });
-      box.addEventListener('change', async () => {
-        const want = box.checked;
-        try {
-          showError('');
-          const { status, data } = await session.call('PATCH', `/api/tasks/${encodeURIComponent(t.id)}`, { status: want ? 'done' : 'pending', today });
-          if (status !== 200) throw new Error(firstError(data));
-          t.status = want ? 'done' : (t.date < today ? 'missed' : 'pending');
-          window.dispatchEvent(new Event('estiasi-streak'));
-          drawGrid(); drawExtra();
-        } catch (e) { box.checked = !want; showError(e.message); }
-      });
-      const del = h('button', { type: 'button', class: 'mini', 'aria-label': `Delete ${t.title}` }, 'Delete');
-      del.addEventListener('click', async () => {
-        const { status } = await session.call('DELETE', `/api/tasks/${encodeURIComponent(t.id)}`);
-        if (status !== 200) { showError('Could not delete the task.'); return; }
-        cache.set(gridStart(), tasks().filter((x) => x.id !== t.id));
-        drawGrid(); drawExtra();
-      });
-      li.append(h('div', { class: 'cal-trow' }, box, h('span', { class: 'ttitle' }, t.title), h('span', { class: 'tmeta' }, `${t.minutes}m`), del));
-      return li;
-    }) : [h('li', { class: 'muted' }, 'No extra work for this day yet.')]));
-  }
-  // ---------------------------------------------------------------- this week's summary (numbers from the server, text by AI or plain)
-  const sumText = h('p', { class: 'cal-sumtext' });
+  // ---------------------------------------------------------------- the week summary, point by point
+  const sumList = h('ul', { class: 'cal-points' });
   const sumNums = h('div', { class: 'cal-sumnums' });
-  const sumBox = h('div', { class: 'cal-sum' }, h('h3', {}, 'This week'), sumNums, sumText);
   const num = (n, label) => h('span', { class: 'cal-stat' }, h('b', {}, String(n)), h('small', { class: 'muted' }, label));
   async function drawSummary() {
     try {
       const { status, data } = await session.call('GET', `/api/weekplan/summary?today=${today}`);
       if (status !== 200) return;
       const f = data.facts;
-      sumNums.replaceChildren(...(f ? [num(`${f.done}/${f.planned}`, 'Tasks done'), num(f.lateStart + f.lateEnd, 'Late'), num(f.left, 'Left page'), num(`${f.extraDone}/${f.extraTotal}`, 'Extra work')] : []));
-      sumText.textContent = data.text || '';
+      sumNums.replaceChildren(...(f ? [num(`${f.done}/${f.planned}`, 'Tasks done'), num(f.onTimeStart + f.onTimeEnd, 'On time'), num(f.lateStart + f.lateEnd, 'Late'), num(f.left, 'Left page')] : []));
+      sumList.replaceChildren(...(data.points || []).map((t) => h('li', {}, t)));
     } catch { /* the summary is optional */ }
   }
   window.addEventListener('estiasi-week', drawSummary);
-  const extraCard = h('aside', { class: 'card cal-extra' }, h('small', { class: 'muted' }, 'Extra work for'), extraTitle, errorBox, extraList, form, sumBox);
+  const sumCard = h('aside', { class: 'card cal-extra' }, h('small', { class: 'muted' }, 'Last 7 days'), h('h2', {}, 'Week summary'), sumNums, sumList);
 
   drawGrid();
-  drawExtra();
   drawSummary();
   load().catch(() => {});
-  return h('div', { class: 'tt-split wide' }, calCard, extraCard);
+  return h('div', { class: 'tt-split wide' }, calCard, sumCard);
 }
