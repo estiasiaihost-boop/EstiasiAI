@@ -25,6 +25,7 @@ import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addReadDay, learningStreak } from './streak.js';
 import { weeklyReport } from './weekly.js';
+import { MODES, clock, endState, fallbackSummary, isClock, startState, toMin, weekFacts } from './runrules.js';
 import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
@@ -440,7 +441,7 @@ export function createApp({
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
       const plan = doc?.weekPlan || null;
-      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
+      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, run: doc?.planRun || {}, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
     }],
 
     ['PUT', '/api/weekplan', true, async ({ req, res, body }) => {
@@ -470,6 +471,74 @@ export function createApp({
       done[today] = [...set].slice(0, 80);
       await database.saveUser(user.uid, { planDone: done });
       return send(res, 200, { ok: true, done });
+    }],
+
+    // Start / Done / leave for a row of today's timetable (rules in runrules.js). `at` is the student's own clock, HH:MM.
+    ['POST', '/api/weekplan/run', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body.today, now());
+      const key = typeof body.key === 'string' ? body.key.trim().slice(0, 100) : '';
+      const bad = (message, field = 'key') => send(res, 400, { ok: false, errors: [{ field, message }] });
+      if (!isIsoDate(body.date) || body.date !== today || !key) return bad('You can do this only on the day itself.');
+      if (!['start', 'finish', 'abandon'].includes(body.action)) return bad('Unknown action.', 'action');
+      if (!isClock(body.at)) return bad('Time must look like 18:30.', 'at');
+      const mode = MODES.includes(body.mode) ? body.mode : 'normal';
+      const database = needDb();
+      const doc = await database.getUser(user.uid);
+      if (!doc?.weekPlan) return bad('Make your timetable first.');
+      const [d, startTxt, ...rest] = key.split('|');
+      const title = rest.join('|');
+      const ev = (layoutWeek(doc.weekPlan).days?.[d] || []).find((b) => b.kind === 'event' && b.start === startTxt && b.title === title);
+      if (!ev) return bad('This task is not in your timetable.');
+      const nowMin = toMin(body.at); const startMin = toMin(ev.start); const endMin = toMin(ev.end);
+      const oldest = addDays(today, -21);
+      const run = Object.fromEntries(Object.entries(doc.planRun || {}).filter(([x]) => x >= oldest));
+      const done = Object.fromEntries(Object.entries(doc.planDone || {}).filter(([x]) => x >= addDays(today, -14)));
+      const dayRun = { ...(run[today] || {}) };
+      const set = new Set(done[today] || []);
+      const cur = dayRun[key];
+      if (body.action === 'start') {
+        if (set.has(key) || cur?.s) return bad('This task is already started.');
+        const st = startState(nowMin, startMin, endMin);
+        if (st === 'early') return bad(`Too early. Start opens at ${clock(startMin - 10)}.`);
+        if (st === 'missed') return bad('This task time is over.');
+        dayRun[key] = { s: body.at, ls: st === 'late', m: mode };
+      } else if (body.action === 'finish') {
+        if (!cur?.s) return bad('Press Start first.');
+        dayRun[key] = { ...cur, e: body.at, le: endState(nowMin, endMin) === 'late' };
+        set.add(key);
+      } else {
+        dayRun[key] = { ...(cur || {}), x: 1, m: mode };
+        set.delete(key);
+      }
+      run[today] = dayRun;
+      done[today] = [...set].slice(0, 80);
+      await database.saveUser(user.uid, { planRun: run, planDone: done });
+      return send(res, 200, { ok: true, done, run });
+    }],
+
+    // The week in numbers (worked out here) and a short written summary (AI when available, plain text otherwise).
+    ['GET', '/api/weekplan/summary', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const today = resolveToday(query(req).get('today'), now());
+      const doc = await database.getUser(user.uid);
+      if (!doc?.weekPlan) return send(res, 200, { ok: true, facts: null, text: 'Make your timetable first, then your week summary will appear here.', aiUsed: false });
+      const lay = layoutWeek(doc.weekPlan);
+      const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+      const dayKey = (iso) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${iso}T00:00:00Z`).getUTCDay()];
+      const tasks = await database.listTasks(user.uid, dates[0], today);
+      const extra = {};
+      for (const t of tasks) (extra[t.date] ||= []).push(t);
+      const facts = weekFacts({
+        dates, done: doc.planDone, run: doc.planRun, extra,
+        eventsOf: (iso) => (lay.days?.[dayKey(iso)] || []).filter((b) => b.kind === 'event').map((b) => ({ key: `${dayKey(iso)}|${b.start}|${b.title}`, title: b.title })),
+      });
+      let text = fallbackSummary(facts); let aiUsed = false;
+      if (ai?.summarizeWeek && allow(req.socket.remoteAddress) && (facts.planned || facts.extraTotal)) {
+        try { const t = await ai.summarizeWeek({ facts }); if (t) { text = t; aiUsed = true; } } catch (e) { log(`week summary fell back: ${e?.code || e?.name}`); }
+      }
+      return send(res, 200, { ok: true, facts, text, aiUsed });
     }],
 
     ['POST', '/api/weekplan/generate', true, async ({ req, res, body }) => {
