@@ -72,6 +72,6 @@ export const wishesUser = ({ text }) => JSON.stringify({ week: text });
 
 export const WEEK_SYSTEM = `You write a short weekly summary for a student from numbers about their timetable week.
 ${DATA_RULE}
-Use only the numbers given. Never invent numbers, subjects or days. Write 3 to 4 short sentences in plain English: what went well, what to improve (late starts, left pages, missed tasks), and one small next step. No lists, no emoji. Return only the JSON object.`;
+Use only the numbers given. Never invent numbers, subjects or days. Write 4 to 6 short points in plain English, one short sentence each: what went well, what to improve (late starts, left pages, missed tasks), and last one small next step. Plain text only, no numbering, no emoji. Return only the JSON object.`;
 
 export const weekUser = ({ facts }) => JSON.stringify({ week: facts });
