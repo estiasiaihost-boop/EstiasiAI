@@ -4,7 +4,7 @@ import { CLARITY, DOMAINS, EFFORT_TYPES, GOAL_TYPES, RISK, TASK_CATEGORIES } fro
 import { CATEGORIZE_SYSTEM, CLASSIFY_SYSTEM, FOLLOWUPS_SYSTEM, WISHES_SYSTEM, WEEK_SYSTEM, categorizeUser, classifyUser, followupsUser, weekUser, wishesUser } from './prompts.js';
 import { cleanWishItems, fallbackWishes } from './weekplan.js';
 import { keywordCategory, overlapsGoal } from './tasks.js';
-import { fallbackSummary } from './runrules.js';
+import { fallbackPoints } from './runrules.js';
 import { AiError, sanitizeClassification, sanitizeFollowups } from './sanitize.js';
 
 const CLASSIFY_SCHEMA = {
@@ -84,8 +84,8 @@ const WISHES_SCHEMA = {
     },
   },
 };
-const WEEK_SCHEMA = { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } };
-const sanitizeWeek = (raw) => ({ text: typeof raw?.text === 'string' ? raw.text.replace(/\s+/g, ' ').trim().slice(0, 700) : '' });
+const WEEK_SCHEMA = { type: 'object', additionalProperties: false, required: ['points'], properties: { points: { type: 'array', items: { type: 'string' } } } };
+const sanitizeWeek = (raw) => ({ points: (Array.isArray(raw?.points) ? raw.points : []).filter((x) => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 7) });
 const sanitizeWishes = (raw) => ({ items: cleanWishItems(raw?.items) });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -163,7 +163,7 @@ export function createOpenAI({
     classify: (input) => call(CLASSIFY_SYSTEM, classifyUser(input), 'goal_classification', CLASSIFY_SCHEMA, sanitizeClassification),
     followups: (input) => call(FOLLOWUPS_SYSTEM, followupsUser(input), 'goal_followups', FOLLOWUPS_SCHEMA, sanitizeFollowups),
     categorize: (input) => call(CATEGORIZE_SYSTEM, categorizeUser(input), 'task_category', CATEGORIZE_SCHEMA, sanitizeCategory),
-    summarizeWeek: async (input) => (await call(WEEK_SYSTEM, weekUser(input), 'week_summary', WEEK_SCHEMA, sanitizeWeek)).text,
+    summarizeWeek: async (input) => (await call(WEEK_SYSTEM, weekUser(input), 'week_summary', WEEK_SCHEMA, sanitizeWeek)).points,
     extractWishes: async (input) => (await call(WISHES_SYSTEM, wishesUser(input), 'week_wishes', WISHES_SCHEMA, sanitizeWishes)).items,
   };
 }
@@ -185,7 +185,7 @@ export function createMock() {
       return { category: keywordCategory(title), onGoal: overlapsGoal(title, goal) };
     },
     async summarizeWeek({ facts }) {
-      return fallbackSummary(facts);
+      return fallbackPoints(facts);
     },
     async extractWishes({ text }) {
       return fallbackWishes(text);
