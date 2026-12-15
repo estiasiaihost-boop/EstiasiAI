@@ -69,3 +69,9 @@ Use only activities the student actually wrote. Never invent new ones. Keep each
 sessionsPerWeek is a whole number from 1 to 7 and minutes is how long one session lasts (15 to 240). If the student gave numbers (for example "physics 3 times, 2 hours each"), use them. If not, choose sensible values for a student: 2 to 4 sessions of 45 to 90 minutes. Return only the JSON object.`;
 
 export const wishesUser = ({ text }) => JSON.stringify({ week: text });
+
+export const WEEK_SYSTEM = `You write a short weekly summary for a student from numbers about their timetable week.
+${DATA_RULE}
+Use only the numbers given. Never invent numbers, subjects or days. Write 3 to 4 short sentences in plain English: what went well, what to improve (late starts, left pages, missed tasks), and one small next step. No lists, no emoji. Return only the JSON object.`;
+
+export const weekUser = ({ facts }) => JSON.stringify({ week: facts });
