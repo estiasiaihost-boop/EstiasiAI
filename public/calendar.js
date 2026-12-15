@@ -131,10 +131,26 @@ export function calendarSection({ session, getPlan, getLayout, getDone, getSel, 
       return li;
     }) : [h('li', { class: 'muted' }, 'No extra work for this day yet.')]));
   }
-  const extraCard = h('aside', { class: 'card cal-extra' }, h('small', { class: 'muted' }, 'Extra work for'), extraTitle, errorBox, extraList, form);
+  // ---------------------------------------------------------------- this week's summary (numbers from the server, text by AI or plain)
+  const sumText = h('p', { class: 'cal-sumtext' });
+  const sumNums = h('div', { class: 'cal-sumnums' });
+  const sumBox = h('div', { class: 'cal-sum' }, h('h3', {}, 'This week'), sumNums, sumText);
+  const num = (n, label) => h('span', { class: 'cal-stat' }, h('b', {}, String(n)), h('small', { class: 'muted' }, label));
+  async function drawSummary() {
+    try {
+      const { status, data } = await session.call('GET', `/api/weekplan/summary?today=${today}`);
+      if (status !== 200) return;
+      const f = data.facts;
+      sumNums.replaceChildren(...(f ? [num(`${f.done}/${f.planned}`, 'Tasks done'), num(f.lateStart + f.lateEnd, 'Late'), num(f.left, 'Left page'), num(`${f.extraDone}/${f.extraTotal}`, 'Extra work')] : []));
+      sumText.textContent = data.text || '';
+    } catch { /* the summary is optional */ }
+  }
+  window.addEventListener('estiasi-week', drawSummary);
+  const extraCard = h('aside', { class: 'card cal-extra' }, h('small', { class: 'muted' }, 'Extra work for'), extraTitle, errorBox, extraList, form, sumBox);
 
   drawGrid();
   drawExtra();
+  drawSummary();
   load().catch(() => {});
   return h('div', { class: 'tt-split wide' }, calCard, extraCard);
 }
