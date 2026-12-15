@@ -629,7 +629,7 @@ export const DICT = {
   "No tyres left. Someone is pushing your train. Do a task today.": "சக்கரங்கள் இல்லை. யாரோ ரயிலைத் தள்ளுகிறார்கள். இன்று ஒரு பணி செய்யுங்கள்.",
   "Your train is scrap iron now. Do a task today to start again.": "ரயில் இப்போது பழைய இரும்பு. இன்று ஒரு பணி செய்து மீண்டும் தொடங்குங்கள்.",
   "You are walking again. Keep going.": "மீண்டும் நடக்கிறீர்கள். தொடருங்கள்.",
-  "You are running now. Keep going.": "இப்போது ஓடுகிறீர்கள். தொடருங்கள்.",
+  "You are riding a cycle now. Keep going.": "இப்போது சைக்கிளில் செல்கிறீர்கள். தொடருங்கள்.",
   "You have a trolley now. Keep going.": "இப்போது உங்களிடம் தள்ளுவண்டி உள்ளது. தொடருங்கள்.",
   "An engine is added! One more day for the full train.": "என்ஜின் சேர்ந்தது! முழு ரயிலுக்கு இன்னும் ஒரு நாள்.",
 };
