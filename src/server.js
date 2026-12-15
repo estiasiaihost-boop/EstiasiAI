@@ -25,7 +25,7 @@ import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addReadDay, learningStreak } from './streak.js';
 import { weeklyReport } from './weekly.js';
-import { MODES, clock, endState, fallbackSummary, isClock, startState, toMin, weekFacts } from './runrules.js';
+import { MODES, clock, endState, fallbackPoints, isClock, startState, toMin, weekFacts } from './runrules.js';
 import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
@@ -523,7 +523,7 @@ export function createApp({
       const database = needDb();
       const today = resolveToday(query(req).get('today'), now());
       const doc = await database.getUser(user.uid);
-      if (!doc?.weekPlan) return send(res, 200, { ok: true, facts: null, text: 'Make your timetable first, then your week summary will appear here.', aiUsed: false });
+      if (!doc?.weekPlan) return send(res, 200, { ok: true, facts: null, points: ['Make your timetable first, then your week summary will appear here.'], aiUsed: false });
       const lay = layoutWeek(doc.weekPlan);
       const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
       const dayKey = (iso) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${iso}T00:00:00Z`).getUTCDay()];
@@ -534,11 +534,11 @@ export function createApp({
         dates, done: doc.planDone, run: doc.planRun, extra,
         eventsOf: (iso) => (lay.days?.[dayKey(iso)] || []).filter((b) => b.kind === 'event').map((b) => ({ key: `${dayKey(iso)}|${b.start}|${b.title}`, title: b.title })),
       });
-      let text = fallbackSummary(facts); let aiUsed = false;
+      let points = fallbackPoints(facts); let aiUsed = false;
       if (ai?.summarizeWeek && allow(req.socket.remoteAddress) && (facts.planned || facts.extraTotal)) {
-        try { const t = await ai.summarizeWeek({ facts }); if (t) { text = t; aiUsed = true; } } catch (e) { log(`week summary fell back: ${e?.code || e?.name}`); }
+        try { const t = await ai.summarizeWeek({ facts }); if (Array.isArray(t) && t.length) { points = t; aiUsed = true; } } catch (e) { log(`week summary fell back: ${e?.code || e?.name}`); }
       }
-      return send(res, 200, { ok: true, facts, text, aiUsed });
+      return send(res, 200, { ok: true, facts, points, aiUsed });
     }],
 
     ['POST', '/api/weekplan/generate', true, async ({ req, res, body }) => {
