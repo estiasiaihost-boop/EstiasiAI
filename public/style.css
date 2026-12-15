@@ -256,11 +256,11 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .wk-form > .wide, .wk-form > .actions { grid-column: 1 / -1; }
 
 /* ---- Timetable home (Today / Time, the day list, tips) ---- */
-.tt-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px) minmax(0, 1fr); gap: 20px; align-items: center; }
+.tt-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 20px; align-items: center; }
 .tt-bigday { font-family: var(--font-display); font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 2px 0 4px; }
 .tt-bigtime { font: 700 clamp(30px, 5vw, 46px)/1.1 var(--font-mono); color: var(--teal); margin-top: 6px; }
 .tt-next { margin: 6px 0 0; color: var(--ink); }
-.tt-clockwrap { width: 100%; max-width: 440px; margin: 0 auto; text-align: center; }
+.tt-clockwrap { width: 100%; max-width: 600px; margin: 0 auto; text-align: center; }
 .tt-wheels { width: 100%; height: auto; display: block; }
 .tr-rail { fill: var(--muted); }
 .tr-detail-fill { fill: var(--line); }
@@ -355,3 +355,25 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tt-wheels[data-stage="tyres"] .tr-tyre, .tt-wheels[data-stage="fire"] .tr-tyre { stroke-dasharray: 64 12; }
 .tt-trainnote { margin: 6px 0 0; text-align: center; font-size: 13px; color: var(--ink); }
 .tr-beam { stroke: var(--teal); stroke-width: 3; stroke-linecap: round; opacity: .55; }
+
+/* engine art (4-6-0): line drawing in the app colours */
+.tr-stroke { stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.tr-bodyfill { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: var(--card); }
+.tr-dark { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: var(--bg); }
+.tr-thin { stroke: var(--muted); stroke-width: 1.3; fill: none; }
+.tr-rivet { fill: var(--muted); }
+.tr-lampbulb { fill: var(--teal); filter: drop-shadow(0 0 8px var(--teal)); }
+.tr-beam2 { fill: url(#trBeam); pointer-events: none; }
+.tr-fireglow { fill: url(#trFire); mix-blend-mode: screen; }
+.tr-scr { stroke: #ff8c69; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; opacity: .9; }
+.tr-dent { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; fill: none; }
+.tr-crack { stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.tr-puff { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.tr-puff-soft { stroke: var(--muted); stroke-width: 1.4; }
+.tt-wheels[data-stage="tyres"] .tr-outer, .tt-wheels[data-stage="fire"] .tr-outer { stroke-dasharray: 20 4; }
+
+/* recovery scenes (walk / cycle / handcar / steam handcar) */
+.tr-eye { fill: var(--ink); }
+.tr-wind { stroke: var(--amber, #ffb84d); stroke-width: 1.5; stroke-linecap: round; fill: none; }
+.tr-upgrade { stroke: var(--good, #3fb950); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.tr-steam { stroke: var(--muted); stroke-width: 1.5; fill: rgba(214,222,235,.08); }
