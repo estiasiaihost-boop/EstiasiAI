@@ -64,16 +64,19 @@ export function weekFacts({ dates, eventsOf, done, run, extra }) {
   return f;
 }
 
-/** The plain summary used when the AI is off or fails. */
-export function fallbackSummary(f) {
-  if (!f.planned && !f.extraTotal) return 'No timetable tasks or extra work were planned this week yet.';
+/** The plain summary points used when the AI is off or fails. */
+export function fallbackPoints(f) {
+  if (!f.planned && !f.extraTotal) return ['No timetable tasks were planned in the last 7 days yet.'];
   const pct = f.planned ? Math.round((f.done / f.planned) * 100) : 0;
   const out = [];
-  if (f.planned) out.push(`You finished ${f.done} of ${f.planned} timetable tasks (${pct}%).`);
-  if (f.done) out.push(`${f.onTimeStart} started on time and ${f.lateStart} started late; ${f.onTimeEnd} finished on time and ${f.lateEnd} finished late.`);
-  if (f.left) out.push(`You left the page during ${f.left} focus ${f.left === 1 ? 'task' : 'tasks'}.`);
+  if (f.planned) out.push(`Finished ${f.done} of ${f.planned} timetable tasks (${pct}%).`);
+  if (f.done) {
+    out.push(`Started on time: ${f.onTimeStart}. Started late: ${f.lateStart}.`);
+    out.push(`Finished on time: ${f.onTimeEnd}. Finished late: ${f.lateEnd}.`);
+  }
+  if (f.left) out.push(`Left the page during ${f.left} focus ${f.left === 1 ? 'task' : 'tasks'}.`);
   if (f.extraTotal) out.push(`Extra work: ${f.extraDone} of ${f.extraTotal} done (${f.extraMinutes} minutes).`);
   if (f.missedTitles.length) out.push(`Most missed: ${f.missedTitles.join(', ')}.`);
-  out.push(pct >= 80 ? 'Great week. Keep the same rhythm.' : pct >= 50 ? 'Good start. Try to press Start on time next week.' : 'Pick one task each day and do only that. Small steps count.');
-  return out.join(' ');
+  out.push(pct >= 80 ? 'Great week. Keep the same rhythm.' : pct >= 50 ? 'Good start. Press Start on time next week.' : 'Pick one task each day and do only that. Small steps count.');
+  return out;
 }
