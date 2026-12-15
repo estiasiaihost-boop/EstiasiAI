@@ -403,3 +403,6 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .cal-stat { display: grid; gap: 2px; text-align: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; }
 .cal-stat b { font-size: 18px; }
 .cal-sumtext { color: var(--muted); line-height: 1.5; }
+
+.cal-points { margin: 12px 0 0; padding-left: 18px; line-height: 1.5; }
+.cal-points li { margin-bottom: 6px; }
