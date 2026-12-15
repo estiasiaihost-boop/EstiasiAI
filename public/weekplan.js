@@ -172,7 +172,7 @@ export function renderWeek(root, { session }) {
       case 'pushed': return { turn: 12, smoke: 5 };
       case 'scrap': return { turn: 0, smoke: 5 };
       case 'walk': return { turn: 14, smoke: 5 };
-      case 'run': return { turn: 7, smoke: 5 };
+      case 'cycle': return { turn: 7, smoke: 5 };
       case 'cart': return { turn: 6, smoke: 5 };
       default: return { turn: 4.5, smoke: 5 }; // engine
     }
