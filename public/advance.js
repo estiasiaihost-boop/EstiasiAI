@@ -13,24 +13,24 @@ const sel = (opts, value) => { const s = h('select', {}, opts.map(([v, t]) => h(
 const KIND = { recording: 'Recording', pastpaper: 'Past paper', tute: 'Tute', other: 'Other' };
 const KIND_MIN = { recording: 60, pastpaper: 150, tute: 60, other: 60 };
 
-let open = false; // kept while the page redraws
 let tab = 'book';
 let flash = ''; // the last good message, shown again after the page redraws
 
-export function advanceCard({ session, hasPlan, onChanged }) {
+/** The Advance page (sidebar: Timetable > Advance). Returns a function that leaves the page. */
+export function renderAdvance(root, { session }) {
   const box = h('section', { class: 'card wide adv' });
   const body = h('div', { class: 'adv-body' });
   const tabs = h('div', { class: 'adv-tabs', role: 'tablist' });
   const today = () => ymd(new Date());
+  let hasPlan = null;
+  // Book redraws its own list through onChanged(); the other tabs draw themselves and pass { keepAdvance: true }.
+  const onChanged = (opts) => { if (!opts?.keepAdvance) draw(); };
 
-  const toggle = h('button', { type: 'button', class: open ? '' : 'primary', onclick: () => { open = !open; flash = ''; draw(); } }, open ? 'Close Advance' : 'Advance');
   function draw() {
-    toggle.textContent = open ? 'Close Advance' : 'Advance';
-    toggle.className = open ? '' : 'primary';
-    tabs.replaceChildren(...(open ? [['book', 'Book'], ['past', 'Past work'], ['quick', 'Quick table']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: `mini${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { tab = k; flash = ''; draw(); } }, t)) : []));
+    tabs.replaceChildren(...[['book', 'Book'], ['past', 'Past work'], ['quick', 'Quick table']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: `mini${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { tab = k; flash = ''; draw(); } }, t)));
     body.replaceChildren();
-    if (!open) return;
-    if (!hasPlan) { body.append(h('p', { class: 'muted' }, 'Make your timetable first. Then Advance can plan books, missed work and exams for you.')); return; }
+    if (hasPlan === null) return;
+    if (!hasPlan) { body.append(h('p', { class: 'muted' }, 'Make your timetable first (Timetable > Regular). Then Advance can plan books, missed work and exams for you.')); return; }
     if (tab === 'book') body.append(booksCard({ session, hasPlan, onChanged }));
     else if (tab === 'past') body.append(pastPanel());
     else body.append(quickPanel());
@@ -170,7 +170,9 @@ export function advanceCard({ session, hasPlan, onChanged }) {
     return root;
   }
 
-  box.append(h('div', { class: 'adv-head' }, h('div', {}, h('h2', {}, 'Advance'), h('p', { class: 'muted' }, 'Book plans, missed work and a quick table for exams.')), toggle), tabs, body);
+  box.append(h('div', { class: 'adv-head' }, h('div', {}, h('h1', {}, 'Advance'), h('p', { class: 'muted' }, 'Book plans, missed work and a quick table for exams.'))), tabs, body);
+  root.replaceChildren(h('div', { class: 'dash' }, box));
   draw();
-  return box;
+  session.call('GET', '/api/weekplan').then(({ status, data }) => { hasPlan = status === 200 && !!data.plan; draw(); }).catch(() => { hasPlan = false; draw(); });
+  return () => {};
 }
