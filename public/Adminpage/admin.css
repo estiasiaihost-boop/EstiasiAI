@@ -3,6 +3,7 @@
 
 .reportlist li { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
 .rep b { display: inline-block; min-width: 46px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.rep.head { font-weight: 700; padding-top: 12px; }
 .rep.bad b { color: var(--bad); }
 .rep.warn b { color: var(--warn); }
 .rep.good b { color: var(--good); }
