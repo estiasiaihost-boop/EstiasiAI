@@ -418,3 +418,17 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .bk-form label { display: grid; gap: 4px; font-size: 14px; }
 .bk-two { display: flex; gap: 6px; }
 .bk-two input { width: 100px; flex: none; }
+
+/* Advance */
+.adv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.adv-head h2 { margin: 0; }
+.adv-tabs { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.adv-panel h3 { margin: 16px 0 4px; }
+.adv-list { list-style: none; margin: 6px 0; padding: 0; }
+.adv-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line, #8883); }
+.adv-row p { margin: 2px 0 0; }
+.adv-one { display: inline-flex; gap: 6px; align-items: center; }
+.adv-hours { display: grid; gap: 4px; margin: 8px 0; max-width: 360px; }
+.adv-preview { margin-top: 10px; }
+.adv-day { padding: 8px 0; border-bottom: 1px solid var(--line, #8883); }
+.adv-sugg { padding: 2px 0; }
