@@ -20,11 +20,13 @@ import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPos
 import { computeStats } from './stats.js';
 import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
 import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWeekPlan } from './weekplan.js';
+import { parseSixSection, looksSixSection } from './storyrules.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
 import { grantDays, subscriptionStatus, PAID_DAYS } from './subscription.js';
 import { addReadDay, learningStreak } from './streak.js';
 import { weeklyReport } from './weekly.js';
+import { inspectPaper } from './paperrules.js';
 import { MODES, clock, endState, fallbackPoints, isClock, startState, toMin, weekFacts } from './runrules.js';
 import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
@@ -306,6 +308,13 @@ export function createApp({
       if (body.lang === 'auto') {
         const r = parseMultiLanguage(body.text, body.book);
         stories = [...r.stories.en, ...r.stories.si, ...r.stories.ta]; errors = r.errors;
+      } else if (body.lang !== 'auto' && looksSixSection(body.text)) {
+        // 6-section format (name, Core Concepts, The Story, Real-Life Example, Powerful Mottos, Final Thought): inspected, and locked when a section is missing.
+        const r = parseSixSection(body.text, body.lang, body.book);
+        if (body.dryRun) return send(res, 200, { ok: !r.errors.length && r.stories.length > 0, reports: r.reports, preview: r.stories.map((x) => ({ lang: x.lang, n: x.n, title: x.title, lines: x.story.filter(Boolean).length, warnings: [] })), errors: r.errors });
+        if (r.errors.length || !r.stories.length) return send(res, 400, { ok: false, reports: r.reports, added: [], errors: r.errors.length ? r.errors : ['No story found.'] });
+        for (const s of r.stories) await needDb().upsertStory(s);
+        return send(res, 200, { ok: true, reports: r.reports, added: r.stories.map((s) => s.title), errors: [] });
       } else ({ stories, errors } = parseStories(body.text, body.lang, body.book));
       if (body.dryRun) { // look before saving: what was read, and anything that looks wrong
         const have = new Set((await needDb().listStories()).map((x) => x.id));
@@ -903,6 +912,10 @@ export function createApp({
       needAdmin(req);
       const v = body?.type === 'structured' ? validateStructuredImport(body) : validatePaperImport(body);
       if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      if (body?.strict === true) { // the admin page asks for the full inspection: 50 x 5 MCQ, 4 structured, the essays of the subject
+        const r = inspectPaper(body);
+        if (r.errors.length) return send(res, 400, { ok: false, errors: r.errors.slice(0, 20).map((message) => ({ field: 'inspection', message })) });
+      }
       return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
     }],
 
