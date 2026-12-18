@@ -20,6 +20,8 @@ import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPos
 import { computeStats } from './stats.js';
 import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
 import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWeekPlan } from './weekplan.js';
+import { blocksFor, dayCodeOf, kindOf, mondayOf, weekDates, weekEventsFor, addDaysIso } from './overrides.js';
+import { bookShape, plannedUpTo, topUpBooks, validateBook } from './books.js';
 import { parseSixSection, looksSixSection } from './storyrules.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
@@ -143,6 +145,23 @@ export function createApp({
       throw e;
     }
   }
+  // Overrides + book sessions of a user. bookState tops up the book sessions (this week and the next 7) and saves them when they changed.
+  const stateOf = (doc) => ({ overrides: doc?.planOverrides || { days: {}, weeks: {} }, bookSessions: doc?.bookSessions || {}, books: doc?.books || [] });
+  async function bookState(uid, doc, today, onlyMondays = null, { force = false } = {}) {
+    const st = stateOf(doc);
+    if (!doc?.weekPlan || !st.books.length) return { ...st, unplaced: [] };
+    const m0 = mondayOf(today);
+    const horizon = Array.from({ length: 8 }, (_, i) => addDaysIso(m0, 7 * i));
+    const forced = force ? horizon : (onlyMondays || []).filter((m) => m >= m0);
+    const r = topUpBooks({ plan: doc.weekPlan, overrides: st.overrides, books: st.books, bookSessions: st.bookSessions }, today, { weeks: 8, force: forced });
+    for (const m of onlyMondays || []) if (m >= m0 && !r.bookSessions[m]) r.bookSessions[m] = [];
+    if (JSON.stringify(r.bookSessions) !== JSON.stringify(st.bookSessions)) await needDb().saveUser(uid, { bookSessions: r.bookSessions });
+    return { ...st, bookSessions: r.bookSessions, unplaced: r.unplaced };
+  }
+  const bookView = (b, today) => {
+    const sh = bookShape(b);
+    return { id: b.id, title: b.title, total: b.total, unit: b.unit, start: b.start, end: b.end, sessionsPerWeek: b.sessionsPerWeek, minutes: b.minutes, weeks: sh.weeks, perWeek: sh.perWeek, plannedByNow: plannedUpTo(b, mondayOf(today)) };
+  };
   const needDb = () => {
     if (!db) throw new HttpError(503, 'db_not_configured');
     return db;
@@ -450,7 +469,8 @@ export function createApp({
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
       const plan = doc?.weekPlan || null;
-      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, run: doc?.planRun || {}, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
+      const st = plan ? await bookState(user.uid, doc, resolveToday(query(req).get('today'), now())) : stateOf(doc);
+      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, run: doc?.planRun || {}, overrides: st.overrides, bookSessions: st.bookSessions, books: st.books, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
     }],
 
     ['PUT', '/api/weekplan', true, async ({ req, res, body }) => {
@@ -497,7 +517,7 @@ export function createApp({
       if (!doc?.weekPlan) return bad('Make your timetable first.');
       const [d, startTxt, ...rest] = key.split('|');
       const title = rest.join('|');
-      const ev = (layoutWeek(doc.weekPlan).days?.[d] || []).find((b) => b.kind === 'event' && b.start === startTxt && b.title === title);
+      const ev = blocksFor(doc.weekPlan, stateOf(doc), today).find((b) => dayCodeOf(today) === d && b.start === startTxt && b.title === title);
       if (!ev) return bad('This task is not in your timetable.');
       const nowMin = toMin(body.at); const startMin = toMin(ev.start); const endMin = toMin(ev.end);
       const oldest = addDays(today, -21);
@@ -533,7 +553,7 @@ export function createApp({
       const today = resolveToday(query(req).get('today'), now());
       const doc = await database.getUser(user.uid);
       if (!doc?.weekPlan) return send(res, 200, { ok: true, facts: null, points: ['Make your timetable first, then your week summary will appear here.'], aiUsed: false });
-      const lay = layoutWeek(doc.weekPlan);
+      const st = stateOf(doc);
       const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
       const dayKey = (iso) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${iso}T00:00:00Z`).getUTCDay()];
       const tasks = await database.listTasks(user.uid, dates[0], today);
@@ -541,7 +561,7 @@ export function createApp({
       for (const t of tasks) (extra[t.date] ||= []).push(t);
       const facts = weekFacts({
         dates, done: doc.planDone, run: doc.planRun, extra,
-        eventsOf: (iso) => (lay.days?.[dayKey(iso)] || []).filter((b) => b.kind === 'event').map((b) => ({ key: `${dayKey(iso)}|${b.start}|${b.title}`, title: b.title })),
+        eventsOf: (iso) => blocksFor(doc.weekPlan, st, iso).map((b) => ({ key: `${dayKey(iso)}|${b.start}|${b.title}`, title: b.title })),
       });
       let points = fallbackPoints(facts); let aiUsed = false;
       if (ai?.summarizeWeek && allow(req.socket.remoteAddress) && (facts.planned || facts.extraTotal)) {
@@ -570,6 +590,86 @@ export function createApp({
       const plan = { ...final.value, updatedAt: now().toISOString() };
       await needDb().saveUser(user.uid, { weekPlan: plan });
       return send(res, 200, { ok: true, plan, ...layoutWeek(plan), placed: made.events.length, unplaced: made.unplaced, aiUsed });
+    }],
+
+
+    // ---- change one day / one week, and books. The normal plan is never touched by a change.
+    ['GET', '/api/weekplan/week', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const q = query(req);
+      const today = resolveToday(q.get('today'), now());
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.weekPlan) return send(res, 400, { ok: false, errors: [{ field: 'date', message: 'Make your timetable first.' }] });
+      const date = isIsoDate(q.get('date')) ? q.get('date') : today;
+      const monday = mondayOf(date);
+      const st = await bookState(user.uid, doc, today, [monday]);
+      const lay = layoutWeek({ ...doc.weekPlan, events: weekEventsFor(doc.weekPlan, st, monday).map((e) => ({ ...e, source: e.source === 'book' ? 'auto' : e.source })) });
+      const kinds = Object.fromEntries(weekDates(monday).map((iso) => [dayCodeOf(iso), kindOf(st.overrides, iso)]));
+      return send(res, 200, { ok: true, monday, kinds, ...lay, overrides: st.overrides, bookSessions: st.bookSessions });
+    }],
+
+    ['PUT', '/api/weekplan/override', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body?.today, now());
+      const bad = (message, field = 'date') => send(res, 400, { ok: false, errors: [{ field, message }] });
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.weekPlan) return bad('Make your timetable first.');
+      if (!isIsoDate(body?.date) || !['day', 'week'].includes(body?.scope)) return bad('Choose a day or a week.');
+      const monday = mondayOf(body.date);
+      const ov = { days: { ...(doc.planOverrides?.days || {}) }, weeks: { ...(doc.planOverrides?.weeks || {}) } };
+      if (body.scope === 'day' && body.date < today) return bad('You can change only today or the days after it.');
+      if (body.scope === 'week' && addDaysIso(monday, 6) < today) return bad('You can change only this week or the weeks after it.');
+      if (body.clear === true) { if (body.scope === 'day') delete ov.days[body.date]; else delete ov.weeks[monday]; } else {
+        const code = dayCodeOf(body.date);
+        const rows = (Array.isArray(body.events) ? body.events : []).map((e) => ({ ...e, day: body.scope === 'day' ? code : e?.day }));
+        const v = validateWeekPlan({ wake: doc.weekPlan.wake, sleep: doc.weekPlan.sleep, events: rows });
+        if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+        if (body.scope === 'day') ov.days[body.date] = { events: v.value.events.map(({ title, start, end, source }) => ({ title, start, end, source })) };
+        else ov.weeks[monday] = { from: monday < today ? today : monday, events: v.value.events };
+      }
+      for (const k of Object.keys(ov.days)) if (k < addDaysIso(today, -30)) delete ov.days[k];
+      for (const k of Object.keys(ov.weeks)) if (k < addDaysIso(today, -37)) delete ov.weeks[k];
+      const database = needDb();
+      await database.saveUser(user.uid, { planOverrides: ov });
+      const fresh = await database.getUser(user.uid);
+      const st = await bookState(user.uid, fresh, today, [monday]); // the book sessions of that week are placed again around the change
+      return send(res, 200, { ok: true, overrides: st.overrides, bookSessions: st.bookSessions, kind: kindOf(st.overrides, body.date) });
+    }],
+
+    ['GET', '/api/books', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(query(req).get('today'), now());
+      const doc = await needDb().getUser(user.uid);
+      const st = doc?.weekPlan ? await bookState(user.uid, doc, today) : stateOf(doc);
+      return send(res, 200, { ok: true, books: st.books.map((b) => bookView(b, today)), hasPlan: !!doc?.weekPlan });
+    }],
+    ['POST', '/api/books', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body?.today, now());
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.weekPlan) return send(res, 400, { ok: false, errors: [{ field: 'title', message: 'Make your timetable first, then add books.' }] });
+      const v = validateBook(body, today, doc.books || []);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      await needDb().saveUser(user.uid, { books: [...(doc.books || []), v.value] });
+      const fresh = await needDb().getUser(user.uid);
+      const r = await bookState(user.uid, fresh, today, null, { force: true });
+      return send(res, 200, { ok: true, books: r.books.map((b) => bookView(b, today)), unplaced: r.unplaced });
+    }],
+    ['POST', '/api/books/optimise', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body?.today, now());
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.weekPlan) return send(res, 400, { ok: false, errors: [{ field: 'plan', message: 'Make your timetable first.' }] });
+      const r = await bookState(user.uid, doc, today, null, { force: true });
+      return send(res, 200, { ok: true, books: r.books.map((b) => bookView(b, today)), unplaced: r.unplaced });
+    }],
+    ['DELETE', /^\/api\/books\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const books = (doc?.books || []).filter((b) => b.id !== id);
+      const sessions = Object.fromEntries(Object.entries(doc?.bookSessions || {}).map(([m, list]) => [m, list.filter((e) => e.bookId !== id)]));
+      await needDb().saveUser(user.uid, { books, bookSessions: sessions });
+      return send(res, 200, { ok: true, removed: (doc?.books || []).length - books.length });
     }],
 
     ['POST', '/api/tasks', true, async ({ req, res, body }) => {
