@@ -14,7 +14,7 @@ const KEPT_DAYS = 14; // the server keeps ticks of the last 14 days
 const cache = new Map(); // first grid day -> tasks of that 6-week grid (shown at once when you come back, then refreshed)
 const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
 
-export function calendarSection({ session, getPlan, getLayout, getDone, getSel, onSelect }) {
+export function calendarSection({ session, getPlan, getLayout, getBlocks, getDone, getSel, onSelect }) {
   const today = ymd(new Date());
   let month = isoDate(getSel());
   month.setDate(1);
@@ -32,7 +32,7 @@ export function calendarSection({ session, getPlan, getLayout, getDone, getSel, 
     const key = KEYS[isoDate(iso).getDay()];
     const since = plan?.updatedAt ? ymd(new Date(plan.updatedAt)) : today;
     const counted = iso >= since && (iso > today || iso >= plusDays(today, -KEPT_DAYS));
-    const evs = counted ? (layout?.days?.[key] || []).filter((b) => b.kind === 'event') : [];
+    const evs = counted ? (getBlocks ? getBlocks(iso) : (layout?.days?.[key] || []).filter((b) => b.kind === 'event')) : [];
     const ticks = new Set(getDone()[iso] || []);
     const evDone = evs.filter((b) => ticks.has(`${key}|${b.start}|${b.title}`)).length;
     const ts = byDate(iso);
