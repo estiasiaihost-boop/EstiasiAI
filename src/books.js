@@ -70,13 +70,13 @@ export function bookWeekItems(book, monday) {
  * Places every book's sessions for one week. The week's own events (normal plan or a change) stay where they are;
  * days before `today` are blocked. Returns { events, unplaced }; events are { day, title, start, end, source: "book", bookId }.
  */
-export function placeBookWeek(plan, overrides, books, monday, today, kept = []) {
+export function placeBookWeek(plan, overrides, books, monday, today, kept = [], extras = {}) {
   // Today and the days before it are never filled with new sessions (the time may be over). Sessions already placed
   // on those days stay (`kept`), so what a student did or missed is not erased by "Optimise".
   const dates = weekDates(monday);
   const base = dates.flatMap((iso) => (iso <= today
     ? [{ day: dayCodeOf(iso), title: 'past', start: '00:00', end: '24:00', source: 'me' }]
-    : plainEvents(plan, overrides, iso).map((e) => ({ day: dayCodeOf(iso), ...e }))));
+    : [...plainEvents(plan, overrides, iso), ...(extras[iso] || [])].map((e) => ({ day: dayCodeOf(iso), title: e.title, start: e.start, end: e.end, source: 'me' }))));
   const have = new Set(kept.map((e) => e.title));
   const items = []; const owner = new Map();
   for (const book of books) {
@@ -89,7 +89,7 @@ export function placeBookWeek(plan, overrides, books, monday, today, kept = []) 
 const keptOf = (list, monday, today) => (list || []).filter((e) => addDaysIso(monday, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(e.day)) <= today);
 
 /** Fills bookSessions for the weeks from this week on that have none yet (or only `force` ones). Returns the new map. */
-export function topUpBooks({ plan, overrides, books, bookSessions }, today, { weeks = 8, force = [] } = {}) {
+export function topUpBooks({ plan, overrides, books, bookSessions, extras = {} }, today, { weeks = 8, force = [] } = {}) {
   const out = { ...(bookSessions || {}) };
   const unplaced = [];
   if (!plan || !books?.length) return { bookSessions: out, unplaced };
@@ -97,11 +97,11 @@ export function topUpBooks({ plan, overrides, books, bookSessions }, today, { we
   for (let i = 0; i < weeks; i += 1) {
     const monday = addDaysIso(m0, 7 * i);
     if (out[monday] && !force.includes(monday)) continue;
-    const r = placeBookWeek(plan, overrides, books, monday, today, keptOf(out[monday], monday, today));
+    const r = placeBookWeek(plan, overrides, books, monday, today, keptOf(out[monday], monday, today), extras);
     out[monday] = r.events;
     unplaced.push(...r.unplaced);
   }
-  for (const m of force) if (!out[m] || m < m0) { if (m >= m0) out[m] = placeBookWeek(plan, overrides, books, m, today, keptOf(out[m], m, today)).events; }
+  for (const m of force) if (!out[m] || m < m0) { if (m >= m0) out[m] = placeBookWeek(plan, overrides, books, m, today, keptOf(out[m], m, today), extras).events; }
   for (const k of Object.keys(out)) if (k < addDaysIso(m0, -14)) delete out[k]; // old weeks are dropped
   return { bookSessions: out, unplaced: [...new Set(unplaced)] };
 }
