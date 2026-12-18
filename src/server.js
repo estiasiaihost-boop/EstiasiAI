@@ -20,7 +20,8 @@ import { PACKS, POST_DAYS, TEACHER_SUBJECTS, addCredits, spendCredit, teacherPos
 import { computeStats } from './stats.js';
 import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
 import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWeekPlan } from './weekplan.js';
-import { blocksFor, dayCodeOf, kindOf, mondayOf, weekDates, weekEventsFor, addDaysIso } from './overrides.js';
+import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates, weekEventsFor, addDaysIso } from './overrides.js';
+import { dropExtras, missingTasks, pastWorkStatus, placeItems, quickPlan, validatePastWork, validateQuick } from './advanced.js';
 import { bookShape, plannedUpTo, topUpBooks, validateBook } from './books.js';
 import { parseSixSection, looksSixSection } from './storyrules.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
@@ -146,14 +147,14 @@ export function createApp({
     }
   }
   // Overrides + book sessions of a user. bookState tops up the book sessions (this week and the next 7) and saves them when they changed.
-  const stateOf = (doc) => ({ overrides: doc?.planOverrides || { days: {}, weeks: {} }, bookSessions: doc?.bookSessions || {}, books: doc?.books || [] });
+  const stateOf = (doc) => ({ overrides: doc?.planOverrides || { days: {}, weeks: {} }, bookSessions: doc?.bookSessions || {}, books: doc?.books || [], extras: doc?.extras || {} });
   async function bookState(uid, doc, today, onlyMondays = null, { force = false } = {}) {
     const st = stateOf(doc);
     if (!doc?.weekPlan || !st.books.length) return { ...st, unplaced: [] };
     const m0 = mondayOf(today);
     const horizon = Array.from({ length: 8 }, (_, i) => addDaysIso(m0, 7 * i));
     const forced = force ? horizon : (onlyMondays || []).filter((m) => m >= m0);
-    const r = topUpBooks({ plan: doc.weekPlan, overrides: st.overrides, books: st.books, bookSessions: st.bookSessions }, today, { weeks: 8, force: forced });
+    const r = topUpBooks({ plan: doc.weekPlan, overrides: st.overrides, books: st.books, bookSessions: st.bookSessions, extras: st.extras }, today, { weeks: 8, force: forced });
     for (const m of onlyMondays || []) if (m >= m0 && !r.bookSessions[m]) r.bookSessions[m] = [];
     if (JSON.stringify(r.bookSessions) !== JSON.stringify(st.bookSessions)) await needDb().saveUser(uid, { bookSessions: r.bookSessions });
     return { ...st, bookSessions: r.bookSessions, unplaced: r.unplaced };
@@ -161,6 +162,26 @@ export function createApp({
   const bookView = (b, today) => {
     const sh = bookShape(b);
     return { id: b.id, title: b.title, total: b.total, unit: b.unit, start: b.start, end: b.end, sessionsPerWeek: b.sessionsPerWeek, minutes: b.minutes, weeks: sh.weeks, perWeek: sh.perWeek, plannedByNow: plannedUpTo(b, mondayOf(today)) };
+  };
+  // Advance: what the page needs in one go.
+  const nowMinOf = (at) => (isClock(at) ? toMin(at) : null);
+  const advView = (doc, today) => {
+    const st = stateOf(doc);
+    return { missing: doc.weekPlan ? missingTasks(doc.weekPlan, st, doc, today) : [], pastWork: (doc.pastWork || []).map((it) => ({ ...it, ...pastWorkStatus(it, st.extras, doc.planDone) })), quick: doc.planQuick || null, extras: st.extras, overrides: st.overrides, bookSessions: st.bookSessions };
+  };
+  const pruneExtras = (extras, today) => Object.fromEntries(Object.entries(extras).filter(([d]) => d >= addDays(today, -21)));
+  const needPlan = async (req, res, today) => {
+    const user = await currentUser(req);
+    const doc = await needDb().getUser(user.uid);
+    if (!doc?.weekPlan) { send(res, 400, { ok: false, errors: [{ field: 'plan', message: 'Make your timetable first.' }] }); return null; }
+    return { user, doc, today };
+  };
+  // The user's state without the active quick table (a new quick table replaces the old one). asPatch: the fields to save.
+  const quickBase = (doc, asPatch = false) => {
+    const st = stateOf(doc); const q = doc.planQuick;
+    const days = Object.fromEntries(Object.entries(st.overrides.days).filter(([, v]) => !q || v.quick !== q.id));
+    const base = { overrides: { days, weeks: st.overrides.weeks }, extras: q ? dropExtras(st.extras, q.id, '0000-00-00') : st.extras, bookSessions: st.bookSessions, books: st.books };
+    return asPatch ? { planOverrides: base.overrides, extras: base.extras } : base;
   };
   const needDb = () => {
     if (!db) throw new HttpError(503, 'db_not_configured');
@@ -470,7 +491,7 @@ export function createApp({
       const doc = await needDb().getUser(user.uid);
       const plan = doc?.weekPlan || null;
       const st = plan ? await bookState(user.uid, doc, resolveToday(query(req).get('today'), now())) : stateOf(doc);
-      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, run: doc?.planRun || {}, overrides: st.overrides, bookSessions: st.bookSessions, books: st.books, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
+      return send(res, 200, { ok: true, plan, done: doc?.planDone || {}, run: doc?.planRun || {}, overrides: st.overrides, bookSessions: st.bookSessions, extras: st.extras, books: st.books, ...(plan ? layoutWeek(plan) : { days: null, warnings: [] }) });
     }],
 
     ['PUT', '/api/weekplan', true, async ({ req, res, body }) => {
@@ -603,9 +624,9 @@ export function createApp({
       const date = isIsoDate(q.get('date')) ? q.get('date') : today;
       const monday = mondayOf(date);
       const st = await bookState(user.uid, doc, today, [monday]);
-      const lay = layoutWeek({ ...doc.weekPlan, events: weekEventsFor(doc.weekPlan, st, monday).map((e) => ({ ...e, source: e.source === 'book' ? 'auto' : e.source })) });
+      const lay = layoutWeek({ ...doc.weekPlan, events: weekEventsFor(doc.weekPlan, st, monday).map((e) => ({ ...e, source: e.source === 'me' ? 'me' : 'auto' })) });
       const kinds = Object.fromEntries(weekDates(monday).map((iso) => [dayCodeOf(iso), kindOf(st.overrides, iso)]));
-      return send(res, 200, { ok: true, monday, kinds, ...lay, overrides: st.overrides, bookSessions: st.bookSessions });
+      return send(res, 200, { ok: true, monday, kinds, ...lay, overrides: st.overrides, bookSessions: st.bookSessions, extras: st.extras });
     }],
 
     ['PUT', '/api/weekplan/override', true, async ({ req, res, body }) => {
@@ -633,7 +654,7 @@ export function createApp({
       await database.saveUser(user.uid, { planOverrides: ov });
       const fresh = await database.getUser(user.uid);
       const st = await bookState(user.uid, fresh, today, [monday]); // the book sessions of that week are placed again around the change
-      return send(res, 200, { ok: true, overrides: st.overrides, bookSessions: st.bookSessions, kind: kindOf(st.overrides, body.date) });
+      return send(res, 200, { ok: true, overrides: st.overrides, bookSessions: st.bookSessions, extras: st.extras, kind: kindOf(st.overrides, body.date) });
     }],
 
     ['GET', '/api/books', false, async ({ req, res }) => {
@@ -670,6 +691,125 @@ export function createApp({
       const sessions = Object.fromEntries(Object.entries(doc?.bookSessions || {}).map(([m, list]) => [m, list.filter((e) => e.bookId !== id)]));
       await needDb().saveUser(user.uid, { books, bookSessions: sessions });
       return send(res, 200, { ok: true, removed: (doc?.books || []).length - books.length });
+    }],
+
+
+    // ---- Advance: missing tasks, past work, quick table
+    ['GET', '/api/advanced', false, async ({ req, res }) => {
+      const today = resolveToday(query(req).get('today'), now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      return send(res, 200, { ok: true, ...advView(c.doc, today) });
+    }],
+    ['POST', '/api/advanced/missing', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      const bad = (message) => send(res, 400, { ok: false, errors: [{ field: 'key', message }] });
+      const list = missingTasks(c.doc.weekPlan, stateOf(c.doc), c.doc, today);
+      const item = list.find((x) => x.date === body?.date && x.key === body?.key);
+      if (!item) return bad('This task is not in the missing list.');
+      const handled = Object.fromEntries(Object.entries(c.doc.planHandled || {}).filter(([k]) => k.slice(0, 10) >= addDays(today, -30)));
+      if (body.action === 'skip') handled[`${item.date}|${item.key}`] = 'skipped';
+      else if (body.action === 'add') {
+        const nowMin = nowMinOf(body.at);
+        const r = placeItems(c.doc.weekPlan, stateOf(c.doc), [{ title: `${item.title} (make-up)`.slice(0, 60), minutes: Math.max(15, item.minutes), ref: { id: `m:${item.date}|${item.key}` } }], { from: nowMin === null ? addDays(today, 1) : today, today, nowMin, days: 14, dayCap: 240, chunk: 120, source: 'makeup' });
+        if (r.unplaced.length) return bad('No free time in the next 14 days. Change your timetable and try again.');
+        const extras = { ...stateOf(c.doc).extras };
+        for (const e of r.events) (extras[e.date] ||= []).push({ title: e.title, start: e.start, end: e.end, source: e.source, ref: e.ref });
+        await needDb().saveUser(c.user.uid, { extras: pruneExtras(extras, today) });
+        handled[`${item.date}|${item.key}`] = 'added';
+      } else return bad('Unknown action.');
+      await needDb().saveUser(c.user.uid, { planHandled: handled });
+      return send(res, 200, { ok: true, ...advView(await needDb().getUser(c.user.uid), today) });
+    }],
+    ['POST', '/api/advanced/pastwork', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      const v = validatePastWork(body, c.doc.pastWork || []);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      await needDb().saveUser(c.user.uid, { pastWork: [...(c.doc.pastWork || []), { ...v.value, added: today }] });
+      return send(res, 200, { ok: true, ...advView(await needDb().getUser(c.user.uid), today) });
+    }],
+    ['DELETE', /^\/api\/advanced\/pastwork\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const today = resolveToday(query(req).get('today'), now());
+      await needDb().saveUser(user.uid, { pastWork: (doc?.pastWork || []).filter((x) => x.id !== id), extras: dropExtras(doc?.extras, id, today) });
+      return send(res, 200, { ok: true });
+    }],
+    // Put missed lessons into the timetable: "spread" (a little each day) or "oneday" (a whole day, and more days if there is more work).
+    ['POST', '/api/advanced/pastwork/plan', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      const bad = (message, field = 'ids') => send(res, 400, { ok: false, errors: [{ field, message }] });
+      const all = c.doc.pastWork || [];
+      const chosen = body?.ids === 'all' ? all : all.filter((x) => Array.isArray(body?.ids) && body.ids.includes(x.id));
+      if (!chosen.length) return bad('Choose what to plan.');
+      const nowMin = nowMinOf(body.at);
+      const oneday = body.mode === 'oneday';
+      let from;
+      if (oneday) {
+        if (!isIsoDate(body.date) || body.date < today) return bad('Choose today or a later day.', 'date');
+        if (body.date === today && nowMin === null) return bad('Choose tomorrow or a later day.', 'date');
+        from = body.date;
+      } else from = nowMin === null ? addDays(today, 1) : today;
+      let extras = stateOf(c.doc).extras;
+      for (const it of chosen) extras = dropExtras(extras, it.id, today);
+      const label = { recording: 'Recording', pastpaper: 'Past paper', tute: 'Tute', other: 'Missed' };
+      const items = chosen.map((it) => ({ title: `${label[it.kind]}: ${it.title}`.slice(0, 60), minutes: it.minutes, ref: { id: it.id } }));
+      const r = placeItems(c.doc.weekPlan, { ...stateOf(c.doc), extras }, items, { from, today, nowMin, days: oneday ? 14 : 21, dayCap: oneday ? 720 : 120, chunk: oneday ? 90 : 60, source: 'pastwork' });
+      extras = { ...extras };
+      for (const e of r.events) (extras[e.date] ||= []).push({ title: e.title, start: e.start, end: e.end, source: e.source, ref: e.ref });
+      await needDb().saveUser(c.user.uid, { extras: pruneExtras(extras, today) });
+      const fresh = await needDb().getUser(c.user.uid);
+      const st = await bookState(c.user.uid, fresh, today, [...new Set(r.events.map((e) => mondayOf(e.date)))]);
+      return send(res, 200, { ok: true, unplaced: r.unplaced, placed: r.events.length, ...advView({ ...fresh, bookSessions: st.bookSessions }, today) });
+    }],
+    ['POST', '/api/advanced/quick/preview', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      const v = validateQuick(body, today);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const base = quickBase(c.doc);
+      return send(res, 200, { ok: true, quick: v.value, plan: quickPlan({ plan: c.doc.weekPlan, state: base, today, nowMin: nowMinOf(body.at), quick: v.value }) });
+    }],
+    ['POST', '/api/advanced/quick/save', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      const v = validateQuick(body, today);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const nowMin = nowMinOf(body.at);
+      const base = quickBase(c.doc);
+      const plan = quickPlan({ plan: c.doc.weekPlan, state: base, today, nowMin, quick: v.value });
+      const accepted = new Set(Array.isArray(body.accept) ? body.accept.map(String) : []);
+      const qid = crypto.randomBytes(5).toString('hex');
+      const ov = { days: { ...base.overrides.days }, weeks: { ...base.overrides.weeks } };
+      let extras = base.extras;
+      const dates = [];
+      for (const d of plan.days) {
+        if (!d.blocks.length) continue;
+        dates.push(d.date);
+        if (plan.mode === 'intense') {
+          const code = dayCodeOf(d.date);
+          const keep = d.date === today && nowMin !== null ? plainEvents(c.doc.weekPlan, base.overrides, d.date).filter((e) => toMin(e.start) < nowMin) : [];
+          const events = [...keep, ...d.blocks.map((b) => ({ ...b, source: 'auto' })), ...d.suggestions.filter((x) => accepted.has(`${d.date}|${x.start}|${x.title}`)).map((x) => ({ ...x, source: 'me' }))].slice(0, 12);
+          const val = validateWeekPlan({ wake: c.doc.weekPlan.wake, sleep: c.doc.weekPlan.sleep, events: events.map((e) => ({ day: code, title: e.title, start: e.start, end: e.end, source: e.source })) });
+          if (val.errors.length) return send(res, 400, { ok: false, errors: val.errors });
+          ov.days[d.date] = { events: val.value.events.map(({ title, start, end, source }) => ({ title, start, end, source })), quick: qid };
+        } else for (const b of d.blocks) (extras[d.date] ||= []).push({ title: b.title, start: b.start, end: b.end, source: 'quick', ref: { id: qid } });
+      }
+      const quick = { id: qid, examDate: v.value.examDate, mode: plan.mode, items: v.value.items, dates, created: today };
+      await needDb().saveUser(c.user.uid, { planOverrides: ov, extras: pruneExtras(extras, today), planQuick: quick });
+      const fresh = await needDb().getUser(c.user.uid);
+      const st = await bookState(c.user.uid, fresh, today, [...new Set(dates.map(mondayOf))]);
+      return send(res, 200, { ok: true, ...advView({ ...fresh, bookSessions: st.bookSessions }, today) });
+    }],
+    ['POST', '/api/advanced/quick/clear', true, async ({ req, res, body }) => {
+      const today = resolveToday(body?.today, now());
+      const c = await needPlan(req, res, today); if (!c) return;
+      await needDb().saveUser(c.user.uid, { ...quickBase(c.doc, true), planQuick: null });
+      const fresh = await needDb().getUser(c.user.uid);
+      const st = await bookState(c.user.uid, fresh, today, [mondayOf(today), addDaysIso(mondayOf(today), 7)]);
+      return send(res, 200, { ok: true, ...advView({ ...fresh, bookSessions: st.bookSessions }, today) });
     }],
 
     ['POST', '/api/tasks', true, async ({ req, res, body }) => {
