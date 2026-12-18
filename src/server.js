@@ -56,7 +56,7 @@ const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 };
 const MAX_BODY = 32 * 1024;
-const MAX_BIG_BODY = 1024 * 1024; // paper imports (up to 100 questions)
+const MAX_BIG_BODY = 3 * 1024 * 1024; // paper and story imports
 
 function send(res, status, body, headers = {}) {
   const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
@@ -1224,6 +1224,8 @@ export function createApp({
 // ---- run directly: node src/server.js
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const env = process.env;
+  // A stray failed promise must not take the whole site down (Render would show 502 while it restarts). It is logged instead.
+  process.on('unhandledRejection', (e) => console.error(`unhandled rejection: ${e?.stack || e}`));
   const ai = createAI(env, (m) => console.error(m));
   let db = null;
   if (env.MONGODB_URI) db = await (await import('./db/mongo.js')).createMongoDb({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB || undefined });
