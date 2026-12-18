@@ -7,6 +7,7 @@ import { renderIdeas } from './ideas.js';
 import { renderSubscription } from './subscription.js';
 import { renderDashboard } from './dashboard.js';
 import { renderTimetable } from './timetable.js';
+import { renderAdvance } from './advance.js';
 import { renderPapers } from './papers.js';
 import { renderWelcome } from './welcome.js';
 import { startQuiz, stopQuiz } from './quiz.js';
@@ -78,7 +79,8 @@ async function route(user) {
     if (mine === routeId) showError(e.message);
     return;
   }
-  // Menu: Analyze, Task, Post, Past Paper > 3 subjects, Lesson > 3 subjects. The three subjects come from the stream.
+  // Menu: Analyze, Task, Timetable > Regular / Advance, Post, Stories, Subscription, Past Paper > 3 subjects, Lesson > 3 subjects.
+  // A new member (who has not done the quiz yet) sees only Timetable, and it opens the quiz.
   let payFlag = new URLSearchParams(location.search).get('paid') || ''; // PayHere sends the student back with ?paid=1 or ?paid=0
   if (payFlag) history.replaceState(null, '', location.pathname);
   let hasProfile = me.hasProfile;
@@ -95,29 +97,37 @@ async function route(user) {
     if (view === 'pp') { leaveTab = renderPapers(app, { session, subject }); return; }
     if (view === 'lesson') { leaveTab = renderPapers(app, { session, subject, view: 'lessons' }); return; }
     if (view === 'plan') { leaveTab = renderSubscription(app, { session, paid: payFlag }); payFlag = ''; return; }
+    if (view === 'start') {
+      app.replaceChildren(h('section', { class: 'card' }, h('h1', {}, `Welcome, ${me.name}`), h('p', { class: 'muted' }, 'Answer a short quiz. We use your answers to build your plan and your timetable.'),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => go('timetable') }, 'Start the quiz'))));
+      return;
+    }
+    if (view === 'timetable' && !hasProfile) { startQuiz({ session, onDone: toDashboard }); return; }
     if (view === 'timetable') { leaveTab = renderTimetable(app, { session, config }); return; }
+    if (view === 'advance') { leaveTab = renderAdvance(app, { session }); return; }
     if (view === 'ideas') { leaveTab = renderIdeas(app, { session }); return; }
     if (view === 'analyze') { renderAnalyze(app, { session, subjects, go }); return; }
     if (view === 'post') { renderDashboard(app, { session, config, name: me.name, goalText: me.goal?.text || '', view }); return; }
-    const toDashboard = (gp) => { stopQuiz(); hasProfile = true; renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '', view: 'task' }); };
+    function toDashboard(gp) { stopQuiz(); hasProfile = true; current = { view: 'task' }; drawMenu(); renderDashboard(app, { session, config, name: gp?.profile?.name || me.name, goalText: gp?.goal?.text || me.goal?.text || '', view: 'task' }); }
     if (hasProfile) toDashboard();
     else startQuiz({ session, onDone: toDashboard });
   };
-  let open = { pp: true, lesson: false };
-  function markMenu(view, subject) { current = { view, subject }; drawMenu(); }
+  let open = { pp: true, lesson: false, tt: false };
+  function markMenu(view, subject) { current = { view, subject }; if (view === 'timetable' || view === 'advance') open.tt = true; drawMenu(); }
   let current = { view: 'pp', subject: subjects?.[0] };
   function drawMenu() {
     const item = (label, view, subject, ic) => {
       const on = current.view === view && current.subject === subject;
       return h('button', { type: 'button', class: `side-item${on ? ' on' : ''}`, 'aria-current': on ? 'page' : null, onclick: () => go(view, subject) }, ic ? h('span', { class: 'side-icon' }, icon(ic)) : null, label);
     };
-    const group = (key, label, ic, view) => h('div', { class: 'side-group' },
+    const group = (key, label, ic, view, kids) => h('div', { class: 'side-group' },
       h('button', { type: 'button', class: 'side-item head', 'aria-expanded': String(open[key]), onclick: () => { open[key] = !open[key]; drawMenu(); } }, h('span', { class: 'side-icon' }, icon(ic)), label, h('span', { class: 'chev' }, open[key] ? '\u25be' : '\u25b8')),
-      open[key] ? h('div', { class: 'side-sub' }, subjects.map((sub) => item(sub, view, sub))) : null);
-    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, 'analyze'), item('Task', 'task', undefined, 'task'), item('Timetable', 'timetable', undefined, 'clock'), item('Post', 'post', undefined, 'post'), item('Stories', 'ideas', undefined, 'stories'), item('Subscription', 'plan', undefined, 'plan'),
+      open[key] ? h('div', { class: 'side-sub' }, kids || subjects.map((sub) => item(sub, view, sub))) : null);
+    if (!hasProfile) { sideEl.replaceChildren(item('Timetable', 'timetable', undefined, 'clock')); return; } // a new member sees only Timetable, and it opens the quiz
+    sideEl.replaceChildren(item('Analyze', 'analyze', undefined, 'analyze'), item('Task', 'task', undefined, 'task'), group('tt', 'Timetable', 'clock', null, [item('Regular', 'timetable'), item('Advance', 'advance')]), item('Post', 'post', undefined, 'post'), item('Stories', 'ideas', undefined, 'stories'), item('Subscription', 'plan', undefined, 'plan'),
       group('pp', 'Past Paper', 'paper', 'pp'), group('lesson', 'Lesson', 'lesson', 'lesson'));
   }
-  const showShell = () => { document.body.classList.add('has-side'); menuBtn.hidden = false; drawMenu(); if (payFlag) go('plan'); else go('pp', subjects[0]); };
+  const showShell = () => { document.body.classList.add('has-side'); menuBtn.hidden = false; drawMenu(); if (payFlag) go('plan'); else if (!hasProfile) go('start'); else go('pp', subjects[0]); };
   if (!subjects) {
     document.body.dataset.theme = 'papers';
     renderWelcome(app, { session, name: me.name, onDone: (stream, subs) => { subjects = subs; current = { view: 'pp', subject: subs[0] }; showShell(); } });
