@@ -49,7 +49,7 @@ export function renderStructured(root, { session, subject, medium = 'English', y
     const medium = mediums.length > 1 ? h('div', { class: 'pp-seg', role: 'group', 'aria-label': 'Medium' },
       mediums.map((m) => h('button', { type: 'button', class: state.medium === m ? 'on' : '', 'aria-pressed': String(state.medium === m), onclick: () => { state.medium = m; drawList(papers, err); } }, m))) : null;
     const cards = shown.map((p) => h('li', { class: 'pp-paper' },
-      h('div', { class: 'pp-year' }, p.year, h('small', {}, `Paper II · ${p.sections.A} structured, ${p.sections.B} essay`)),
+      h('div', { class: 'pp-year' }, p.year, h('small', {}, `Paper II · ${p.sections.A} structured, ${p.sections.B + (p.sections.C || 0)} essay`)),
       h('div', { class: 'pp-info' }, h('span', {}, p.marked ? `${p.marked} of ${p.questionCount} questions marked, average ${p.averagePercent}%` : 'Not started yet')),
       h('div', { class: 'pp-go' }, h('button', { type: 'button', class: 'pp-btn', onclick: () => paperScreen(p.id) }, 'Open'))));
     root.replaceChildren(h('div', { class: 'pp' },
@@ -95,7 +95,7 @@ export function renderStructured(root, { session, subject, medium = 'English', y
     root.replaceChildren(h('div', { class: 'pp' },
       h('div', { class: 'pp-top' }, h('div', { class: 'pp-title' }, h('h1', {}, `${paper.year} ${paper.subject} Paper II`), h('p', { class: 'muted' }, `${paper.medium} medium`)),
         h('div', { class: 'actions' }, paper.pdf ? h('a', { class: 'pp-btn', href: paper.pdf, target: '_blank', rel: 'noopener noreferrer' }, 'Real paper (PDF)') : null, h('button', { type: 'button', class: 'pp-btn ghost', onclick: year ? () => { stop(); onBack(); } : list }, year ? 'Back' : 'All papers'))),
-      group('A', 'Structured Essay'), group('B', 'Essay')));
+      group('A', 'Structured Essay'), group('B', 'Essay'), group('C', 'Essay (Section C)')));
   }
 
   function pdfScreen(paper, q, flow) {
