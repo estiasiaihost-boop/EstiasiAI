@@ -123,7 +123,7 @@ export function cleanWishItems(items) {
 }
 
 // ---------------------------------------------------------------- placing the sessions
-function freeWindows(busy, lo, hi) {
+export function freeWindows(busy, lo, hi) {
   const sorted = busy.map(([s, e]) => [Math.max(lo, s), Math.min(hi, e)]).filter(([s, e]) => e > s).sort((a, b) => a[0] - b[0]);
   const out = [];
   let at = lo;
