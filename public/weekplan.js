@@ -7,6 +7,8 @@ import { trainState, NOTES } from './trainstate.js';
 import { getMode, remind, rulesCard } from './rules.js';
 import { clearFocus, openFocus, pendingFocus, wasAwayTooLong } from './focus.js';
 import { clock, rowState } from './runrules.js';
+import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates } from './overrides.js';
+import { booksCard } from './books.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -27,10 +29,10 @@ const blank = () => ({ wake: { all: '06:00', byDay: {} }, sleep: { all: '22:30',
 const copy = (p) => ({ wake: { all: p.wake.all, byDay: { ...p.wake.byDay } }, sleep: { all: p.sleep.all, byDay: { ...p.sleep.byDay } }, events: p.events.map((e) => ({ ...e })), wishes: p.wishes || '' });
 
 // ---------------------------------------------------------------- the one-picture week
-function picture(layout) {
+function picture(layout, kinds = {}) {
   const body = h('div', { class: 'wk' });
   body.append(h('div', { class: 'wk-corner' }));
-  for (const d of DAYS) body.append(h('div', { class: `wk-head${d === todayKey() ? ' today' : ''}` }, SHORT[d]));
+  for (const d of DAYS) body.append(h('div', { class: `wk-head${d === todayKey() ? ' today' : ''}${kinds[d] && kinds[d] !== 'normal' ? ' changed' : ''}`, title: kinds[d] === 'day' ? 'Changed for this day' : kinds[d] === 'week' ? 'Changed for this week' : '' }, SHORT[d], kinds[d] && kinds[d] !== 'normal' ? ' *' : ''));
   const axis = h('div', { class: 'wk-axis' });
   for (let hr = 0; hr <= 24; hr += 2) {
     const l = h('span', {}, `${pad(hr % 24)}:00`);
@@ -114,7 +116,13 @@ export function renderWeek(root, { session }) {
   let selDate = ymd(new Date());
   let done = {};
   let run = {};
+  let overrides = { days: {}, weeks: {} };
+  let bookSessions = {};
+  let weekLay = null; // the week picture of the selected week, with changes and books
+  let weekLoading = false;
   let repaintRows = null;
+  const stateNow = () => ({ overrides, bookSessions });
+  const blocksOn = (iso) => blocksFor(plan, stateNow(), iso);
   const sentRem = new Set();
   const toasts = h('div', { class: 'tt-toasts' });
   const trainCtl = { cur: trainState([], ymd(new Date())) };
@@ -136,8 +144,20 @@ export function renderWeek(root, { session }) {
     const { status, data } = await session.call('GET', '/api/weekplan');
     if (status !== 200) { put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, 'Could not load your timetable.'))); return; }
     plan = data.plan; layout = data.days ? data : null; done = data.done || {}; run = data.run || {};
+    overrides = data.overrides || { days: {}, weeks: {} }; bookSessions = data.bookSessions || {}; weekLay = null;
     view();
     resumeFocus();
+  }
+
+  async function loadWeek() {
+    weekLoading = true;
+    const monday = mondayOf(selDate);
+    try {
+      const { status, data } = await session.call('GET', `/api/weekplan/week?date=${selDate}&today=${ymd(new Date())}`);
+      if (status === 200) { weekLay = data; overrides = data.overrides || overrides; bookSessions = data.bookSessions || bookSessions; } else weekLay = { monday, ...layout, kinds: {} };
+    } catch { weekLay = { monday, ...layout, kinds: {} }; }
+    weekLoading = false;
+    if (wrap.querySelector('.tt-daycard')) view(); // only when the picture is on screen (not while an editor is open)
   }
 
   // ---------------------------------------------------------------- view: the picture (or the two choices)
@@ -157,11 +177,14 @@ export function renderWeek(root, { session }) {
       ? h('div', { class: 'wk-bar' }, h('b', {}, note || 'Your timetable is ready.'),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { reviewing = false; note = ''; view(); } }, 'Finish'), h('button', { type: 'button', onclick: () => change() }, 'Change')))
       : h('div', { class: 'wk-bar' }, h('b', {}, 'Your week'), h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => change() }, 'Change'), makeBtn, genBtn));
+    const wk = weekLay && weekLay.monday === mondayOf(selDate) ? weekLay : null;
+    if (!wk && !weekLoading) loadWeek();
     put(hero(), h('div', { class: 'tt-split wide' }, dayCard(), tipsCard()),
-      calendarSection({ session, getPlan: () => plan, getLayout: () => layout, getDone: () => done, getSel: () => selDate, onSelect: (iso) => { selDate = iso; view(); } }),
-      h('section', { class: 'card wide' }, bar, errorBox, picture(layout),
+      calendarSection({ session, getPlan: () => plan, getLayout: () => layout, getBlocks: blocksOn, getDone: () => done, getSel: () => selDate, onSelect: (iso) => { selDate = iso; view(); } }),
+      booksCard({ session, hasPlan: !!plan, onChanged: () => { weekLay = null; load(); } }),
+      h('section', { class: 'card wide' }, bar, errorBox, h('p', { class: 'muted' }, `Week of ${isoDate(mondayOf(selDate)).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}${wk && Object.values(wk.kinds || {}).some((k) => k !== 'normal') ? '. Days marked * are changed.' : ''}`), picture(wk || layout, wk?.kinds || {}),
         layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
-        h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you (dashed)'))));
+        h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you and book sessions (dashed)'))));
   }
 
   // ---------------------------------------------------------------- the home: Today / Time + clock, the day's list, tips
@@ -240,7 +263,7 @@ export function renderWeek(root, { session }) {
       trainNote.textContent = cs.stage === 'train' && cs.speedName === 'fast' ? NOTES.fast : NOTES[cs.stage];
       if ((trainTick += 1) % 2 === 0) loadTrain();
       glassNote.textContent = m < wake ? 'Your day has not started yet.' : m >= bed ? 'The day is over. Time to rest.' : `${dur(bed - m)} left today`;
-      const evs = (layout.days[todayKey()] || []).filter((b) => b.kind === 'event');
+      const evs = blocksOn(ymd(new Date()));
       const cur = evs.find((b) => b.startMin <= m && m < b.endMin);
       const nxt = evs.find((b) => b.startMin > m);
       checkReminders(m);
@@ -261,7 +284,8 @@ export function renderWeek(root, { session }) {
     const dt = isoDate(iso);
     const d = WEEKDAY[dt.getDay()];
     const isToday = iso === ymd(new Date());
-    const evs = (layout.days[d] || []).filter((b) => b.kind === 'event');
+    const evs = blocksOn(iso);
+    const kind = kindOf(overrides, iso);
     const wake = plan.wake.byDay[d] || plan.wake.all;
     const bed = plan.sleep.byDay[d] || plan.sleep.all;
     const keyOf = (b) => `${d}|${b.start}|${b.title}`;
@@ -311,8 +335,8 @@ export function renderWeek(root, { session }) {
       count.textContent = evs.length ? `${n}/${evs.length} done` : '';
       fill.style.width = `${evs.length ? Math.round((n / evs.length) * 100) : 0}%`;
       bar.hidden = !evs.length;
-      rowsEl.replaceChildren(edge(wake, 'Wake up'), ...evs.map((b, i) => h('li', { class: `tt-row${states[i] === 'done' ? ' done' : ''}${b.clash ? ' clash' : ''}` },
-        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title), actCell(b, states[i]))),
+      rowsEl.replaceChildren(edge(wake, 'Wake up'), ...evs.map((b, i) => h('li', { class: `tt-row${states[i] === 'done' ? ' done' : ''}${b.clash ? ' clash' : ''}${b.source === 'book' ? ' book' : ''}` },
+        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title, b.source === 'book' ? h('small', { class: 'tt-flag soft' }, ' Book') : null), actCell(b, states[i]))),
       ...(evs.length ? [] : [h('li', { class: 'muted tt-empty' }, 'Nothing planned for this day.')]), edge(bed, 'Sleep'));
     }
     repaintRows = isToday ? drawRows : null;
@@ -321,8 +345,12 @@ export function renderWeek(root, { session }) {
     drawRows();
     return h('section', { class: 'card tt-daycard' },
       h('small', { class: 'muted' }, 'Time table'), h('h2', { class: 'tt-dayname' }, NAMES[d], isToday ? h('span', { class: 'tt-flag' }, ' Today') : null),
-      h('p', { class: 'muted' }, dt.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })), chips, count, bar,
+      h('p', { class: 'muted' }, dt.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })), chips,
+      kind === 'normal' ? null : h('p', { class: 'tt-changed' }, kind === 'day' ? 'Changed for this day only.' : 'Changed for this week.', ' ',
+        h('button', { type: 'button', class: 'mini', onclick: () => backToNormal(iso, kind) }, 'Back to normal')),
+      count, bar,
       rowsEl,
+      isPast ? null : h('div', { class: 'actions' }, h('button', { type: 'button', class: 'mini', onclick: () => changeEditor(iso, 'day') }, 'Change this day'), h('button', { type: 'button', class: 'mini', onclick: () => changeEditor(iso, 'week') }, 'Change this week')),
       isToday ? null : h('p', { class: 'muted' }, 'You can press Start and Done only on the day itself.'));
   }
   function tipsCard() {
@@ -333,7 +361,7 @@ export function renderWeek(root, { session }) {
     const iso = ymd(new Date());
     if (!plan || !layout) return;
     const k = todayKey();
-    for (const b of (layout.days[k] || []).filter((x) => x.kind === 'event')) {
+    for (const b of blocksOn(iso)) {
       const key = `${k}|${b.start}|${b.title}`;
       const r = (run[iso] || {})[key];
       const isDone = (done[iso] || []).includes(key);
@@ -381,6 +409,38 @@ export function renderWeek(root, { session }) {
   }
   const make = () => editor(blank(), { title: 'Make your timetable', intro: 'Fill the four parts. You can change everything later.' });
   const change = () => editor(copy(plan), { title: 'Change your timetable', intro: 'Edit any time, add or remove events, then save.' });
+
+  // ---------------------------------------------------------------- change one day / one week (the normal timetable stays)
+  async function backToNormal(iso, kind) {
+    showError('');
+    const { status, data } = await session.call('PUT', '/api/weekplan/override', { scope: kind, date: iso, today: ymd(new Date()), clear: true });
+    if (status !== 200) return showError(firstError(data));
+    overrides = data.overrides; bookSessions = data.bookSessions; weekLay = null; view();
+  }
+  function changeEditor(iso, scope) {
+    const today = ymd(new Date());
+    const dates = scope === 'day' ? [iso] : weekDates(mondayOf(iso)).filter((x) => x >= today);
+    const draft = { events: dates.flatMap((x) => plainEvents(plan, overrides, x).map((e) => ({ day: dayCodeOf(x), ...e }))) };
+    const group = dates.map(dayCodeOf);
+    const label = scope === 'day' ? `${NAMES[dayCodeOf(iso)]}, ${isoDate(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}` : 'this week';
+    const save = h('button', { type: 'submit', class: 'primary' }, scope === 'day' ? 'Save for this day only' : 'Save for this week');
+    const form = h('form', { class: 'wk-form' },
+      h('section', { class: 'card wide' }, h('h1', {}, scope === 'day' ? 'Change this day' : 'Change this week'),
+        h('p', { class: 'muted' }, scope === 'day' ? `Only ${label} changes. Every other day stays as your normal timetable.` : 'Only this week changes (from today). Next week goes back to your normal timetable. Book sessions are placed again around your changes.'), errorBox),
+      daySections(draft, group, scope === 'day' ? label : 'Days of this week'),
+      h('div', { class: 'actions' }, save, h('button', { type: 'button', onclick: () => view() }, 'Cancel')));
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); save.disabled = true;
+      try {
+        showError('');
+        const events = draft.events.filter((e) => e.title.trim() || e.start || e.end).map((e) => ({ day: e.day, title: e.title, start: e.start, end: e.end, source: e.source === 'auto' ? 'auto' : 'me' }));
+        const { status, data } = await session.call('PUT', '/api/weekplan/override', { scope, date: iso, today, events });
+        if (status !== 200) throw new Error(firstError(data));
+        overrides = data.overrides; bookSessions = data.bookSessions; weekLay = null; selDate = iso; view();
+      } catch (e) { showError(e.message); save.disabled = false; window.scrollTo({ top: 0 }); }
+    });
+    put(form);
+  }
 
   // ---------------------------------------------------------------- Generate: wishes -> sleep/wake -> fixed events -> picture
   function generate(startDraft) {
