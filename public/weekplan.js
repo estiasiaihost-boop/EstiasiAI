@@ -8,7 +8,6 @@ import { getMode, remind, rulesCard } from './rules.js';
 import { clearFocus, openFocus, pendingFocus, wasAwayTooLong } from './focus.js';
 import { clock, rowState } from './runrules.js';
 import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates } from './overrides.js';
-import { advanceCard } from './advance.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -182,7 +181,6 @@ export function renderWeek(root, { session }) {
     if (!wk && !weekLoading) loadWeek();
     put(hero(), h('div', { class: 'tt-split wide' }, dayCard(), tipsCard()),
       calendarSection({ session, getPlan: () => plan, getLayout: () => layout, getBlocks: blocksOn, getDone: () => done, getSel: () => selDate, onSelect: (iso) => { selDate = iso; view(); } }),
-      advanceCard({ session, hasPlan: !!plan, onChanged: () => { weekLay = null; load(); } }),
       h('section', { class: 'card wide' }, bar, errorBox, h('p', { class: 'muted' }, `Week of ${isoDate(mondayOf(selDate)).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}${wk && Object.values(wk.kinds || {}).some((k) => k !== 'normal') ? '. Days marked * are changed.' : ''}`), picture(wk || layout, wk?.kinds || {}),
         layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you and book sessions (dashed)'))));
