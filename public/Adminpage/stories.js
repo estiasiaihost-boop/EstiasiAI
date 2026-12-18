@@ -10,6 +10,16 @@ async function call(method, url, body) {
     return { status: res.status, data };
   } catch { say('Could not reach the server.', true); return null; }
 }
+// 6-section inspection report: one block per story, a row per finding (Fix = locked, Check = warning, OK).
+function showReports(reports) {
+  const pv = $('pv'); pv.replaceChildren();
+  for (const r of reports || []) {
+    const head = document.createElement('li'); head.className = 'rep head'; head.textContent = `${r.lang.toUpperCase()} · ${r.n ? `${r.n}. ` : ''}${r.title || '(no name)'}`; pv.append(head);
+    for (const [tag, cls, list] of [['Fix', 'bad', r.errors], ['Check', 'warn', r.warnings], ['OK', 'good', r.good]]) {
+      for (const m of list || []) { const li = document.createElement('li'); li.className = `rep ${cls}`; const b = document.createElement('b'); b.textContent = tag; li.append(b, ` ${m}`); pv.append(li); }
+    }
+  }
+}
 async function refresh() {
   const r = await call('GET', '/api/admin/stories');
   if (!r) return;
@@ -30,6 +40,7 @@ $('add').addEventListener('click', async () => {
   const r = await call('POST', '/api/admin/stories', { lang: $('lang').value, book: $('book').value, text: $('text').value });
   if (!r) return;
   if (r.status === 401) return say('Wrong token.', true);
+  if (r.data.reports) showReports(r.data.reports);
   const added = r.data.added || [];
   const problems = (r.data.errors || []).join(' ');
   if (!added.length) return say(problems || 'Nothing was added.', true);
@@ -47,6 +58,7 @@ $('preview').addEventListener('click', async () => {
   const r = await call('POST', '/api/admin/stories', { lang: $('lang').value, book: $('book').value, text: $('text').value, dryRun: true });
   if (!r) return;
   if (r.status === 401) return say('Wrong token.', true);
+  if (r.data.reports) { showReports(r.data.reports); const errs6 = (r.data.errors || []).join(' '); return say(errs6 || 'All 6 sections found. Read the report, then press Add stories.', !!errs6); }
   for (const p of r.data.preview || []) {
     const li = document.createElement('li');
     li.textContent = `${p.lang.toUpperCase()} · ${p.n ? `${p.n}. ` : ''}${p.title} · ${p.lines} lines${p.warnings.length ? ` · WARNING: ${p.warnings.join(', ')}` : ' · looks good'}`;
