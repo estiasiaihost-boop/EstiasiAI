@@ -1,2 +1,8 @@
 .adminlist { list-style: none; padding: 0; display: grid; gap: 8px; }
 .adminlist li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; }
+
+.reportlist li { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.rep b { display: inline-block; min-width: 46px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.rep.bad b { color: var(--bad); }
+.rep.warn b { color: var(--warn); }
+.rep.good b { color: var(--good); }
