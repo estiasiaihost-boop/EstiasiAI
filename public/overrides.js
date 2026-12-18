@@ -3,6 +3,7 @@
 //   day override  : { days:  { "2026-12-21": { events: [{ title, start, end, source }] } } }       (that date only)
 //   week override : { weeks: { "2026-12-21" (a Monday): { from: "2026-12-23", events: [{ day, title, start, end, source }] } } }
 //   book sessions : { "2026-12-21" (a Monday): [{ day, title, start, end, source: "book", bookId }] }
+//   extras        : { "2026-12-21": [{ title, start, end, source: "makeup"|"pastwork"|"quick", ref: { id } }] }   (added on that date only)
 // For one date the order is: day override, then week override, then the normal plan. Book sessions are added on top.
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const tm = (s) => (s === '24:00' ? 1440 : Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)));
@@ -34,12 +35,13 @@ export function plainEvents(plan, overrides, iso) {
 export function eventsFor(plan, state, iso) {
   const d = dayCodeOf(iso);
   const books = (state?.bookSessions?.[mondayOf(iso)] || []).filter((e) => e.day === d).map((e) => ({ title: e.title, start: e.start, end: e.end, source: 'book', bookId: e.bookId }));
-  return [...plainEvents(plan, state?.overrides, iso), ...books].sort((a, b) => tm(a.start) - tm(b.start) || tm(a.end) - tm(b.end));
+  const extra = (state?.extras?.[iso] || []).map((e) => ({ title: e.title, start: e.start, end: e.end, source: e.source || 'extra', ref: e.ref }));
+  return [...plainEvents(plan, state?.overrides, iso), ...books, ...extra].sort((a, b) => tm(a.start) - tm(b.start) || tm(a.end) - tm(b.end));
 }
 
 /** Blocks like the weekly picture's events, with clashes flagged (event against event). */
 export function blocksFor(plan, state, iso) {
-  const blocks = eventsFor(plan, state, iso).map((e) => ({ kind: 'event', title: e.title, start: e.start, end: e.end, startMin: tm(e.start), endMin: tm(e.end), source: e.source, bookId: e.bookId, clash: false }));
+  const blocks = eventsFor(plan, state, iso).map((e) => ({ kind: 'event', title: e.title, start: e.start, end: e.end, startMin: tm(e.start), endMin: tm(e.end), source: e.source, bookId: e.bookId, ref: e.ref, clash: false }));
   for (const x of blocks) x.clash = blocks.some((y) => y !== x && x.startMin < y.endMin && y.startMin < x.endMin);
   return blocks;
 }
