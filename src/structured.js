@@ -6,10 +6,10 @@ import { cleanImage } from './images.js';
 import { paperId } from './papers.js';
 
 export const STRUCTURED_LIMITS = { maxQuestions: 20, maxParts: 40, maxPoints: 30, textMax: 1500, labelMax: 24, pointMax: 600, lessonMax: 60 };
-const SECTIONS = ['A', 'B'];
+const SECTIONS = ['A', 'B', 'C'];
 
 const num = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN);
-const halfStep = (n) => Number.isFinite(n) && n > 0 && n <= 50 && Math.round(n * 4) === n * 4;
+const halfStep = (n) => Number.isFinite(n) && n > 0 && n <= 150 && Math.round(n * 4) === n * 4;
 
 /** Multi-line text (keeps line breaks, unlike clean). */
 function lines(value, max) {
@@ -20,7 +20,7 @@ function lines(value, max) {
 /**
  * Import format:
  * { year, subject, medium, type: "structured", pdf?: "https link of the paper PDF",
- *   questions: [{ number, section: "A"|"B", text?, image?, lesson, outOf: 100,
+ *   questions: [{ number, section: "A"|"B"|"C", text?, image?, lesson, outOf: 100,
  *     parts: [{ label: "(A)(i)", text, image?, lesson?, marks?, points: [{ text, marks }] }] }] }
  * A part with no points is only shown (a heading or a picture). marks = the most the part can give; when it is smaller than
  * the points added up, it is an "any N" rule (for example 4 points listed, marks 3 = any 3).
@@ -92,7 +92,7 @@ export function validateStructuredImport(body) {
   return {
     errors,
     value: {
-      paper: { id: paperId(base), ...base, ...(pdf ? { pdf } : {}), questionCount: questions.length, sections: { A: questions.filter((q) => q.section === 'A').length, B: questions.filter((q) => q.section === 'B').length }, lessons: [...new Set(questions.flatMap((q) => [q.lesson, ...q.parts.map((p) => p.lesson).filter(Boolean)]))] },
+      paper: { id: paperId(base), ...base, ...(pdf ? { pdf } : {}), questionCount: questions.length, sections: { A: questions.filter((q) => q.section === 'A').length, B: questions.filter((q) => q.section === 'B').length, C: questions.filter((q) => q.section === 'C').length }, lessons: [...new Set(questions.flatMap((q) => [q.lesson, ...q.parts.map((p) => p.lesson).filter(Boolean)]))] },
       questions,
     },
   };
