@@ -8,7 +8,7 @@ import { getMode, remind, rulesCard } from './rules.js';
 import { clearFocus, openFocus, pendingFocus, wasAwayTooLong } from './focus.js';
 import { clock, rowState } from './runrules.js';
 import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates } from './overrides.js';
-import { booksCard } from './books.js';
+import { advanceCard } from './advance.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -118,10 +118,11 @@ export function renderWeek(root, { session }) {
   let run = {};
   let overrides = { days: {}, weeks: {} };
   let bookSessions = {};
+  let extras = {};
   let weekLay = null; // the week picture of the selected week, with changes and books
   let weekLoading = false;
   let repaintRows = null;
-  const stateNow = () => ({ overrides, bookSessions });
+  const stateNow = () => ({ overrides, bookSessions, extras });
   const blocksOn = (iso) => blocksFor(plan, stateNow(), iso);
   const sentRem = new Set();
   const toasts = h('div', { class: 'tt-toasts' });
@@ -144,7 +145,7 @@ export function renderWeek(root, { session }) {
     const { status, data } = await session.call('GET', '/api/weekplan');
     if (status !== 200) { put(h('section', { class: 'card wide' }, h('p', { class: 'error' }, 'Could not load your timetable.'))); return; }
     plan = data.plan; layout = data.days ? data : null; done = data.done || {}; run = data.run || {};
-    overrides = data.overrides || { days: {}, weeks: {} }; bookSessions = data.bookSessions || {}; weekLay = null;
+    overrides = data.overrides || { days: {}, weeks: {} }; bookSessions = data.bookSessions || {}; extras = data.extras || {}; weekLay = null;
     view();
     resumeFocus();
   }
@@ -154,7 +155,7 @@ export function renderWeek(root, { session }) {
     const monday = mondayOf(selDate);
     try {
       const { status, data } = await session.call('GET', `/api/weekplan/week?date=${selDate}&today=${ymd(new Date())}`);
-      if (status === 200) { weekLay = data; overrides = data.overrides || overrides; bookSessions = data.bookSessions || bookSessions; } else weekLay = { monday, ...layout, kinds: {} };
+      if (status === 200) { weekLay = data; overrides = data.overrides || overrides; bookSessions = data.bookSessions || bookSessions; extras = data.extras || extras; } else weekLay = { monday, ...layout, kinds: {} };
     } catch { weekLay = { monday, ...layout, kinds: {} }; }
     weekLoading = false;
     if (wrap.querySelector('.tt-daycard')) view(); // only when the picture is on screen (not while an editor is open)
@@ -181,7 +182,7 @@ export function renderWeek(root, { session }) {
     if (!wk && !weekLoading) loadWeek();
     put(hero(), h('div', { class: 'tt-split wide' }, dayCard(), tipsCard()),
       calendarSection({ session, getPlan: () => plan, getLayout: () => layout, getBlocks: blocksOn, getDone: () => done, getSel: () => selDate, onSelect: (iso) => { selDate = iso; view(); } }),
-      booksCard({ session, hasPlan: !!plan, onChanged: () => { weekLay = null; load(); } }),
+      advanceCard({ session, hasPlan: !!plan, onChanged: () => { weekLay = null; load(); } }),
       h('section', { class: 'card wide' }, bar, errorBox, h('p', { class: 'muted' }, `Week of ${isoDate(mondayOf(selDate)).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}${wk && Object.values(wk.kinds || {}).some((k) => k !== 'normal') ? '. Days marked * are changed.' : ''}`), picture(wk || layout, wk?.kinds || {}),
         layout.warnings.length ? h('ul', { class: 'wk-warn' }, layout.warnings.slice(0, 8).map((w) => h('li', {}, w.message))) : null,
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'sw wk-sw sleepsw' }), 'Sleep'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0' }), 'Your events'), h('span', {}, h('i', { class: 'sw wk-sw wk-c0 auto' }), 'Made for you and book sessions (dashed)'))));
@@ -335,8 +336,8 @@ export function renderWeek(root, { session }) {
       count.textContent = evs.length ? `${n}/${evs.length} done` : '';
       fill.style.width = `${evs.length ? Math.round((n / evs.length) * 100) : 0}%`;
       bar.hidden = !evs.length;
-      rowsEl.replaceChildren(edge(wake, 'Wake up'), ...evs.map((b, i) => h('li', { class: `tt-row${states[i] === 'done' ? ' done' : ''}${b.clash ? ' clash' : ''}${b.source === 'book' ? ' book' : ''}` },
-        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title, b.source === 'book' ? h('small', { class: 'tt-flag soft' }, ' Book') : null), actCell(b, states[i]))),
+      rowsEl.replaceChildren(edge(wake, 'Wake up'), ...evs.map((b, i) => h('li', { class: `tt-row${states[i] === 'done' ? ' done' : ''}${b.clash ? ' clash' : ''}${b.source && b.source !== 'me' && b.source !== 'auto' ? ' book' : ''}` },
+        h('span', { class: 'tt-rtime' }, `${b.start} - ${b.end}`), h('span', { class: 'tt-rtitle' }, b.title, b.source && b.source !== 'me' && b.source !== 'auto' ? h('small', { class: 'tt-flag soft' }, { book: ' Book', makeup: ' Make-up', pastwork: ' Past work', quick: ' Quick table' }[b.source] || ' Extra') : null), actCell(b, states[i]))),
       ...(evs.length ? [] : [h('li', { class: 'muted tt-empty' }, 'Nothing planned for this day.')]), edge(bed, 'Sleep'));
     }
     repaintRows = isToday ? drawRows : null;
@@ -415,7 +416,7 @@ export function renderWeek(root, { session }) {
     showError('');
     const { status, data } = await session.call('PUT', '/api/weekplan/override', { scope: kind, date: iso, today: ymd(new Date()), clear: true });
     if (status !== 200) return showError(firstError(data));
-    overrides = data.overrides; bookSessions = data.bookSessions; weekLay = null; view();
+    overrides = data.overrides; bookSessions = data.bookSessions; extras = data.extras || extras; weekLay = null; view();
   }
   function changeEditor(iso, scope) {
     const today = ymd(new Date());
@@ -436,7 +437,7 @@ export function renderWeek(root, { session }) {
         const events = draft.events.filter((e) => e.title.trim() || e.start || e.end).map((e) => ({ day: e.day, title: e.title, start: e.start, end: e.end, source: e.source === 'auto' ? 'auto' : 'me' }));
         const { status, data } = await session.call('PUT', '/api/weekplan/override', { scope, date: iso, today, events });
         if (status !== 200) throw new Error(firstError(data));
-        overrides = data.overrides; bookSessions = data.bookSessions; weekLay = null; selDate = iso; view();
+        overrides = data.overrides; bookSessions = data.bookSessions; extras = data.extras || extras; weekLay = null; selDate = iso; view();
       } catch (e) { showError(e.message); save.disabled = false; window.scrollTo({ top: 0 }); }
     });
     put(form);
