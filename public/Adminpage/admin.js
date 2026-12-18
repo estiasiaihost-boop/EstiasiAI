@@ -1,23 +1,36 @@
 import { prepare, prepareStructured } from '/Adminpage/merge.js';
+import { inspectPaper } from '/Adminpage/paperrules.js';
 // Owner-only upload page. The token is typed here, sent once in a header, and never stored.
 const out = document.getElementById('out');
 const say = (text, bad = false) => { out.textContent = text; out.className = bad ? 'error' : 'muted'; };
 const notesBox = document.getElementById('notes');
+const reportBox = document.getElementById('report');
+// The inspection report: red = locks the upload, amber = can be uploaded, green = checked and fine.
+function showReport(rep) {
+  if (!reportBox) return;
+  if (!rep) { reportBox.replaceChildren(); return; }
+  const rows = [...rep.errors.map((t) => ['bad', 'Fix', t]), ...rep.warnings.map((t) => ['warn', 'Check', t]), ...rep.good.map((t) => ['good', 'OK', t])];
+  reportBox.replaceChildren(...rows.map(([cls, tag, t]) => { const li = document.createElement('li'); li.className = `rep ${cls}`; const b = document.createElement('b'); b.textContent = tag; li.append(b, ' ', t); return li; }));
+}
 const showNotes = (items) => { if (!notesBox) return; notesBox.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); };
 // Merge the pasted parts with the answer key. Returns the clean paper or null (and says why).
 function build() {
   const text = document.getElementById('json').value;
   const r = prepareStructured(text) || prepare(text, document.getElementById('key')?.value || ''); // a Paper II (structured/essay) paper or an MCQ paper
   showNotes(r.notes);
-  if (r.errors.length) { say(r.errors.join(' '), true); return null; }
-  return r.paper;
+  if (r.errors.length) { say(r.errors.join(' '), true); showReport(null); return null; }
+  // The inspection: any problem locks the upload.
+  const rep = inspectPaper(r.paper);
+  showReport(rep);
+  if (rep.errors.length) { say(`Locked: ${rep.errors.length} problem${rep.errors.length === 1 ? '' : 's'} to fix. Fix the JSON, then press Check again.`, true); return null; }
+  return { ...r.paper, strict: true };
 }
 document.getElementById('check')?.addEventListener('click', () => {
   const paper = build();
   if (!paper) return;
   document.getElementById('json').value = JSON.stringify(paper, null, 1);
   const keyBox = document.getElementById('key'); if (keyBox) keyBox.value = '';
-  say(`Ready: ${paper.questions.length} questions${paper.type === 'structured' ? ' (Paper II)' : ''}. Read the notes below, then press Upload.`);
+  say(`Checked: ${paper.questions.length} questions${paper.type === 'structured' ? ' (Paper II)' : ''}. Read the report below, then press Upload.`);
 });
 document.getElementById('send').addEventListener('click', async () => {
   const body = build();
