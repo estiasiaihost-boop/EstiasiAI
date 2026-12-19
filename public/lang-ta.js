@@ -718,4 +718,11 @@ export const DICT = {
 "Paper II paper PDF": "Paper II வினாத்தாள் PDF",
 "Paper II marking PDF": "Paper II புள்ளி வழங்கும் திட்டம் PDF",
 "That PDF is not available.": "அந்த PDF இல்லை.",
+"Books, tutes and papers books": "புத்தகங்கள், tutes, past paper புத்தகங்கள்",
+"Past paper book": "Past paper புத்தகம்",
+"Extra": "கூடுதல்",
+"Papers": "Papers",
+"Add paper": "Paper சேர்",
+"Subject": "பாடம்",
+"Year": "ஆண்டு",
 };
