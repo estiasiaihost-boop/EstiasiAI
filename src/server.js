@@ -58,6 +58,8 @@ const SECURITY_HEADERS = {
 };
 const MAX_BODY = 32 * 1024;
 const MAX_BIG_BODY = 3 * 1024 * 1024; // paper and story imports
+const MAX_PDF = 8 * 1024 * 1024; // one original paper or marking scheme PDF (sent as base64, so the body limit is a third bigger)
+const MAX_PDF_BODY = Math.ceil(MAX_PDF * 1.4);
 
 function send(res, status, body, headers = {}) {
   const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
@@ -196,6 +198,13 @@ export function createApp({
     for (const p of list) for (const q of await database.listQuestions(p.id)) out.push({ ...q, year: p.year });
     return out;
   };
+  // Original paper / marking scheme PDFs: which paper has which (flags only, never the file).
+  const withPdfs = async (papers) => {
+    const map = new Map();
+    for (const f of await needDb().listPaperPdfs()) map.set(f.paperId, { ...(map.get(f.paperId) || {}), [f.kind]: { name: f.name, size: f.size } });
+    return papers.map((p) => (map.has(p.id) ? { ...p, pdfs: map.get(p.id) } : p));
+  };
+  const pdfLinks = new Map(); // short-lived links: the PDF opens in a new tab, where no Authorization header can be sent
   const needAdmin = (req) => {
     const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
     const real = Buffer.from(adminToken || '');
@@ -1049,7 +1058,7 @@ export function createApp({
       await currentUser(req);
       const q = query(req);
       const medium = MEDIUMS.includes(q.get('medium')) ? q.get('medium') : undefined;
-      const papers = await needDb().listPapers({ subject: q.get('subject') || undefined, year: q.get('year') || undefined, medium, type: 'mcq' });
+      const papers = await withPdfs(await needDb().listPapers({ subject: q.get('subject') || undefined, year: q.get('year') || undefined, medium, type: 'mcq' }));
       return send(res, 200, { ok: true, papers });
     }],
 
@@ -1106,7 +1115,7 @@ export function createApp({
       const database = needDb();
       const subject = String(query(req).get('subject') || '').slice(0, 40);
       const marks = await database.listStructuredMarks(user.uid);
-      const papers = (await database.listPapers({ subject, type: 'structured' })).map((p) => {
+      const papers = (await withPdfs(await database.listPapers({ subject, type: 'structured' }))).map((p) => {
         const mine = marks.filter((m) => m.paperId === p.id);
         return { ...p, marked: mine.length, averagePercent: mine.length ? Math.round(mine.reduce((s, m) => s + m.percent, 0) / mine.length) : null };
       });
@@ -1257,7 +1266,7 @@ export function createApp({
     // The owner sees every uploaded paper and can delete one (its questions go too; students' old scores stay).
     ['GET', '/api/admin/papers', false, async ({ req, res }) => {
       needAdmin(req);
-      return send(res, 200, { ok: true, papers: await needDb().listPapers({}) });
+      return send(res, 200, { ok: true, papers: await withPdfs(await needDb().listPapers({})) });
     }],
     ['DELETE', /^\/api\/admin\/papers\/([^/]+)$/, false, async ({ req, res, id }) => {
       needAdmin(req);
@@ -1278,6 +1287,43 @@ export function createApp({
       return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
     }],
 
+    // Original paper and marking scheme PDFs. The admin attaches them to an uploaded paper; students open them in a new tab.
+    ['POST', /^\/api\/admin\/papers\/([^/]+)\/pdf$/, 'pdf', async ({ req, res, body, id }) => {
+      needAdmin(req);
+      const database = needDb();
+      const paper = await database.getPaper(checkId(id));
+      if (!paper) throw new HttpError(404, 'not_found');
+      if (body?.kind !== 'paper' && body?.kind !== 'scheme') return send(res, 400, { ok: false, errors: [{ message: 'Choose Paper or Marking scheme.' }] });
+      const data = typeof body.data === 'string' && /^[A-Za-z0-9+/=\s]+$/.test(body.data) ? Buffer.from(body.data, 'base64') : null;
+      if (!data || !data.length) return send(res, 400, { ok: false, errors: [{ message: 'The file is empty.' }] });
+      if (data.length > MAX_PDF) return send(res, 413, { ok: false, errors: [{ message: `The PDF is bigger than ${MAX_PDF / 1024 / 1024} MB.` }] });
+      if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return send(res, 400, { ok: false, errors: [{ message: 'That file is not a PDF.' }] });
+      const name = String(body.name || `${body.kind}.pdf`).replace(/[^\w.\- ]/g, '_').slice(0, 80);
+      await database.savePaperPdf(paper.id, body.kind, { name, size: data.length, data });
+      return send(res, 200, { ok: true, kind: body.kind, name, size: data.length });
+    }],
+    ['DELETE', /^\/api\/admin\/papers\/([^/]+\/(?:paper|scheme))\/pdf$/, false, async ({ req, res, id }) => {
+      needAdmin(req);
+      const [paperId, kind] = id.split('/');
+      return send(res, 200, { ok: await needDb().deletePaperPdf(checkId(paperId), kind) });
+    }],
+    ['POST', /^\/api\/papers\/([^/]+)\/pdf-link$/, true, async ({ req, res, body, id }) => {
+      await currentUser(req);
+      const kind = body?.kind === 'scheme' ? 'scheme' : 'paper';
+      const file = await needDb().getPaperPdf(checkId(id), kind);
+      if (!file) throw new HttpError(404, 'not_found');
+      for (const [k, v] of pdfLinks) if (v.until < Date.now()) pdfLinks.delete(k);
+      const token = crypto.randomBytes(18).toString('hex');
+      pdfLinks.set(token, { paperId: id, kind, until: Date.now() + 5 * 60 * 1000 });
+      return send(res, 200, { ok: true, url: `/api/pdf/${token}` });
+    }],
+    ['GET', /^\/api\/pdf\/([0-9a-f]{36})$/, false, async ({ res, id }) => {
+      const link = pdfLinks.get(id);
+      if (!link || link.until < Date.now()) throw new HttpError(404, 'not_found');
+      const file = await needDb().getPaperPdf(link.paperId, link.kind);
+      if (!file) throw new HttpError(404, 'not_found');
+      return send(res, 200, file.data, { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${file.name}"`, 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
+    }],
     // Sponsors are added by the owner only, with a secret token (ADMIN_TOKEN).
     ['POST', '/api/admin/posts', true, async ({ req, res, body }) => {
       const given = Buffer.from(String(req.headers['x-admin-token'] || ''));
@@ -1302,7 +1348,7 @@ export function createApp({
       }
     }
     if (!matched) throw new HttpError(pathMatch ? 405 : 404, pathMatch ? 'method_not_allowed' : 'not_found');
-    const body = matched.hasBody ? await readJson(req, matched.hasBody === 'big' ? MAX_BIG_BODY : MAX_BODY) : {};
+    const body = matched.hasBody ? await readJson(req, matched.hasBody === 'pdf' ? MAX_PDF_BODY : matched.hasBody === 'big' ? MAX_BIG_BODY : MAX_BODY) : {};
     return matched.handler({ req, res, body, id: matched.id });
   }
 
