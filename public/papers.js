@@ -109,6 +109,15 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     const medium = mediums.length > 1 ? h('div', { class: 'pp-seg', role: 'group', 'aria-label': 'Medium' },
       mediums.map((m) => h('button', { type: 'button', class: ui.medium === m ? 'on' : '', 'aria-pressed': String(ui.medium === m), onclick: () => { ui.medium = m; drawHome(); } }, m))) : null;
 
+    // Original paper / marking scheme PDF: a short-lived link, opened in a new tab.
+    const openPdf = async (paperId, kind) => {
+      const w = window.open('about:blank', '_blank');
+      try {
+        const { status, data } = await session.call('POST', `/api/papers/${encodeURIComponent(paperId)}/pdf-link`, { kind });
+        if (status === 200 && w) w.location.href = data.url; else { w?.close(); loadError = 'That PDF is not available.'; drawHome(); }
+      } catch (e) { w?.close(); loadError = e.message; drawHome(); }
+    };
+    const pdfBtns = (x, tag) => [x?.pdfs?.paper ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'paper') }, `${tag} paper PDF`) : null, x?.pdfs?.scheme ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'scheme') }, `${tag} marking PDF`) : null].filter(Boolean);
     const cards = years.map((year) => {
       const p = mcqOf(year); const t = p2Of(year);
       const m = p ? byPaper[p.id] : null;
@@ -117,7 +126,8 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
         h('div', { class: 'pp-go' },
           p ? h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ') : h('button', { type: 'button', class: 'pp-btn', disabled: true }, 'MCQ soon'),
-          t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : h('button', { type: 'button', class: 'pp-btn ghost', disabled: true }, 'Paper II soon')));
+          t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : h('button', { type: 'button', class: 'pp-btn ghost', disabled: true }, 'Paper II soon'),
+          ...pdfBtns(p, 'MCQ'), ...pdfBtns(t, 'Paper II')));
     });
     const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
       : cards.length ? h('ul', { class: 'pp-grid' }, cards)
