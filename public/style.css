@@ -475,3 +475,6 @@ button.big.on { background: var(--accent); color: var(--accent-ink); border-colo
 .bk-row button.mini, .pb-row button.mini { min-height: 40px; padding: 8px 14px; font-size: 14px; }
 .bk-done { min-height: 40px; }
 p.good { color: var(--good, #5ec48a); font-weight: 600; }
+/* the tab rows fill the whole width: 3 equal buttons on top, 2 equal buttons below */
+.adv-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.adv-tabs button.big { width: 100%; white-space: normal; text-align: center; }
