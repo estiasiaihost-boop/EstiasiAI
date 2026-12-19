@@ -15,6 +15,7 @@ const KIND = { recording: 'Recording', pastpaper: 'Past paper', tute: 'Tute', ot
 const KIND_MIN = { recording: 60, pastpaper: 150, tute: 60, other: 60 };
 
 let tab = 'book';
+let bookPart = 'doing'; // the Book tab has two pages: what I am doing, and Add
 let flash = ''; // the last good message, shown again after the page redraws
 
 /** The Advance page (sidebar: Timetable > Advance). Returns a function that leaves the page. */
@@ -28,11 +29,17 @@ export function renderAdvance(root, { session }) {
   const onChanged = (opts) => { if (!opts?.keepAdvance) draw(); };
 
   function draw() {
-    tabs.replaceChildren(...[['book', 'Book'], ['past', 'Past work'], ['quick', 'Quick table']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: `mini${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { tab = k; flash = ''; draw(); } }, t)));
+    tabs.replaceChildren(...[['book', 'Book'], ['past', 'Past work'], ['quick', 'Quick table']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: `big${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { tab = k; flash = ''; draw(); } }, t)));
     body.replaceChildren();
     if (hasPlan === null) return;
     if (!hasPlan) { body.append(h('p', { class: 'muted' }, 'Make your timetable first (Timetable > Regular). Then Advance can plan books, missed work and exams for you.')); return; }
-    if (tab === 'book') body.append(booksCard({ session, hasPlan, onChanged }), papersCard({ session }));
+    if (tab === 'book') {
+      const goAdd = () => { bookPart = 'add'; flash = ''; draw(); };
+      const onAdded = (text) => { bookPart = 'doing'; flash = text; draw(); };
+      body.append(h('div', { class: 'adv-tabs sub', role: 'tablist' }, [['doing', 'What I am doing'], ['add', 'Add']].map(([k, t]) => h('button', { type: 'button', role: 'tab', class: `big${bookPart === k ? ' on' : ''}`, 'aria-selected': String(bookPart === k), onclick: () => { bookPart = k; flash = ''; draw(); } }, t))));
+      if (flash) body.append(h('p', { class: 'good', role: 'status' }, flash));
+      body.append(booksCard({ session, hasPlan, onChanged, part: bookPart, onAdded, goAdd }), papersCard({ session, part: bookPart }));
+    }
     else if (tab === 'past') body.append(pastPanel());
     else body.append(quickPanel());
   }
