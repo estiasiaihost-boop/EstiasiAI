@@ -6,7 +6,8 @@ import { clean, err } from './validate.js';
 import { addDaysIso, dayCodeOf, mondayOf, weekDates, plainEvents } from './overrides.js';
 import { generateEvents } from './weekplan.js';
 
-export const BOOK_LIMITS = { books: 5, titleMax: 40, totalMax: 5000, minutes: [15, 180], sessions: [1, 7], months: [1, 12] };
+export const KINDS = ['book', 'tute', 'paperbook', 'extra'];
+export const BOOK_LIMITS = { books: 40, titleMax: 40, subjectMax: 30, unitMax: 24, totalMax: 5000, minutes: [15, 180], sessions: [1, 7], months: [1, 12] };
 const addMonths = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
 const diffDays = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
 
@@ -25,33 +26,50 @@ export function validateBook(body, today, existing = []) {
   if (!Number.isInteger(sessionsPerWeek) || sessionsPerWeek < BOOK_LIMITS.sessions[0] || sessionsPerWeek > BOOK_LIMITS.sessions[1]) errors.push(err('sessionsPerWeek', 'Sessions per week: 1 to 7.'));
   const minutes = Math.round(Number(b.minutes ?? 45) / 5) * 5;
   if (!(minutes >= BOOK_LIMITS.minutes[0] && minutes <= BOOK_LIMITS.minutes[1])) errors.push(err('minutes', 'Each session: 15 to 180 minutes.'));
-  if (existing.length >= BOOK_LIMITS.books) errors.push(err('title', `You can add up to ${BOOK_LIMITS.books} books.`));
-  if (existing.some((x) => x.title.toLowerCase() === title.toLowerCase())) errors.push(err('title', 'You already added this book.'));
+  const subject = clean(b.subject, BOOK_LIMITS.subjectMax).replace(/\|/g, '-');
+  const unitName = clean(b.unitName, BOOK_LIMITS.unitMax).replace(/\|/g, '-');
+  const kind = KINDS.includes(b.kind) ? b.kind : 'book';
+  const done = b.done === undefined || b.done === '' ? 0 : Number(b.done);
+  if (!Number.isInteger(done) || done < 0) errors.push(err('done', 'How much you finished: a whole number, 0 or more.'));
+  else if (Number.isInteger(total) && done >= total) errors.push(err('done', 'You already finished all of it. Nothing is left to plan.'));
+  if (existing.length >= BOOK_LIMITS.books) errors.push(err('title', `You can add up to ${BOOK_LIMITS.books} items.`));
+  if (existing.some((x) => x.title.toLowerCase() === title.toLowerCase() && (x.subject || '') === subject && (x.unitName || '') === unitName)) errors.push(err('title', 'You already added this one.'));
   if (errors.length) return { errors, value: null };
-  return { errors, value: { id: crypto.randomBytes(5).toString('hex'), title, total, unit, start: today, end: addMonths(today, months), months, sessionsPerWeek, minutes } };
+  return { errors, value: { id: crypto.randomBytes(5).toString('hex'), title, subject, unitName, kind, base: done, total, unit, start: today, end: addMonths(today, months), months, sessionsPerWeek, minutes } };
+}
+
+/** The student says how much is finished now. The rest is planned again from today (never past the finish date: at least 2 weeks). */
+export function updateDone(book, done, today) {
+  const d = Number(done);
+  if (!Number.isInteger(d) || d < 0) return { errors: [err('done', 'How much you finished: a whole number, 0 or more.')], value: null };
+  if (d > book.total) return { errors: [err('done', `That is more than the size (${book.total}).`)], value: null };
+  const end = book.end > addDaysIso(today, 13) ? book.end : addDaysIso(today, 13);
+  return { errors: [], value: { ...book, base: d, start: today, end } };
 }
 
 /** How many weeks the book has (from the week it starts to the week it ends) and pages per week. */
 export function bookShape(book) {
   const weeks = Math.floor(diffDays(mondayOf(book.start), mondayOf(book.end)) / 7) + 1;
-  return { weeks, perWeek: Math.ceil(book.total / weeks) };
+  const left = book.total - (book.base || 0); // what is still to do (the part already finished is not planned again)
+  return { weeks, left, perWeek: Math.max(1, Math.ceil(left / weeks)) };
 }
 
 /** Pages planned up to the end of the week that starts on `monday` (0 before the book starts). */
 export function plannedUpTo(book, monday) {
-  const { weeks, perWeek } = bookShape(book);
+  const { weeks, left, perWeek } = bookShape(book);
   const k = Math.floor(diffDays(mondayOf(book.start), monday) / 7);
-  if (k < 0) return 0;
-  return Math.min(book.total, Math.min(weeks, k + 1) * perWeek);
+  if (k < 0) return book.base || 0;
+  return (book.base || 0) + Math.min(left, Math.min(weeks, k + 1) * perWeek);
 }
 
 /** The sessions of one week: [{ title, minutes, bookId }]. Pages are cut evenly between the sessions. */
 export function bookWeekItems(book, monday) {
-  const { weeks, perWeek } = bookShape(book);
+  const { weeks, left, perWeek } = bookShape(book);
   const k = Math.floor(diffDays(mondayOf(book.start), monday) / 7);
   if (k < 0 || k >= weeks) return [];
-  const from = k * perWeek + 1;
-  const to = Math.min(book.total, (k + 1) * perWeek);
+  const base = book.base || 0;
+  const from = base + k * perWeek + 1;
+  const to = base + Math.min(left, (k + 1) * perWeek);
   const n = to - from + 1;
   if (n < 1) return [];
   const sessions = Math.min(book.sessionsPerWeek, n);
