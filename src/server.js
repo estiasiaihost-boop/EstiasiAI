@@ -22,7 +22,7 @@ import { buildTimetable, isHHMM, toMinutes } from './timetable.js';
 import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWeekPlan } from './weekplan.js';
 import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates, weekEventsFor, addDaysIso } from './overrides.js';
 import { dropExtras, missingTasks, pastWorkStatus, placeItems, quickPlan, validatePastWork, validateQuick } from './advanced.js';
-import { bookShape, plannedUpTo, topUpBooks, validateBook } from './books.js';
+import { bookShape, plannedUpTo, topUpBooks, updateDone, validateBook } from './books.js';
 import { TOPICS, coverage, inspectResearchUpload } from './research.js';
 import { parseSixSection, looksSixSection } from './storyrules.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
@@ -164,7 +164,8 @@ export function createApp({
   }
   const bookView = (b, today) => {
     const sh = bookShape(b);
-    return { id: b.id, title: b.title, total: b.total, unit: b.unit, start: b.start, end: b.end, sessionsPerWeek: b.sessionsPerWeek, minutes: b.minutes, weeks: sh.weeks, perWeek: sh.perWeek, plannedByNow: plannedUpTo(b, mondayOf(today)) };
+    const onPlan = plannedUpTo(b, mondayOf(today));
+    return { id: b.id, title: b.title, subject: b.subject || '', unitName: b.unitName || '', kind: b.kind || 'book', base: b.base || 0, percentOnPlan: Math.round((onPlan / b.total) * 100), percentStart: Math.round(((b.base || 0) / b.total) * 100), total: b.total, unit: b.unit, start: b.start, end: b.end, sessionsPerWeek: b.sessionsPerWeek, minutes: b.minutes, weeks: sh.weeks, perWeek: sh.perWeek, plannedByNow: plannedUpTo(b, mondayOf(today)) };
   };
   // Advance: what the page needs in one go.
   const nowMinOf = (at) => (isClock(at) ? toMin(at) : null);
@@ -790,7 +791,7 @@ export function createApp({
       const today = resolveToday(query(req).get('today'), now());
       const doc = await needDb().getUser(user.uid);
       const st = doc?.weekPlan ? await bookState(user.uid, doc, today) : stateOf(doc);
-      return send(res, 200, { ok: true, books: st.books.map((b) => bookView(b, today)), hasPlan: !!doc?.weekPlan });
+      return send(res, 200, { ok: true, books: st.books.map((b) => bookView(b, today)), hasPlan: !!doc?.weekPlan, subjects: STREAMS[doc?.stream] || [] });
     }],
     ['POST', '/api/books', true, async ({ req, res, body }) => {
       const user = await currentUser(req);
@@ -811,6 +812,69 @@ export function createApp({
       if (!doc?.weekPlan) return send(res, 400, { ok: false, errors: [{ field: 'plan', message: 'Make your timetable first.' }] });
       const r = await bookState(user.uid, doc, today, null, { force: true });
       return send(res, 200, { ok: true, books: r.books.map((b) => bookView(b, today)), unplaced: r.unplaced });
+    }],
+    // "How much I finished" changed: the rest is planned again from today.
+    ['PUT', /^\/api\/books\/([a-f0-9]{1,20})$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const today = resolveToday(body?.today, now());
+      const doc = await needDb().getUser(user.uid);
+      const book = (doc?.books || []).find((b) => b.id === id);
+      if (!book) throw new HttpError(404, 'not_found');
+      const v = updateDone(book, body?.done, today);
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const books = doc.books.map((b) => (b.id === id ? v.value : b));
+      const sessions = Object.fromEntries(Object.entries(doc.bookSessions || {}).map(([m, list]) => [m, list.filter((e) => e.bookId !== id || addDays(m, 6) < today)]));
+      await needDb().saveUser(user.uid, { books, bookSessions: sessions });
+      const r = await bookState(user.uid, await needDb().getUser(user.uid), today, null, { force: true });
+      return send(res, 200, { ok: true, books: r.books.map((b) => bookView(b, today)), unplaced: r.unplaced });
+    }],
+    // Papers under the Book section: the app's past papers (done or not) and the papers the student added himself.
+    ['GET', '/api/papers-board', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const doc = await database.getUser(user.uid);
+      const [mcq, structured, progress, marks] = await Promise.all([database.listPapers({ type: 'mcq' }), database.listPapers({ type: 'structured' }), database.listProgress(user.uid), database.listStructuredMarks(user.uid)]);
+      const correctBy = new Map();
+      for (const x of progress) if (x.status === 'correct') correctBy.set(x.paperId, (correctBy.get(x.paperId) || 0) + 1);
+      const markedBy = new Map();
+      for (const m of marks) markedBy.set(m.paperId, (markedBy.get(m.paperId) || 0) + 1);
+      const pct = (n, total) => (total ? Math.min(100, Math.round((n / total) * 100)) : 0);
+      const app = [...mcq.map((p) => ({ id: p.id, subject: p.subject, year: p.year, medium: p.medium, kind: 'MCQ', done: pct(correctBy.get(p.id) || 0, p.questionCount) })),
+        ...structured.map((p) => ({ id: p.id, subject: p.subject, year: p.year, medium: p.medium, kind: 'Paper II', done: pct(markedBy.get(p.id) || 0, p.questionCount) }))]
+        .sort((a, b) => a.subject.localeCompare(b.subject) || b.year - a.year);
+      return send(res, 200, { ok: true, app, own: doc?.ownPapers || [], subjects: STREAMS[doc?.stream] || [] });
+    }],
+    ['POST', '/api/own-papers', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const own = doc?.ownPapers || [];
+      const subject = clean(body?.subject, 30); const label = clean(body?.label, 40);
+      const year = Number(body?.year); const percent = body?.percent === undefined || body.percent === '' ? 0 : Number(body.percent);
+      const errors = [];
+      if (!subject) errors.push({ field: 'subject', message: 'Choose the subject.' });
+      if (!Number.isInteger(year) || year < 1990 || year > 2100) errors.push({ field: 'year', message: 'Write the year (for example 2019).' });
+      if (!Number.isInteger(percent) || percent < 0 || percent > 100) errors.push({ field: 'percent', message: 'Done: 0 to 100.' });
+      if (own.length >= 80) errors.push({ field: 'label', message: 'You can add up to 80 papers.' });
+      if (errors.length) return send(res, 400, { ok: false, errors });
+      const item = { id: crypto.randomBytes(5).toString('hex'), subject, year, label, percent };
+      await needDb().saveUser(user.uid, { ownPapers: [...own, item] });
+      return send(res, 200, { ok: true, own: [...own, item] });
+    }],
+    ['PUT', /^\/api\/own-papers\/([a-f0-9]{1,20})$/, true, async ({ req, res, body, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const percent = Number(body?.percent);
+      if (!Number.isInteger(percent) || percent < 0 || percent > 100) return send(res, 400, { ok: false, errors: [{ field: 'percent', message: 'Done: 0 to 100.' }] });
+      const own = (doc?.ownPapers || []).map((x) => (x.id === id ? { ...x, percent } : x));
+      await needDb().saveUser(user.uid, { ownPapers: own });
+      return send(res, 200, { ok: true, own });
+    }],
+    ['DELETE', /^\/api\/own-papers\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const own = (doc?.ownPapers || []).filter((x) => x.id !== id);
+      await needDb().saveUser(user.uid, { ownPapers: own });
+      return send(res, 200, { ok: true, own });
     }],
     ['DELETE', /^\/api\/books\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
       const user = await currentUser(req);
