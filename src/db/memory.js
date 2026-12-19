@@ -5,6 +5,7 @@ export function createMemoryDb() {
   const posts = [];
   const stories = new Map();
   const research = new Map();
+  const pdfs = new Map();
   const papers = new Map();
   const paperQuestions = [];
   const attempts = [];
@@ -88,6 +89,7 @@ export function createMemoryDb() {
     },
     async deletePaper(id) {
       const had = papers.delete(id);
+      pdfs.delete(`${id}|paper`); pdfs.delete(`${id}|scheme`);
       for (let i = paperQuestions.length - 1; i >= 0; i -= 1) if (paperQuestions[i].paperId === id) paperQuestions.splice(i, 1);
       return had;
     },
@@ -99,6 +101,10 @@ export function createMemoryDb() {
     async listStories() { return [...stories.values()].map(copy); },
     async deleteStory(id) { return stories.delete(id); },
     async listResearchRequests() { return [...users.entries()].filter(([, u]) => u.research?.request?.status === 'waiting').map(([uid, u]) => ({ uid, name: u.profile?.name || '', research: copy(u.research) })); },
+    async savePaperPdf(paperId, kind, file) { pdfs.set(`${paperId}|${kind}`, { paperId, kind, ...file, at: new Date().toISOString() }); },
+    async getPaperPdf(paperId, kind) { const f = pdfs.get(`${paperId}|${kind}`); return f ? { ...f } : null; },
+    async listPaperPdfs() { return [...pdfs.values()].map(({ data: _d, ...m }) => ({ ...m })); },
+    async deletePaperPdf(paperId, kind) { return pdfs.delete(`${paperId}|${kind}`); },
     async upsertResearch(doc) { research.set(doc.id, { ...doc }); },
     async listResearch() { return [...research.values()].map(copy); },
     async deleteResearch(id) { return research.delete(id); },
