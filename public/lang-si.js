@@ -723,4 +723,9 @@ export const DICT = {
 "Undo done": "Done අයින් කරන්න",
 "Final hand-in": "අවසාන භාරදීම",
 "30 minutes": "විනාඩි 30",
+"MCQ paper PDF": "MCQ ප්‍රශ්න පත්‍රය PDF",
+"MCQ marking PDF": "MCQ ලකුණු දීමේ පටිපාටිය PDF",
+"Paper II paper PDF": "Paper II ප්‍රශ්න පත්‍රය PDF",
+"Paper II marking PDF": "Paper II ලකුණු දීමේ පටිපාටිය PDF",
+"That PDF is not available.": "ඒ PDF එක දැනට නැහැ.",
 };
