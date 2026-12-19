@@ -43,7 +43,7 @@ export function renderResearch(root, { session }) {
           if (!confirm(`Start "${t.en}"? You can follow only one research. Changing later needs a request that the admin approves.`)) return;
           const r = await session.call('POST', '/api/research/choose', { topic: t.n });
           msg = r.status === 200 ? '' : 'Could not start this topic.'; load();
-        } }, t.state === 'preview' ? 'Start (preview)' : 'Start'))))];
+        } }, 'Start'))))];
   }
 
   function mine() {
