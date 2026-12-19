@@ -2,6 +2,7 @@
 // The server finds the free time and places everything; this file only asks and shows.
 import { h } from './dom.js';
 import { booksCard } from './books.js';
+import { papersCard } from './paperboard.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -31,7 +32,7 @@ export function renderAdvance(root, { session }) {
     body.replaceChildren();
     if (hasPlan === null) return;
     if (!hasPlan) { body.append(h('p', { class: 'muted' }, 'Make your timetable first (Timetable > Regular). Then Advance can plan books, missed work and exams for you.')); return; }
-    if (tab === 'book') body.append(booksCard({ session, hasPlan, onChanged }));
+    if (tab === 'book') body.append(booksCard({ session, hasPlan, onChanged }), papersCard({ session }));
     else if (tab === 'past') body.append(pastPanel());
     else body.append(quickPanel());
   }
