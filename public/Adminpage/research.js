@@ -47,7 +47,21 @@ async function refresh() {
   const r = await call('GET', '/api/admin/research');
   if (!r) return;
   if (r.status === 401) return say('Wrong token.', true);
-  topics = r.data.topics || []; fillTopics(topics); drawBoard();
+  topics = r.data.topics || []; fillTopics(topics); drawBoard(); loadRequests();
+}
+async function loadRequests() {
+  const r = await call('GET', '/api/admin/research/requests');
+  const ul = $('reqs'); ul.replaceChildren();
+  if (!r || r.status !== 200) return;
+  for (const q of r.data.requests || []) {
+    const li = document.createElement('li');
+    const label = document.createElement('span'); label.textContent = `${q.name || q.uid} · topic ${q.topic} · ${q.days} days done · "${q.reason}"`;
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Approve';
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = 'Reject';
+    for (const [b, approve] of [[ok, true], [no, false]]) b.addEventListener('click', async () => { await call('POST', '/api/admin/research/decide', { uid: q.uid, approve }); loadRequests(); });
+    li.append(label, ok, no); ul.append(li);
+  }
+  if (!(r.data.requests || []).length) { const li = document.createElement('li'); li.textContent = 'No requests waiting.'; ul.append(li); }
 }
 let checkedKey = '';
 const keyNow = () => `${$('topic').value}|${$('text').value}`;
