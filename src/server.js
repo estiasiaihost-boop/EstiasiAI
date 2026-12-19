@@ -23,6 +23,7 @@ import { cleanWishItems, fallbackWishes, generateEvents, layoutWeek, validateWee
 import { blocksFor, dayCodeOf, kindOf, mondayOf, plainEvents, weekDates, weekEventsFor, addDaysIso } from './overrides.js';
 import { dropExtras, missingTasks, pastWorkStatus, placeItems, quickPlan, validatePastWork, validateQuick } from './advanced.js';
 import { bookShape, plannedUpTo, topUpBooks, validateBook } from './books.js';
+import { TOPICS, coverage, inspectResearchUpload } from './research.js';
 import { parseSixSection, looksSixSection } from './storyrules.js';
 import { dailyStories, LABELS, parseMultiLanguage, parseStories, storyToIdea } from './stories.js';
 import { checkoutFields, ENDPOINTS, verifyNotify } from './payhere.js';
@@ -379,6 +380,44 @@ export function createApp({
     ['DELETE', /^\/api\/admin\/stories\/([^/]+)$/, false, async ({ req, res, id }) => {
       needSupport(req);
       const removed = await needDb().deleteStory(checkId(id));
+      return send(res, removed ? 200 : 404, { ok: removed });
+    }],
+    // Research programme (admin): paste one phase (about 5 weeks) of a topic. Inspected first; any problem locks the upload.
+    ['POST', '/api/admin/research', 'big', async ({ req, res, body }) => {
+      needSupport(req);
+      const topic = Number(body.topic);
+      if (!TOPICS.some((t) => t.n === topic)) return send(res, 400, { ok: false, errors: ['Choose the research topic first.'], reports: [] });
+      const have = (await needDb().listResearch()).filter((x) => x.topic === topic && x.n).map((x) => x.n);
+      const r = inspectResearchUpload(typeof body.text === 'string' ? body.text : '', have);
+      const ok = !r.errors.length && r.weeks.length > 0;
+      if (body.dryRun || !ok) return send(res, ok || body.dryRun ? 200 : 400, { ok, reports: r.reports, errors: r.errors, added: [] });
+      for (const w of r.weeks) await needDb().upsertResearch({ id: `w-${topic}-${w.n}`, topic, ...w, savedAt: new Date().toISOString() });
+      return send(res, 200, { ok: true, reports: r.reports, errors: [], added: r.weeks.map((w) => w.n) });
+    }],
+    ['GET', '/api/admin/research', false, async ({ req, res }) => {
+      needSupport(req);
+      const rows = await needDb().listResearch();
+      const topics = TOPICS.map((t) => {
+        const weeks = rows.filter((x) => x.topic === t.n && x.n).sort((a, b) => a.n - b.n);
+        const meta = rows.find((x) => x.id === `meta-${t.n}`);
+        return { ...t, ...coverage(weeks.map((w) => w.n)), published: !!meta?.published, weeks: weeks.map((w) => ({ n: w.n, title: w.title })) };
+      });
+      return send(res, 200, { ok: true, topics });
+    }],
+    ['POST', '/api/admin/research/publish', true, async ({ req, res, body }) => {
+      needSupport(req);
+      const topic = Number(body.topic);
+      if (!TOPICS.some((t) => t.n === topic)) return send(res, 400, { ok: false, error: 'bad_topic' });
+      const have = (await needDb().listResearch()).filter((x) => x.topic === topic && x.n).map((x) => x.n);
+      if (body.published && !coverage(have).complete) return send(res, 400, { ok: false, error: 'not_complete', count: coverage(have).count });
+      await needDb().upsertResearch({ id: `meta-${topic}`, topic, published: !!body.published });
+      return send(res, 200, { ok: true, published: !!body.published });
+    }],
+    ['DELETE', /^\/api\/admin\/research\/(\d{1,2}-\d{1,2})$/, false, async ({ req, res, id }) => {
+      needSupport(req);
+      const [topic, n] = id.split('-').map(Number);
+      const removed = await needDb().deleteResearch(`w-${topic}-${n}`);
+      if (removed) await needDb().upsertResearch({ id: `meta-${topic}`, topic, published: false }); // a topic with a missing week is not published
       return send(res, removed ? 200 : 404, { ok: removed });
     }],
     ['POST', '/api/admin/subscription', true, async ({ req, res, body }) => {
