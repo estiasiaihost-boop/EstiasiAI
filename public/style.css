@@ -446,3 +446,22 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 label.check { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
 label.check input { width: auto; }
 .pp-go .pdf { font-size: .8rem; }
+
+.bk-subject { margin: 14px 0; }
+.bk-subject h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.bk-unit h4 { margin: 8px 0 4px; font-size: .95rem; opacity: .85; }
+.bk-main { flex: 1; min-width: 0; }
+.bk-bar { height: 8px; background: rgba(128, 128, 140, .3); border-radius: 6px; overflow: hidden; display: flex; margin: 6px 0; min-width: 80px; }
+.bk-bar i { display: block; height: 100%; }
+.bk-bar i.start { background: #5b6bd6; }
+.bk-bar i.plan { background: #1f9d55; }
+.bk-done { width: 80px; }
+.bk-two { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pb-list { list-style: none; margin: 0; padding: 0; }
+.pb-row { display: grid; grid-template-columns: minmax(120px, 1.4fr) 1fr 44px auto; gap: 8px; align-items: center; padding: 4px 0; }
+@media (max-width: 560px) { .pb-row { grid-template-columns: 1fr 1fr; } }
+.chip[class*='kind-'] { background: transparent; border: 1px solid currentColor; padding: 1px 8px; border-radius: 10px; font-size: .75rem; }
+.chip.kind-tute { color: #6aa8ff; }
+.chip.kind-paperbook { color: #f0b04a; }
+.chip.kind-extra { color: #9a9aa8; }
+.chip.kind-book { color: #5ec48a; }
