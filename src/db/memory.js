@@ -98,6 +98,7 @@ export function createMemoryDb() {
     async upsertStory(story) { stories.set(story.id, { ...story, addedAt: stories.get(story.id)?.addedAt || new Date().toISOString() }); },
     async listStories() { return [...stories.values()].map(copy); },
     async deleteStory(id) { return stories.delete(id); },
+    async listResearchRequests() { return [...users.entries()].filter(([, u]) => u.research?.request?.status === 'waiting').map(([uid, u]) => ({ uid, name: u.profile?.name || '', research: copy(u.research) })); },
     async upsertResearch(doc) { research.set(doc.id, { ...doc }); },
     async listResearch() { return [...research.values()].map(copy); },
     async deleteResearch(id) { return research.delete(id); },
