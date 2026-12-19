@@ -45,7 +45,7 @@ main { max-width: 640px; margin: 0 auto; padding: 8px 16px 48px; }
   padding: 20px 18px;
   margin-top: 12px;
 }
-h1, h2 { margin: 0 0 8px; line-height: 1.25; }
+h1, h2 { margin: 0 0 8px; line-height: 1.4; }
 h1 { font-size: 22px; }
 h2 { font-size: 18px; margin-top: 22px; }
 .badge-row { margin-top: 4px; }
@@ -465,3 +465,13 @@ label.check input { width: auto; }
 .chip.kind-paperbook { color: #f0b04a; }
 .chip.kind-extra { color: #9a9aa8; }
 .chip.kind-book { color: #5ec48a; }
+.bk-more { margin: 8px 0; }
+.bk-plan { margin: 8px 0; font-weight: 600; }
+
+/* bigger tap targets for the tab buttons and the book rows */
+button.big { padding: 11px 18px; min-height: 46px; font-size: 15px; border-radius: 10px; white-space: nowrap; }
+button.big.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.adv-tabs { gap: 10px; }
+.bk-row button.mini, .pb-row button.mini { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.bk-done { min-height: 40px; }
+p.good { color: var(--good, #5ec48a); font-weight: 600; }
