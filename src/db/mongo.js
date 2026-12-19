@@ -11,6 +11,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const posts = db.collection('posts');
   const stories = db.collection('stories');
   const research = db.collection('research');
+  const pdfs = db.collection('paper_pdfs');
   const papers = db.collection('papers');
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
@@ -60,6 +61,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
       const { id, ...rest } = paper;
       await papers.replaceOne({ _id: id }, rest, { upsert: true });
       await questions.deleteMany({ paperId: id });
+      await pdfs.deleteMany({ paperId: id });
       if (qs.length) await questions.insertMany(qs.map((q) => ({ _id: `${id}-${q.number}`, paperId: id, ...q })));
       return paper;
     },
@@ -147,6 +149,10 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     async listStories() { return (await stories.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteStory(id) { return (await stories.deleteOne({ _id: id })).deletedCount > 0; },
     async listResearchRequests() { return (await users.find({ 'research.request.status': 'waiting' }).limit(500).toArray()).map((u) => ({ uid: String(u._id), name: u.profile?.name || '', research: u.research })); },
+    async savePaperPdf(paperId, kind, file) { await pdfs.updateOne({ _id: `${paperId}|${kind}` }, { $set: { paperId, kind, ...file, at: new Date().toISOString() } }, { upsert: true }); },
+    async getPaperPdf(paperId, kind) { const f = await pdfs.findOne({ _id: `${paperId}|${kind}` }); return f ? { ...f, data: Buffer.from(f.data.buffer ?? f.data) } : null; },
+    async listPaperPdfs() { return (await pdfs.find({}, { projection: { data: 0 } }).limit(5000).toArray()).map(({ _id, ...m }) => m); },
+    async deletePaperPdf(paperId, kind) { return (await pdfs.deleteOne({ _id: `${paperId}|${kind}` })).deletedCount > 0; },
     async upsertResearch(doc) { const { id, ...rest } = doc; await research.updateOne({ _id: id }, { $set: rest }, { upsert: true }); },
     async listResearch() { return (await research.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteResearch(id) { return (await research.deleteOne({ _id: id })).deletedCount > 0; },
