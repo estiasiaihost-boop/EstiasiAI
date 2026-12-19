@@ -12,7 +12,7 @@
   <main>
     <section class="card">
       <h1>Research programme</h1>
-      <p class="muted">10 topics, 52 weeks each. Choose the topic, paste one phase (for example weeks 1 to 5) exactly as the AI wrote it, press Check. Every week must have 7 days of 30 minutes. A problem locks Add. Pasting a week number again replaces that week. Students see a topic only after you press Publish (all 52 weeks needed).</p>
+      <p class="muted">10 topics, 52 weeks each. Choose the topic, paste one phase (for example weeks 1 to 5) exactly as the AI wrote it, press Check. Every week must have 7 days of 30 minutes. A problem locks Add. Pasting a week number again replaces that week. A topic is locked (Coming soon) for students until it has at least 1 week; after that students can start it and see the weeks you have uploaded.</p>
       <label for="token">Helper token</label>
       <input type="password" id="token" autocomplete="off">
       <label for="topic">Research topic</label>
@@ -22,6 +22,13 @@
       <div class="actions"><button id="preview" type="button">Check first</button><button class="primary" id="add" type="button" disabled>Add weeks</button></div>
       <ul id="pv" class="adminlist reportlist"></ul>
       <div id="out" class="muted" role="status"></div>
+    </section>
+    <section class="card">
+      <h2>Topic viewer</h2>
+      <p class="muted">Read every saved week of a topic, exactly as students see it. Choose the topic above, then press View.</p>
+      <div class="actions"><button type="button" id="view">View this topic</button></div>
+      <div id="vweeks" class="res-weeks"></div>
+      <div id="vbody"></div>
     </section>
     <section class="card">
       <h2>Change requests</h2>
