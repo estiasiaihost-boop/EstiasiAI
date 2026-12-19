@@ -146,6 +146,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     },
     async listStories() { return (await stories.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteStory(id) { return (await stories.deleteOne({ _id: id })).deletedCount > 0; },
+    async listResearchRequests() { return (await users.find({ 'research.request.status': 'waiting' }).limit(500).toArray()).map((u) => ({ uid: String(u._id), name: u.profile?.name || '', research: u.research })); },
     async upsertResearch(doc) { const { id, ...rest } = doc; await research.updateOne({ _id: id }, { $set: rest }, { upsert: true }); },
     async listResearch() { return (await research.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteResearch(id) { return (await research.deleteOne({ _id: id })).deletedCount > 0; },
