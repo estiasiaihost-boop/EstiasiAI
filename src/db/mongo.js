@@ -10,6 +10,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const tasks = db.collection('tasks');
   const posts = db.collection('posts');
   const stories = db.collection('stories');
+  const research = db.collection('research');
   const papers = db.collection('papers');
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
@@ -145,6 +146,9 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     },
     async listStories() { return (await stories.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteStory(id) { return (await stories.deleteOne({ _id: id })).deletedCount > 0; },
+    async upsertResearch(doc) { const { id, ...rest } = doc; await research.updateOne({ _id: id }, { $set: rest }, { upsert: true }); },
+    async listResearch() { return (await research.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
+    async deleteResearch(id) { return (await research.deleteOne({ _id: id })).deletedCount > 0; },
     close: () => client.close(),
   };
 }
