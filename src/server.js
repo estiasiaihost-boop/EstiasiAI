@@ -382,7 +382,82 @@ export function createApp({
       const removed = await needDb().deleteStory(checkId(id));
       return send(res, removed ? 200 : 404, { ok: removed });
     }],
+    // Research programme (student): one research topic per account, 7 days a week, 30 minutes a day.
+    ['GET', '/api/research', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const rows = await needDb().listResearch();
+      const preview = process.env.RESEARCH_PREVIEW === '1';
+      const topics = TOPICS.map((t) => {
+        const weeks = rows.filter((x) => x.topic === t.n && x.n);
+        const live = !!rows.find((x) => x.id === `meta-${t.n}`)?.published;
+        return { n: t.n, si: t.si, en: t.en, count: weeks.length, state: live ? 'live' : preview && weeks.length ? 'preview' : 'soon' };
+      });
+      const mine = doc?.research?.topic ? { topic: doc.research.topic, done: Object.keys(doc.research.done || {}), request: doc.research.request || null, weeks: rows.filter((x) => x.topic === doc.research.topic && x.n).map((x) => x.n).sort((a, b) => a - b) } : null;
+      return send(res, 200, { ok: true, topics, mine });
+    }],
+    ['GET', /^\/api\/research\/week\/(\d{1,2})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const topic = doc?.research?.topic;
+      if (!topic) return send(res, 400, { ok: false, error: 'no_research' });
+      const w = (await needDb().listResearch()).find((x) => x.id === `w-${topic}-${Number(id)}`);
+      if (!w) return send(res, 404, { ok: false, error: 'no_such_week' });
+      const { id: _i, topic: _t, savedAt: _s, ...week } = w;
+      return send(res, 200, { ok: true, week });
+    }],
+    ['POST', '/api/research/choose', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      if (doc?.research?.topic) return send(res, 400, { ok: false, error: 'already_chosen' });
+      const topic = Number(body?.topic);
+      if (!TOPICS.some((t) => t.n === topic)) return send(res, 400, { ok: false, error: 'bad_topic' });
+      const rows = await needDb().listResearch();
+      const live = !!rows.find((x) => x.id === `meta-${topic}`)?.published;
+      const hasWeeks = rows.some((x) => x.topic === topic && x.n);
+      if (!live && !(process.env.RESEARCH_PREVIEW === '1' && hasWeeks)) return send(res, 400, { ok: false, error: 'coming_soon' });
+      await needDb().saveUser(user.uid, { research: { topic, done: {}, startedAt: now().toISOString() } });
+      return send(res, 200, { ok: true });
+    }],
+    ['POST', '/api/research/done', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.research?.topic) return send(res, 400, { ok: false, error: 'no_research' });
+      const w = Number(body?.week); const d = Number(body?.day);
+      if (!Number.isInteger(w) || w < 1 || w > 52 || !Number.isInteger(d) || d < 1 || d > 7) return send(res, 400, { ok: false, error: 'bad_day' });
+      const done = { ...(doc.research.done || {}) };
+      if (body.done === false) delete done[`${w}-${d}`]; else done[`${w}-${d}`] = true;
+      await needDb().saveUser(user.uid, { research: { ...doc.research, done } });
+      return send(res, 200, { ok: true, done: Object.keys(done) });
+    }],
+    ['POST', '/api/research/request', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      if (!doc?.research?.topic) return send(res, 400, { ok: false, error: 'no_research' });
+      const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
+      if (reason.length < 10) return send(res, 400, { ok: false, error: 'reason_short' });
+      await needDb().saveUser(user.uid, { research: { ...doc.research, request: { reason, at: now().toISOString(), status: 'waiting' } } });
+      return send(res, 200, { ok: true });
+    }],
     // Research programme (admin): paste one phase (about 5 weeks) of a topic. Inspected first; any problem locks the upload.
+    // Change requests from students: the admin approves (the student may pick a new topic, old progress is kept) or rejects.
+    ['GET', '/api/admin/research/requests', false, async ({ req, res }) => {
+      needSupport(req);
+      const rows = await needDb().listResearchRequests();
+      return send(res, 200, { ok: true, requests: rows.map((r) => ({ uid: r.uid, name: r.name, topic: r.research.topic, reason: r.research.request.reason, at: r.research.request.at, days: Object.keys(r.research.done || {}).length })) });
+    }],
+    ['POST', '/api/admin/research/decide', true, async ({ req, res, body }) => {
+      needSupport(req);
+      if (typeof body.uid !== 'string' || !body.uid || body.uid.length > 200) return send(res, 400, { ok: false, error: 'bad_uid' });
+      const doc = await needDb().getUser(body.uid);
+      const rs = doc?.research;
+      if (!rs?.request || rs.request.status !== 'waiting') return send(res, 404, { ok: false, error: 'no_request' });
+      if (body.approve) {
+        const history = [...(rs.history || []), { topic: rs.topic, done: rs.done || {}, startedAt: rs.startedAt, endedAt: now().toISOString() }].slice(-10);
+        await needDb().saveUser(body.uid, { research: { history } }); // no topic: the student can choose again
+      } else await needDb().saveUser(body.uid, { research: { ...rs, request: { ...rs.request, status: 'rejected' } } });
+      return send(res, 200, { ok: true, approved: !!body.approve });
+    }],
     ['POST', '/api/admin/research', 'big', async ({ req, res, body }) => {
       needSupport(req);
       const topic = Number(body.topic);
