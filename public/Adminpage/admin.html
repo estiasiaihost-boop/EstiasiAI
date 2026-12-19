@@ -19,6 +19,14 @@
       <textarea id="json" rows="14" spellcheck="false"></textarea>
       <label for="key">Answer key from the marking scheme (optional, like 1:3, 2:4, 3:1 ... "30: Any" leaves that question out)</label>
       <textarea id="key" rows="4" spellcheck="false"></textarea>
+      <h2>Original PDFs (optional)</h2>
+      <p class="muted">Attach the original question paper and the marking scheme. Students get "Paper PDF" and "Marking PDF" buttons to see the originals. Open both PDFs here and compare them with the JSON and the answer key first (question count, answers, marks), then tick the box.</p>
+      <label for="pdfPaper">Original paper PDF</label>
+      <input type="file" id="pdfPaper" accept="application/pdf,.pdf">
+      <label for="pdfScheme">Marking scheme PDF</label>
+      <input type="file" id="pdfScheme" accept="application/pdf,.pdf">
+      <div class="actions"><button type="button" id="openPdfs">Open the PDFs to compare</button></div>
+      <label class="check"><input type="checkbox" id="compared"> I compared the PDFs with the JSON and the answer key</label>
       <div class="actions"><button type="button" id="check">Check and merge</button> <button class="primary" id="send" type="button">Upload paper</button></div>
       <div id="out" class="muted" role="status"></div>
       <h2>Inspection report</h2>
