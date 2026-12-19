@@ -32,9 +32,45 @@ document.getElementById('check')?.addEventListener('click', () => {
   const keyBox = document.getElementById('key'); if (keyBox) keyBox.value = '';
   say(`Checked: ${paper.questions.length} questions${paper.type === 'structured' ? ' (Paper II)' : ''}. Read the report below, then press Upload.`);
 });
+// ---- original PDFs (paper and marking scheme)
+const MAX_PDF = 8 * 1024 * 1024;
+const fileOf = (id) => document.getElementById(id)?.files?.[0] || null;
+const toBase64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = () => reject(new Error('read'));
+  r.readAsDataURL(file);
+});
+const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+// Problems with the chosen PDFs, before anything is sent.
+function pdfProblems() {
+  const bad = [];
+  for (const [id, label] of [['pdfPaper', 'Original paper'], ['pdfScheme', 'Marking scheme']]) {
+    const f = fileOf(id);
+    if (!f) continue;
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') bad.push(`${label}: choose a PDF file.`);
+    else if (f.size > MAX_PDF) bad.push(`${label}: ${mb(f.size)} is too big (limit ${mb(MAX_PDF)}). Compress the PDF.`);
+    else if (!f.size) bad.push(`${label}: the file is empty.`);
+  }
+  return bad;
+}
+async function sendPdf(paperId, kind, file) {
+  const r = await fetch(`/api/admin/papers/${encodeURIComponent(paperId)}/pdf`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-token': token() }, body: JSON.stringify({ kind, name: file.name, data: await toBase64(file) }) }).catch(() => null);
+  const d = await r?.json().catch(() => ({}));
+  return r?.ok ? '' : (d?.errors?.[0]?.message || (r?.status === 413 ? 'The PDF is too big.' : 'The PDF upload failed.'));
+}
+document.getElementById('openPdfs')?.addEventListener('click', () => {
+  const files = [fileOf('pdfPaper'), fileOf('pdfScheme')].filter(Boolean);
+  if (!files.length) return say('Choose the PDF files first.', true);
+  for (const f of files) window.open(URL.createObjectURL(f), '_blank');
+});
 document.getElementById('send').addEventListener('click', async () => {
   const body = build();
   if (!body) return;
+  const wantPdf = [fileOf('pdfPaper'), fileOf('pdfScheme')].some(Boolean);
+  const pdfBad = pdfProblems();
+  if (pdfBad.length) return say(pdfBad.join(' '), true);
+  if (wantPdf && !document.getElementById('compared')?.checked) return say('Open the PDFs, compare them with the JSON and the answer key, then tick "I compared the PDFs".', true);
   say('Uploading...');
   try {
     const res = await fetch('/api/admin/papers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-token': document.getElementById('token').value }, body: JSON.stringify(body) });
@@ -42,7 +78,17 @@ document.getElementById('send').addEventListener('click', async () => {
     if (res.status === 401) return say('Wrong admin token.', true);
     if (res.status === 413) return say('That paper is too large.', true);
     if (!res.ok) return say((data.errors || [{ message: 'Upload failed.' }]).map((e) => e.message).join(' '), true);
-    say(`Saved: ${data.paper.id} (${data.paper.questionCount} questions, ${data.paper.lessons.length} lessons).`);
+    let pdfNote = '';
+    for (const [id, kind, label] of [['pdfPaper', 'paper', 'Paper PDF'], ['pdfScheme', 'scheme', 'Marking PDF']]) {
+      const f = fileOf(id);
+      if (!f) continue;
+      say(`Saved the paper. Uploading ${label}...`);
+      const bad = await sendPdf(data.paper.id, kind, f);
+      pdfNote += bad ? ` ${label} FAILED: ${bad}` : ` ${label} saved.`;
+    }
+    say(`Saved: ${data.paper.id} (${data.paper.questionCount} questions, ${data.paper.lessons.length} lessons).${pdfNote}`, /FAILED/.test(pdfNote));
+    if (!/FAILED/.test(pdfNote)) { for (const id of ['pdfPaper', 'pdfScheme']) { const e = document.getElementById(id); if (e) e.value = ''; } const c = document.getElementById('compared'); if (c) c.checked = false; }
+    loadList();
   } catch { say('Could not reach the server.', true); }
 });
 
@@ -68,7 +114,22 @@ async function loadList() {
       const r = await fetch(`/api/admin/papers/${encodeURIComponent(p.id)}`, { method: 'DELETE', headers: { 'x-admin-token': token() } }).catch(() => null);
       if (r?.ok) { say(`Deleted ${p.id}.`); loadList(); } else say('Delete failed.', true);
     });
-    li.append(label, btn); list.append(li);
+    li.append(label);
+    for (const [kind, text] of [['paper', 'Paper PDF'], ['scheme', 'Marking PDF']]) {
+      const has = p.pdfs?.[kind];
+      const pick = document.createElement('input'); pick.type = 'file'; pick.accept = 'application/pdf,.pdf'; pick.hidden = true;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = has ? `${text} \u2713 (replace)` : `Add ${text}`;
+      b.addEventListener('click', () => pick.click());
+      pick.addEventListener('change', async () => {
+        const f = pick.files[0]; if (!f) return;
+        if (f.size > MAX_PDF) return say(`${text}: ${mb(f.size)} is too big (limit ${mb(MAX_PDF)}).`, true);
+        say(`Uploading ${text}...`);
+        const bad = await sendPdf(p.id, kind, f);
+        say(bad ? `${text} FAILED: ${bad}` : `${text} saved for ${p.id}.`, !!bad); loadList();
+      });
+      li.append(' ', b, pick);
+    }
+    li.append(' ', btn); list.append(li);
   }
 }
 document.getElementById('refresh').addEventListener('click', loadList);
