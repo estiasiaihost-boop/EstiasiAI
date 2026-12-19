@@ -158,7 +158,7 @@ export function renderTimetable(root, opts) {
   let tab = 'week';
   let leave = () => {};
   const panel = h('div', { class: 'wide' });
-  const tabs = h('div', { class: 'tt-days' });
+  const tabs = h('div', { class: 'tt-days tt-tabs' });
   const show = () => {
     leave();
     tabs.replaceChildren(...[['week', 'My week'], ['today', 'Today']].map(([key, label]) => h('button', { type: 'button', class: `big${tab === key ? ' on' : ''}`, 'aria-pressed': String(tab === key), onclick: () => { tab = key; show(); } }, label)));
