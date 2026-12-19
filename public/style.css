@@ -443,3 +443,6 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .res-out { background: rgba(31, 157, 85, .1); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
 .res-change { margin-top: 18px; }
 .res-change textarea { width: 100%; }
+label.check { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+label.check input { width: auto; }
+.pp-go .pdf { font-size: .8rem; }
