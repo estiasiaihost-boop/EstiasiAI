@@ -53,7 +53,7 @@ export function renderResearch(root, { session }) {
     const count = data.mine.done.filter((k) => data.mine.weeks.includes(Number(k.split('-')[0]))).length;
     const out = [h('h1', {}, t.en), h('p', { class: 'muted' }, t.si),
       h('p', { class: 'muted' }, `${count} of ${total || 0} days done (${t.count} of 52 weeks ready)`),
-      h('div', { class: 'res-bar' }, h('i', { style: `width:${total ? Math.round((count / total) * 100) : 0}%` }))];
+      h('div', { class: 'res-bar' }, (() => { const i = h('i'); i.style.width = `${total ? Math.round((count / total) * 100) : 0}%`; return i; })())];
     if (!data.mine.weeks.length) { out.push(h('p', {}, 'The weeks for this topic are not ready yet. Please come back soon.')); }
     else {
       out.push(h('div', { class: 'res-weeks', role: 'tablist' }, data.mine.weeks.map((n) => {
