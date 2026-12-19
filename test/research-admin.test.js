@@ -35,3 +35,55 @@ test('research admin page and routes', async (t) => {
   assert.equal((await fetch(`${base}/Adminpage/research.html`)).status, 200);
   srv.close();
 });
+
+test('student research: one topic per account, done days, change request', async () => {
+  const db = createMemoryDb();
+  const app = createApp({ ai: {}, db, auth: { verify: async (t) => ({ uid: `dev-${t.replace('dev:', '')}`, name: 'x' }) }, adminToken: 'tok', now: () => new Date('2026-12-19T10:00:00Z'), log: () => {} });
+  await new Promise((r) => app.listen(0, r));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const A = { 'content-type': 'application/json', 'x-admin-token': 'tok' };
+  const U = { 'content-type': 'application/json', authorization: 'Bearer dev:kamal' };
+  const j = (u, m = 'GET', b, h = U) => fetch(base + u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ s: r.status, d: await r.json() }));
+  await j('/api/admin/research', 'POST', { topic: 1, text: sample }, A);
+  let r = await j('/api/research');
+  assert.equal(r.d.topics[0].count, 5); assert.equal(r.d.topics[0].state, 'soon'); assert.equal(r.d.mine, null);
+  assert.equal((await j('/api/research/choose', 'POST', { topic: 1 })).s, 400); // not published yet
+  for (let n = 6; n <= 52; n += 1) await db.upsertResearch({ id: `w-1-${n}`, topic: 1, n, title: 't' });
+  await j('/api/admin/research/publish', 'POST', { topic: 1, published: true }, A);
+  assert.equal((await j('/api/research')).d.topics[0].state, 'live');
+  assert.equal((await j('/api/research/choose', 'POST', { topic: 1 })).s, 200);
+  assert.equal((await j('/api/research/choose', 'POST', { topic: 2 })).s, 400); // one research only
+  const w = await j('/api/research/week/1');
+  assert.equal(w.d.week.days.length, 7);
+  assert.equal((await j('/api/research/done', 'POST', { week: 1, day: 1 })).s, 200);
+  assert.equal((await j('/api/research/done', 'POST', { week: 1, day: 9 })).s, 400);
+  r = await j('/api/research'); assert.deepEqual(r.d.mine.done, ['1-1']);
+  assert.equal((await j('/api/research/request', 'POST', { reason: 'short' })).s, 400);
+  assert.equal((await j('/api/research/request', 'POST', { reason: 'I want to study space science instead' })).s, 200);
+  assert.equal((await j('/api/research')).d.mine.request.status, 'waiting');
+  // another account is not affected
+  const other = await fetch(`${base}/api/research`, { headers: { ...U, authorization: 'Bearer dev:nimal' } }).then((x) => x.json());
+  assert.equal(other.mine, null);
+  app.close();
+});
+
+test('admin approves a change request: topic is free again, old progress is kept', async () => {
+  const db = createMemoryDb();
+  const app = createApp({ ai: {}, db, auth: { verify: async (t) => ({ uid: `dev-${t.replace('dev:', '')}`, name: 'x' }) }, adminToken: 'tok', now: () => new Date('2026-12-19T10:00:00Z'), log: () => {} });
+  await new Promise((r) => app.listen(0, r));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const A = { 'content-type': 'application/json', 'x-admin-token': 'tok' };
+  const j = (u, m = 'GET', b, h = { 'content-type': 'application/json', authorization: 'Bearer dev:kamal' }) => fetch(base + u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ s: r.status, d: await r.json() }));
+  await db.saveUser('dev-kamal', { research: { topic: 2, done: { '1-1': true }, startedAt: 'x' } });
+  assert.equal((await j('/api/research/request', 'POST', { reason: 'I want another topic please' })).s, 200);
+  const list = await j('/api/admin/research/requests', 'GET', null, A);
+  assert.equal(list.d.requests.length, 1); assert.equal(list.d.requests[0].days, 1);
+  assert.equal((await j('/api/admin/research/decide', 'POST', { uid: 'dev-kamal', approve: false }, A)).s, 200);
+  assert.equal((await j('/api/research')).d.mine.request.status, 'rejected');
+  assert.equal((await j('/api/research/request', 'POST', { reason: 'Please let me change it' })).s, 200);
+  assert.equal((await j('/api/admin/research/decide', 'POST', { uid: 'dev-kamal', approve: true }, A)).s, 200);
+  assert.equal((await j('/api/research')).d.mine, null);
+  assert.equal((await db.getUser('dev-kamal')).research.history[0].topic, 2);
+  assert.equal((await j('/api/admin/research/decide', 'POST', { uid: 'dev-kamal', approve: true }, A)).s, 404);
+  app.close();
+});
