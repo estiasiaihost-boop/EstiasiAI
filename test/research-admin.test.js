@@ -29,7 +29,9 @@ test('research admin page and routes', async (t) => {
   assert.ok(again.d.reports.every((r) => r.replaces));
   const list = await fetch(`${base}/api/admin/research`, { headers: H }).then((r) => r.json());
   assert.equal(list.topics[0].count, 5); assert.equal(list.topics[1].count, 0); assert.equal(list.topics[0].missing[0], '6-52');
-  assert.equal((await post('/api/admin/research/publish', { topic: 1, published: true })).s, 400);
+  const view = await fetch(`${base}/api/admin/research/topic/1`, { headers: H }).then((r) => r.json());
+  assert.equal(view.weeks.length, 5); assert.equal(view.weeks[0].days.length, 7);
+  assert.equal((await fetch(`${base}/api/admin/research/topic/1`)).status, 401);
   assert.equal((await fetch(`${base}/api/admin/research/1-3`, { method: 'DELETE', headers: H })).status, 200);
   assert.equal((await fetch(`${base}/api/admin/research/1-3`, { method: 'DELETE', headers: H })).status, 404);
   assert.equal((await fetch(`${base}/Adminpage/research.html`)).status, 200);
@@ -46,11 +48,8 @@ test('student research: one topic per account, done days, change request', async
   const j = (u, m = 'GET', b, h = U) => fetch(base + u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ s: r.status, d: await r.json() }));
   await j('/api/admin/research', 'POST', { topic: 1, text: sample }, A);
   let r = await j('/api/research');
-  assert.equal(r.d.topics[0].count, 5); assert.equal(r.d.topics[0].state, 'soon'); assert.equal(r.d.mine, null);
-  assert.equal((await j('/api/research/choose', 'POST', { topic: 1 })).s, 400); // not published yet
-  for (let n = 6; n <= 52; n += 1) await db.upsertResearch({ id: `w-1-${n}`, topic: 1, n, title: 't' });
-  await j('/api/admin/research/publish', 'POST', { topic: 1, published: true }, A);
-  assert.equal((await j('/api/research')).d.topics[0].state, 'live');
+  assert.equal(r.d.topics[0].count, 5); assert.equal(r.d.topics[0].state, 'live'); assert.equal(r.d.topics[1].state, 'soon'); assert.equal(r.d.mine, null);
+  assert.equal((await j('/api/research/choose', 'POST', { topic: 2 })).s, 400); // no week yet: locked
   assert.equal((await j('/api/research/choose', 'POST', { topic: 1 })).s, 200);
   assert.equal((await j('/api/research/choose', 'POST', { topic: 2 })).s, 400); // one research only
   const w = await j('/api/research/week/1');
