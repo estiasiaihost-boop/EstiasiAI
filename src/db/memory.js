@@ -4,6 +4,7 @@ export function createMemoryDb() {
   const tasks = [];
   const posts = [];
   const stories = new Map();
+  const research = new Map();
   const papers = new Map();
   const paperQuestions = [];
   const attempts = [];
@@ -97,6 +98,9 @@ export function createMemoryDb() {
     async upsertStory(story) { stories.set(story.id, { ...story, addedAt: stories.get(story.id)?.addedAt || new Date().toISOString() }); },
     async listStories() { return [...stories.values()].map(copy); },
     async deleteStory(id) { return stories.delete(id); },
+    async upsertResearch(doc) { research.set(doc.id, { ...doc }); },
+    async listResearch() { return [...research.values()].map(copy); },
+    async deleteResearch(id) { return research.delete(id); },
     async listPosts() { return posts.map(copy); },
     async removePost(id) { const i = posts.findIndex((p) => p.id === id); if (i < 0) return false; posts.splice(i, 1); return true; },
     async insertPost(post) { n += 1; const row = { id: `p${n}`, ...post }; posts.push(row); return { ...row }; },
