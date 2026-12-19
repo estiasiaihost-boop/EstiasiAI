@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>EstiasiAI research</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/Adminpage/admin.css">
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Research programme</h1>
+      <p class="muted">10 topics, 52 weeks each. Choose the topic, paste one phase (for example weeks 1 to 5) exactly as the AI wrote it, press Check. Every week must have 7 days of 30 minutes. A problem locks Add. Pasting a week number again replaces that week. Students see a topic only after you press Publish (all 52 weeks needed).</p>
+      <label for="token">Helper token</label>
+      <input type="password" id="token" autocomplete="off">
+      <label for="topic">Research topic</label>
+      <select id="topic"></select>
+      <label for="text">Weeks (paste the AI text)</label>
+      <textarea id="text" rows="16" spellcheck="false"></textarea>
+      <div class="actions"><button id="preview" type="button">Check first</button><button class="primary" id="add" type="button" disabled>Add weeks</button></div>
+      <ul id="pv" class="adminlist reportlist"></ul>
+      <div id="out" class="muted" role="status"></div>
+    </section>
+    <section class="card">
+      <h2>Coverage</h2>
+      <p class="muted">Type the token above, then press Refresh. Green = week saved, grey = missing.</p>
+      <div class="actions"><button type="button" id="refresh">Refresh</button></div>
+      <div id="board"></div>
+    </section>
+  </main>
+  <script type="module" src="/Adminpage/research.js"></script>
+</body>
+</html>
