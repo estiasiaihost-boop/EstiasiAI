@@ -387,11 +387,9 @@ export function createApp({
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
       const rows = await needDb().listResearch();
-      const preview = process.env.RESEARCH_PREVIEW === '1';
       const topics = TOPICS.map((t) => {
-        const weeks = rows.filter((x) => x.topic === t.n && x.n);
-        const live = !!rows.find((x) => x.id === `meta-${t.n}`)?.published;
-        return { n: t.n, si: t.si, en: t.en, count: weeks.length, state: live ? 'live' : preview && weeks.length ? 'preview' : 'soon' };
+        const count = rows.filter((x) => x.topic === t.n && x.n).length;
+        return { n: t.n, si: t.si, en: t.en, count, state: count ? 'live' : 'soon' }; // only a topic with no week yet is locked
       });
       const mine = doc?.research?.topic ? { topic: doc.research.topic, done: Object.keys(doc.research.done || {}), request: doc.research.request || null, weeks: rows.filter((x) => x.topic === doc.research.topic && x.n).map((x) => x.n).sort((a, b) => a - b) } : null;
       return send(res, 200, { ok: true, topics, mine });
@@ -413,9 +411,7 @@ export function createApp({
       const topic = Number(body?.topic);
       if (!TOPICS.some((t) => t.n === topic)) return send(res, 400, { ok: false, error: 'bad_topic' });
       const rows = await needDb().listResearch();
-      const live = !!rows.find((x) => x.id === `meta-${topic}`)?.published;
-      const hasWeeks = rows.some((x) => x.topic === topic && x.n);
-      if (!live && !(process.env.RESEARCH_PREVIEW === '1' && hasWeeks)) return send(res, 400, { ok: false, error: 'coming_soon' });
+      if (!rows.some((x) => x.topic === topic && x.n)) return send(res, 400, { ok: false, error: 'coming_soon' });
       await needDb().saveUser(user.uid, { research: { topic, done: {}, startedAt: now().toISOString() } });
       return send(res, 200, { ok: true });
     }],
@@ -441,6 +437,15 @@ export function createApp({
     }],
     // Research programme (admin): paste one phase (about 5 weeks) of a topic. Inspected first; any problem locks the upload.
     // Change requests from students: the admin approves (the student may pick a new topic, old progress is kept) or rejects.
+    // Topic viewer: every saved week of one topic in full (admin only).
+    ['GET', /^\/api\/admin\/research\/topic\/(\d{1,2})$/, false, async ({ req, res, id }) => {
+      needSupport(req);
+      const topic = Number(id);
+      if (!TOPICS.some((t) => t.n === topic)) return send(res, 404, { ok: false });
+      const weeks = (await needDb().listResearch()).filter((x) => x.topic === topic && x.n).sort((a, b) => a.n - b.n)
+        .map(({ id: _i, topic: _t, ...w }) => w);
+      return send(res, 200, { ok: true, weeks });
+    }],
     ['GET', '/api/admin/research/requests', false, async ({ req, res }) => {
       needSupport(req);
       const rows = await needDb().listResearchRequests();
