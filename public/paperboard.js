@@ -4,7 +4,7 @@ import { h } from './dom.js';
 
 const firstError = (d) => d?.errors?.[0]?.message || 'Something went wrong. Please try again.';
 
-export function papersCard({ session }) {
+export function papersCard({ session, part = 'doing' }) {
   const box = h('section', { class: 'card wide pb' });
   const msg = h('p', { class: 'muted', role: 'status' });
   const body = h('div', { class: 'pb-body' });
@@ -32,7 +32,7 @@ export function papersCard({ session }) {
           return line(`${p.year} ${p.label || 'My paper'}`, p.percent, h('span', { class: 'bk-two' }, pct, '%', save, del));
         })];
       return h('div', { class: 'bk-subject' }, h('h3', {}, `${sub} \u00b7 ${all.length ? `${avg}% done` : 'no papers yet'}${notDone ? ` \u00b7 ${notDone} not started` : ''}`),
-        rows.length ? h('ul', { class: 'pb-list' }, rows) : h('p', { class: 'muted' }, 'No papers for this subject yet. Add one below.'));
+        rows.length ? h('ul', { class: 'pb-list' }, rows) : h('p', { class: 'muted' }, 'No papers for this subject yet. Use the Add page to add one.'));
     }));
   }
 
@@ -56,14 +56,19 @@ export function papersCard({ session }) {
     draw();
   })();
 
-  box.append(h('h2', {}, 'Papers'),
-    h('p', { class: 'muted' }, 'Every past paper by subject and year, with how much you did. The app counts the papers you do in Past Paper. The app does not have all papers, so add the others yourself and write how much you finished.'),
-    body,
-    h('div', { class: 'bk-form' },
-      h('label', {}, h('span', {}, 'Subject'), subject),
-      h('label', {}, h('span', {}, 'Year'), year),
-      h('label', {}, h('span', {}, 'Paper name'), label),
-      h('label', {}, h('span', {}, 'Done %'), pct)),
-    h('div', { class: 'actions' }, add), msg);
+  if (part === 'add') {
+    box.append(h('h2', {}, 'Add a past paper'),
+      h('p', { class: 'muted' }, 'The app does not have every past paper. Add the papers you do from books or school, and write how much you finished. The papers you do inside Past Paper are counted by the app itself.'),
+      h('div', { class: 'bk-form' },
+        h('label', {}, h('span', {}, 'Subject'), subject),
+        h('label', {}, h('span', {}, 'Year'), year),
+        h('label', {}, h('span', {}, 'Paper name'), label),
+        h('label', {}, h('span', {}, 'Done %'), pct)),
+      h('div', { class: 'actions' }, add), msg);
+  } else {
+    box.append(h('h2', {}, 'Papers'),
+      h('p', { class: 'muted' }, 'Every past paper by subject and year, with how much you did. The app counts the papers you do in Past Paper. Papers you added yourself can be changed here.'),
+      body, msg);
+  }
   return box;
 }
