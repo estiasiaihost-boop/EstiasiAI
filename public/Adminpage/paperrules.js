@@ -1,121 +1,93 @@
-// Inspection of a paper before it is saved. Pure code, shared by the admin page (public/Adminpage/paperrules.js is a copy) and the server.
-// Result: { errors: [], warnings: [], good: [] }. Any error locks the Save button. Warnings can be saved.
-const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-
-/** Per subject: Section A (structured) and the essay sections with their question numbers and marks. */
-export const RULES = {
-  chemistry: { name: 'Chemistry', A: { count: 4, outOf: 100 }, essays: { B: { numbers: [5, 6, 7], outOf: 150 }, C: { numbers: [8, 9, 10], outOf: 150 } } },
-  biology: { name: 'Biology', A: { count: 4, outOf: 100 }, essays: { B: { numbers: range(5, 10), outOf: 150 } } },
-  physics: { name: 'Physics', A: { count: 4, outOf: 20 }, essays: { B: { numbers: range(5, 10), outOf: 30 } } },
-};
-export const MCQ_RULE = { count: 50, options: 5 };
-
-const ruleFor = (subject) => RULES[String(subject || '').trim().toLowerCase()] || null;
-const text = (v) => (typeof v === 'string' ? v.trim() : '');
-const marksOf = (p) => {
-  const pts = Array.isArray(p?.points) ? p.points : [];
-  const sum = pts.reduce((s, x) => s + (typeof x === 'object' && x && x.marks !== undefined ? Number(x.marks) : 1), 0);
-  if (!pts.length) return 0;
-  return p.marks === undefined ? sum : Math.min(Number(p.marks), sum);
-};
-
-export function inspectMcq(paper) {
-  const errors = []; const warnings = []; const good = [];
-  const qs = Array.isArray(paper?.questions) ? paper.questions : [];
-  if (qs.length !== MCQ_RULE.count) errors.push(`The paper has ${qs.length} questions. An MCQ paper must have exactly ${MCQ_RULE.count}.`);
-  else good.push(`${MCQ_RULE.count} questions.`);
-  const seen = new Set();
-  let okQ = 0;
-  qs.forEach((q, i) => {
-    const n = Number.isInteger(q?.number) ? q.number : i + 1;
-    const bad = [];
-    if (n !== i + 1) bad.push(`its number is ${n}, expected ${i + 1}`);
-    if (seen.has(n)) bad.push('the number is repeated');
-    seen.add(n);
-    if (!text(q?.text) && !q?.image) bad.push('question text is missing');
-    const opts = Array.isArray(q?.options) ? q.options.map(text) : [];
-    if (opts.length !== MCQ_RULE.options) bad.push(`it has ${opts.length} options, it needs ${MCQ_RULE.options}`);
-    else if (opts.some((o) => !o)) bad.push('an option is empty');
-    const ans = Number(q?.answer);
-    if (!Number.isInteger(ans) || ans < 1 || ans > MCQ_RULE.options) bad.push(`the answer must be 1 to ${MCQ_RULE.options}`);
-    if (!text(q?.lesson)) bad.push('the lesson is missing');
-    if (bad.length) errors.push(`Q${n}: ${bad.join('; ')}.`);
-    else {
-      okQ += 1;
-      if (new Set(opts.map((o) => o.toLowerCase())).size !== opts.length) warnings.push(`Q${n}: two options have the same text.`);
-    }
-  });
-  if (qs.length && okQ === qs.length) good.push('Every question has text, 5 options, an answer (1-5) and a lesson.');
-  return { errors, warnings, good };
+// Helper page: paste one phase of a research topic. Checked first, any Fix locks Add. The token is typed here, never stored.
+const $ = (id) => document.getElementById(id);
+const out = $('out');
+const say = (t, bad = false) => { out.textContent = t; out.className = bad ? 'error' : 'muted'; };
+const headers = () => ({ 'Content-Type': 'application/json', 'x-admin-token': $('token').value });
+async function call(method, url, body) {
+  try {
+    const res = await fetch(url, { method, headers: headers(), body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  } catch { say('Could not reach the server.', true); return null; }
 }
-
-export function inspectStructured(paper) {
-  const errors = []; const warnings = []; const good = [];
-  const rule = ruleFor(paper?.subject);
-  const qs = Array.isArray(paper?.questions) ? paper.questions : [];
-  if (!rule) warnings.push(`No marks rules are set for "${paper?.subject}". Only the basic checks ran.`);
-  if (!qs.length) { errors.push('The paper has no questions.'); return { errors, warnings, good }; }
-  const nums = qs.map((q) => q?.number);
-  const sorted = [...nums].sort((a, b) => a - b);
-  if (sorted.some((n, i) => !Number.isInteger(n) || n !== i + 1)) errors.push(`Question numbers must be 1, 2, 3 ... without gaps or repeats. Found: ${nums.join(', ')}.`);
-  else good.push(`Questions numbered 1 to ${qs.length}.`);
-
-  const secOf = (q) => (['A', 'B', 'C'].includes(q?.section) ? q.section : 'A');
-  const A = qs.filter((q) => secOf(q) === 'A');
-  if (rule) {
-    if (A.length !== rule.A.count) errors.push(`Section A has ${A.length} questions. ${rule.name} needs exactly ${rule.A.count}.`);
-    else good.push(`Section A: ${rule.A.count} questions.`);
-    A.forEach((q) => { if (q.number > rule.A.count) errors.push(`Q${q.number} is in Section A but Section A is Q1 to Q${rule.A.count}.`); });
-    const allowed = ['A', ...Object.keys(rule.essays)];
-    for (const [sec, def] of Object.entries(rule.essays)) {
-      const inSec = qs.filter((q) => secOf(q) === sec);
-      if (!inSec.length) warnings.push(`Section ${sec} has no questions. ${rule.name} normally has Q${def.numbers[0]} to Q${def.numbers[def.numbers.length - 1]} there.`);
-      else if (inSec.length !== def.numbers.length) warnings.push(`Section ${sec} has ${inSec.length} essays, ${def.numbers.length} is normal.`);
-      inSec.forEach((q) => { if (!def.numbers.includes(q.number)) warnings.push(`Q${q.number} is in Section ${sec}; ${rule.name} Section ${sec} is usually Q${def.numbers[0]} to Q${def.numbers[def.numbers.length - 1]}.`); });
+const NAMES = ['Artificial Intelligence & Future Technologies', 'Space Science & Cosmology', 'Neuroscience, Psychology & Intelligence', 'Environmental Science & Climate Change', 'Genetics & Biotechnology', 'History, Archaeology & Civilizations', 'Economics, Finance & Entrepreneurship', 'Cybersecurity & Digital Society', 'Advanced Science & Innovation', 'Philosophy, Ethics & Future of Humanity'];
+let topics = [];
+function fillTopics(list) {
+  const sel = $('topic'); const keep = sel.value; sel.replaceChildren();
+  for (const t of list) { const o = document.createElement('option'); o.value = t.n; o.textContent = `${t.n}. ${t.en}${topics.length ? ` (${t.count}/52)` : ''}`; sel.append(o); }
+  if (keep) sel.value = keep;
+}
+function showReports(reports) {
+  const pv = $('pv'); pv.replaceChildren();
+  for (const r of reports || []) {
+    const head = document.createElement('li'); head.className = 'rep head'; head.textContent = `Week ${r.n} · ${r.title || '(no name)'}${r.replaces ? ' · Replace' : ' · New'}`; pv.append(head);
+    for (const [tag, cls, list] of [['Fix', 'bad', r.errors], ['Check', 'warn', r.warnings], ['OK', 'good', r.good]]) {
+      for (const m of list || []) { const li = document.createElement('li'); li.className = `rep ${cls}`; const b = document.createElement('b'); b.textContent = tag; li.append(b, ` ${m}`); pv.append(li); }
     }
-    qs.forEach((q) => { if (!allowed.includes(secOf(q))) errors.push(`Q${q.number}: Section ${secOf(q)} does not exist for ${rule.name}.`); });
-    const essayCount = qs.length - A.length;
-    if (essayCount && Object.keys(rule.essays).every((s) => qs.some((q) => secOf(q) === s))) good.push(`Essays: ${essayCount}.`);
   }
-
-  for (const q of qs) {
-    const sec = secOf(q); const n = q?.number;
-    const bad = [];
-    if (!text(q?.lesson)) bad.push('the lesson is missing');
-    const want = rule ? (sec === 'A' ? rule.A.outOf : rule.essays[sec]?.outOf) : undefined;
-    const outOf = q?.outOf === undefined ? undefined : Number(q.outOf);
-    if (want !== undefined) {
-      if (outOf === undefined) bad.push(`outOf is missing, ${rule.name} Section ${sec} is out of ${want}`);
-      else if (outOf !== want) bad.push(`outOf is ${outOf}, ${rule.name} Section ${sec} is out of ${want}`);
-    }
-    const parts = Array.isArray(q?.parts) ? q.parts : [];
-    if (!parts.length) bad.push('it has no parts');
-    const labels = parts.map((p) => text(p?.label));
-    if (labels.some((l) => !l)) bad.push('a part has no label');
-    if (new Set(labels).size !== labels.length) bad.push('two parts have the same label');
-    parts.forEach((p) => {
-      const pts = Array.isArray(p?.points) ? p.points : [];
-      if (pts.length && pts.some((x) => !(typeof x === 'object' ? text(x?.text) : text(x)))) bad.push(`part ${text(p?.label) || '?'} has an empty marking point`);
-      if (pts.length && !(marksOf(p) > 0)) bad.push(`part ${text(p?.label) || '?'} has no marks`);
+}
+function drawBoard() {
+  const root = $('board'); root.replaceChildren();
+  for (const t of topics) {
+    const box = document.createElement('div'); box.className = 'cov';
+    const h = document.createElement('h3'); h.textContent = `${t.n}. ${t.en} — ${t.count}/52${t.published ? ' · PUBLISHED' : ''}`; box.append(h);
+    const grid = document.createElement('div'); grid.className = 'covgrid';
+    t.board.forEach((on, i) => {
+      const c = document.createElement('span'); c.className = on ? 'on' : ''; c.textContent = String(i + 1); c.title = on ? (t.weeks.find((w) => w.n === i + 1)?.title || '') : 'Missing';
+      if (on) c.addEventListener('click', async () => { if (!confirm(`Delete week ${i + 1} of this topic? The topic will be unpublished.`)) return; await call('DELETE', `/api/admin/research/${t.n}-${i + 1}`); refresh(); });
+      grid.append(c);
     });
-    // the letters of the parts go in order: (A), (B), (C) ... with none skipped
-    const letters = [];
-    labels.forEach((l) => { const m = /\(?([A-Za-z])\)?/.exec(l); if (m) { const L = m[1].toUpperCase(); if (letters[letters.length - 1] !== L) letters.push(L); } });
-    const jumped = letters.some((L, i) => i > 0 && L.charCodeAt(0) !== letters[i - 1].charCodeAt(0) + 1);
-    if (jumped) warnings.push(`Q${n}: the part letters are not in order (${letters.join(', ')}).`);
-    const total = parts.reduce((s, p) => s + marksOf(p), 0);
-    const target = outOf ?? want;
-    if (target !== undefined && parts.length) {
-      const diff = Math.abs(total - target);
-      if (diff > 3) bad.push(`the marks of the parts add up to ${total}, but the question is out of ${target}`);
-      else if (diff > 0) warnings.push(`Q${n}: the marks of the parts add up to ${total}, the question is out of ${target}.`);
-    }
-    if (bad.length) errors.push(`Q${n} (Section ${sec}): ${bad.join('; ')}.`);
+    box.append(grid);
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = t.complete ? 'All 52 weeks are there.' : `Missing: ${t.missing.join(', ')}`; box.append(p);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t.published ? 'Unpublish' : 'Publish'; b.disabled = !t.published && !t.complete;
+    b.addEventListener('click', async () => { const r = await call('POST', '/api/admin/research/publish', { topic: t.n, published: !t.published }); if (r && r.status !== 200) say('Cannot publish yet: all 52 weeks are needed.', true); refresh(); });
+    box.append(b); root.append(box);
   }
-  if (!errors.length) good.push('Every question has parts, marking points and marks that add up.');
-  return { errors, warnings, good };
 }
-
-export function inspectPaper(paper) {
-  return paper?.type === 'structured' ? inspectStructured(paper) : inspectMcq(paper);
+async function refresh() {
+  const r = await call('GET', '/api/admin/research');
+  if (!r) return;
+  if (r.status === 401) return say('Wrong token.', true);
+  topics = r.data.topics || []; fillTopics(topics); drawBoard(); loadRequests();
 }
+async function loadRequests() {
+  const r = await call('GET', '/api/admin/research/requests');
+  const ul = $('reqs'); ul.replaceChildren();
+  if (!r || r.status !== 200) return;
+  for (const q of r.data.requests || []) {
+    const li = document.createElement('li');
+    const label = document.createElement('span'); label.textContent = `${q.name || q.uid} · topic ${q.topic} · ${q.days} days done · "${q.reason}"`;
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Approve';
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = 'Reject';
+    for (const [b, approve] of [[ok, true], [no, false]]) b.addEventListener('click', async () => { await call('POST', '/api/admin/research/decide', { uid: q.uid, approve }); loadRequests(); });
+    li.append(label, ok, no); ul.append(li);
+  }
+  if (!(r.data.requests || []).length) { const li = document.createElement('li'); li.textContent = 'No requests waiting.'; ul.append(li); }
+}
+let checkedKey = '';
+const keyNow = () => `${$('topic').value}|${$('text').value}`;
+$('text').addEventListener('input', () => { $('add').disabled = true; });
+$('topic').addEventListener('change', () => { $('add').disabled = true; });
+$('preview').addEventListener('click', async () => {
+  if (!$('text').value.trim()) return say('Paste the weeks first.', true);
+  say('Reading...');
+  const r = await call('POST', '/api/admin/research', { topic: $('topic').value, text: $('text').value, dryRun: true });
+  if (!r) return;
+  if (r.status === 401) return say('Wrong token.', true);
+  showReports(r.data.reports);
+  const errs = (r.data.errors || []).join(' ');
+  $('add').disabled = !r.data.ok; checkedKey = r.data.ok ? keyNow() : '';
+  say(r.data.ok ? `${r.data.reports.length} week(s) look good. Press Add weeks.` : errs || 'Nothing found.', !r.data.ok);
+});
+$('add').addEventListener('click', async () => {
+  if (checkedKey !== keyNow()) { $('add').disabled = true; return say('Press Check first.', true); }
+  say('Saving...');
+  const r = await call('POST', '/api/admin/research', { topic: $('topic').value, text: $('text').value });
+  if (!r) return;
+  if (r.status === 401) return say('Wrong token.', true);
+  showReports(r.data.reports);
+  if (!(r.data.added || []).length) return say((r.data.errors || []).join(' ') || 'Nothing was added.', true);
+  say(`Saved week ${r.data.added.join(', ')}.`);
+  $('text').value = ''; $('add').disabled = true; refresh();
+});
+$('refresh').addEventListener('click', refresh);
+fillTopics(NAMES.map((en, i) => ({ n: i + 1, en, count: 0 }))); // the list shows at once; the counts arrive after Refresh
