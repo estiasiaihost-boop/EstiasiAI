@@ -7,3 +7,8 @@
 .rep.bad b { color: var(--bad); }
 .rep.warn b { color: var(--warn); }
 .rep.good b { color: var(--good); }
+.cov { margin: 14px 0; }
+.cov h3 { margin: 0 0 6px; font-size: 1rem; }
+.covgrid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; max-width: 520px; }
+.covgrid span { text-align: center; font-size: .7rem; padding: 3px 0; border-radius: 4px; background: #e6e6ea; color: #777; }
+.covgrid span.on { background: #1f9d55; color: #fff; cursor: pointer; }
