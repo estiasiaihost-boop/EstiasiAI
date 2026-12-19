@@ -29,18 +29,16 @@ function drawBoard() {
   const root = $('board'); root.replaceChildren();
   for (const t of topics) {
     const box = document.createElement('div'); box.className = 'cov';
-    const h = document.createElement('h3'); h.textContent = `${t.n}. ${t.en} — ${t.count}/52${t.published ? ' · PUBLISHED' : ''}`; box.append(h);
+    const h = document.createElement('h3'); h.textContent = `${t.n}. ${t.en} — ${t.count}/52${t.count ? ' · OPEN for students' : ' · locked'}`; box.append(h);
     const grid = document.createElement('div'); grid.className = 'covgrid';
     t.board.forEach((on, i) => {
       const c = document.createElement('span'); c.className = on ? 'on' : ''; c.textContent = String(i + 1); c.title = on ? (t.weeks.find((w) => w.n === i + 1)?.title || '') : 'Missing';
-      if (on) c.addEventListener('click', async () => { if (!confirm(`Delete week ${i + 1} of this topic? The topic will be unpublished.`)) return; await call('DELETE', `/api/admin/research/${t.n}-${i + 1}`); refresh(); });
+      if (on) c.addEventListener('click', async () => { if (!confirm(`Delete week ${i + 1} of this topic?`)) return; await call('DELETE', `/api/admin/research/${t.n}-${i + 1}`); refresh(); });
       grid.append(c);
     });
     box.append(grid);
     const p = document.createElement('p'); p.className = 'muted'; p.textContent = t.complete ? 'All 52 weeks are there.' : `Missing: ${t.missing.join(', ')}`; box.append(p);
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t.published ? 'Unpublish' : 'Publish'; b.disabled = !t.published && !t.complete;
-    b.addEventListener('click', async () => { const r = await call('POST', '/api/admin/research/publish', { topic: t.n, published: !t.published }); if (r && r.status !== 200) say('Cannot publish yet: all 52 weeks are needed.', true); refresh(); });
-    box.append(b); root.append(box);
+    root.append(box);
   }
 }
 async function refresh() {
@@ -91,3 +89,27 @@ $('add').addEventListener('click', async () => {
 });
 $('refresh').addEventListener('click', refresh);
 fillTopics(NAMES.map((en, i) => ({ n: i + 1, en, count: 0 }))); // the list shows at once; the counts arrive after Refresh
+
+// Topic viewer: all saved weeks of the chosen topic, read-only.
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+function showWeek(w) {
+  const b = $('vbody'); b.replaceChildren();
+  b.append(el('h3', `Week ${w.n} \u2013 ${w.title}`), el('p', w.goal), el('p', `Main question: ${w.question}`));
+  for (const d of w.days) {
+    const box = el('div', undefined, 'res-day'); box.append(el('h4', `Day ${d.n} \u2013 ${d.title}`));
+    for (const p of d.parts) { box.append(el('b', `${p.minutes} min${p.label ? ` \u2013 ${p.label}` : ''}`)); const ul = el('ul'); for (const i of p.items) ul.append(el('li', i)); box.append(ul); }
+    if (d.output.length) box.append(el('p', `Output: ${d.output.join(' ')}`));
+    b.append(box);
+  }
+  const hi = el('div', undefined, 'res-day'); hi.append(el('h4', 'Final hand-in')); const ul = el('ul'); for (const i of w.handIn) ul.append(el('li', i)); hi.append(ul, el('p', `Skill: ${w.skill}`)); b.append(hi);
+}
+$('view').addEventListener('click', async () => {
+  const r = await call('GET', `/api/admin/research/topic/${$('topic').value}`);
+  if (!r) return;
+  if (r.status === 401) return say('Wrong token.', true);
+  const weeks = r.data.weeks || [];
+  const bar = $('vweeks'); bar.replaceChildren(); $('vbody').replaceChildren();
+  if (!weeks.length) return say('This topic has no weeks yet.');
+  for (const w of weeks) { const b = el('button', `Week ${w.n}`); b.type = 'button'; b.className = 'mini'; b.addEventListener('click', () => showWeek(w)); bar.append(b); }
+  showWeek(weeks[0]);
+});
