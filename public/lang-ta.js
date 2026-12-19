@@ -705,4 +705,12 @@ export const DICT = {
 "How many hours can you study each day?": "ஒரு நாளைக்கு எத்தனை மணி நேரம் படிக்க முடியும்?",
 "No missing tasks in the last 13 days.": "கடந்த 13 நாட்களில் தவறிய பணிகள் இல்லை.",
 "Nothing here yet. Add the lessons, past papers or tutes you missed.": "இன்னும் எதுவும் இல்லை. தவறிய பாடங்கள், பழைய வினாத்தாள்கள் அல்லது டியூட்களைச் சேர்க்கவும்.",
+"Research": "ஆராய்ச்சி",
+"Coming soon": "விரைவில்",
+"Change my research": "என் ஆராய்ச்சியை மாற்று",
+"Send request": "கோரிக்கை அனுப்பு",
+"Done for today": "இன்று முடிந்தது",
+"Undo done": "முடிந்ததை நீக்கு",
+"Final hand-in": "இறுதி சமர்ப்பிப்பு",
+"30 minutes": "30 நிமிடங்கள்",
 };
