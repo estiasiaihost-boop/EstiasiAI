@@ -9,10 +9,11 @@ async function call(method, url, body) {
     return { status: res.status, data: await res.json().catch(() => ({})) };
   } catch { say('Could not reach the server.', true); return null; }
 }
+const NAMES = ['Artificial Intelligence & Future Technologies', 'Space Science & Cosmology', 'Neuroscience, Psychology & Intelligence', 'Environmental Science & Climate Change', 'Genetics & Biotechnology', 'History, Archaeology & Civilizations', 'Economics, Finance & Entrepreneurship', 'Cybersecurity & Digital Society', 'Advanced Science & Innovation', 'Philosophy, Ethics & Future of Humanity'];
 let topics = [];
 function fillTopics(list) {
   const sel = $('topic'); const keep = sel.value; sel.replaceChildren();
-  for (const t of list) { const o = document.createElement('option'); o.value = t.n; o.textContent = `${t.n}. ${t.en} (${t.count}/52)`; sel.append(o); }
+  for (const t of list) { const o = document.createElement('option'); o.value = t.n; o.textContent = `${t.n}. ${t.en}${topics.length ? ` (${t.count}/52)` : ''}`; sel.append(o); }
   if (keep) sel.value = keep;
 }
 function showReports(reports) {
@@ -75,3 +76,4 @@ $('add').addEventListener('click', async () => {
   $('text').value = ''; $('add').disabled = true; refresh();
 });
 $('refresh').addEventListener('click', refresh);
+fillTopics(NAMES.map((en, i) => ({ n: i + 1, en, count: 0 }))); // the list shows at once; the counts arrive after Refresh
