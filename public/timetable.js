@@ -161,7 +161,7 @@ export function renderTimetable(root, opts) {
   const tabs = h('div', { class: 'tt-days' });
   const show = () => {
     leave();
-    tabs.replaceChildren(...[['week', 'My week'], ['today', 'Today']].map(([key, label]) => h('button', { type: 'button', class: `mini${tab === key ? ' on' : ''}`, 'aria-pressed': String(tab === key), onclick: () => { tab = key; show(); } }, label)));
+    tabs.replaceChildren(...[['week', 'My week'], ['today', 'Today']].map(([key, label]) => h('button', { type: 'button', class: `big${tab === key ? ' on' : ''}`, 'aria-pressed': String(tab === key), onclick: () => { tab = key; show(); } }, label)));
     leave = (tab === 'week' ? renderWeek : renderToday)(panel, opts) || (() => {});
   };
   root.replaceChildren(h('div', { class: 'dash' }, h('section', { class: 'card wide' }, h('h1', {}, 'Timetable'), tabs), panel));
