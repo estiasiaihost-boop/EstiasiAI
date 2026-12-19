@@ -9,7 +9,7 @@ const sel = (opts, value) => { const s = h('select', {}, opts.map(([v, t]) => h(
 
 const KIND = { book: 'Book', tute: 'Tute', paperbook: 'Past paper book', extra: 'Extra' };
 
-export function booksCard({ session, hasPlan, onChanged }) {
+export function booksCard({ session, hasPlan, onChanged, part = 'doing', onAdded = () => {}, goAdd = () => {} }) {
   const box = h('section', { class: 'card wide bk' });
   const msg = h('p', { class: 'muted', role: 'status' });
   const list = h('div', { class: 'bk-groups' });
@@ -47,7 +47,7 @@ export function booksCard({ session, hasPlan, onChanged }) {
     if (status !== 200) return;
     subjects = data.subjects || [];
     fillSubjects();
-    if (!data.books.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No books yet.')); return; }
+    if (!data.books.length) { list.replaceChildren(h('p', { class: 'muted' }, 'Nothing here yet.'), h('button', { type: 'button', class: 'big primary', onclick: goAdd }, 'Add a book or paper')); return; }
     // Subject > Unit > items, like a notebook list.
     const bySubject = new Map();
     for (const b of data.books) { const k = b.subject || 'Other'; if (!bySubject.has(k)) bySubject.set(k, new Map()); const u = bySubject.get(k); const uk = b.unitName || ''; if (!u.has(uk)) u.set(uk, []); u.get(uk).push(b); }
@@ -77,6 +77,17 @@ export function booksCard({ session, hasPlan, onChanged }) {
   const months = sel([1, 2, 3, 4, 6, 9, 12].map((m) => [m, m === 12 ? '1 year' : `${m} month${m > 1 ? 's' : ''}`]), 1);
   const per = sel([1, 2, 3, 4, 5, 6, 7].map((n) => [n, `${n} a week`]), 3);
   const mins = sel([30, 45, 60, 90, 120].map((m) => [m, `${m} minutes`]), 45);
+  const plan = h('p', { class: 'bk-plan', role: 'status' });
+  // a plain sentence that shows what the choices mean, before anything is saved
+  const showPlan = () => {
+    const left = Number(total.value) - Number(doneNow.value || 0);
+    if (!(left > 0)) { plan.textContent = ''; return; }
+    const weeks = Math.max(1, Math.round(Number(months.value) * 4.3));
+    const perWeek = Math.ceil(left / weeks); const n = Number(per.value); const m = Number(mins.value);
+    const t = n * m;
+    plan.textContent = `Plan: about ${perWeek} ${unit.value} a week. You sit ${n} time${n > 1 ? 's' : ''} a week for ${m} minutes (${t >= 60 ? `${Math.floor(t / 60)} h ${t % 60 ? `${t % 60} min ` : ''}` : `${t} min `}a week).`;
+  };
+  for (const el of [total, unit, doneNow, months, per, mins]) el.addEventListener('input', showPlan);
   const add = h('button', { type: 'button', class: 'primary' }, 'Add');
   const opt = h('button', { type: 'button' }, 'Optimise my timetable');
 
@@ -88,8 +99,7 @@ export function booksCard({ session, hasPlan, onChanged }) {
     const { status, data } = await session.call('POST', '/api/books', { subject: subject.value === 'Other' ? subjectOther.value : subject.value, unitName: unitName.value, kind: kind.value, title: title.value, total: Number(total.value), unit: unit.value, done: Number(doneNow.value || 0), months: Number(months.value), sessionsPerWeek: Number(per.value), minutes: Number(mins.value), today: today() });
     if (status !== 200) return say(firstError(data), true);
     title.value = ''; doneNow.value = 0;
-    say(data.unplaced?.length ? `Added. There was no room in some weeks for: ${data.unplaced.join(', ')}.` : 'Added. The study sessions are in your timetable.');
-    onChanged();
+    onAdded(data.unplaced?.length ? `Added. There was no room in some weeks for: ${data.unplaced.join(', ')}.` : 'Added. The study sessions are in your timetable.');
   }));
   opt.addEventListener('click', () => run(opt, async () => {
     const { status, data } = await session.call('POST', '/api/books/optimise', { today: today() });
@@ -102,21 +112,31 @@ export function booksCard({ session, hasPlan, onChanged }) {
     box.append(h('h2', {}, 'Books'), h('p', { class: 'muted' }, 'Make your timetable first. Then you can add a book and we plan it for you.'));
     return box;
   }
-  box.append(h('h2', {}, 'Books, tutes and papers books'),
-    h('p', { class: 'muted' }, 'Write what you want to finish, by subject and unit, like your notebook list. Say how much you already finished. We plan only the rest over the weeks and put the study sessions in your free time. Your normal timetable does not change.'),
-    list,
-    h('div', { class: 'bk-form' },
-      h('label', {}, h('span', {}, 'Subject'), subject, subjectOther),
-      h('label', {}, h('span', {}, 'Unit (optional)'), unitName),
-      h('label', {}, h('span', {}, 'Type'), kind),
-      h('label', {}, h('span', {}, 'Name'), title),
-      h('label', {}, h('span', {}, 'Size'), h('span', { class: 'bk-two' }, total, unit)),
-      h('label', {}, h('span', {}, 'Already finished'), doneNow),
-      h('label', {}, h('span', {}, 'Finish in'), months),
-      h('label', {}, h('span', {}, 'Sessions'), per),
-      h('label', {}, h('span', {}, 'Each session'), mins)),
-    h('div', { class: 'actions' }, add, opt), msg);
-  fillSubjects();
+  if (part === 'add') {
+    box.append(h('h2', {}, 'Add a book, tute or papers book'),
+      h('p', { class: 'muted' }, 'Choose the subject and unit, write the name and size, and say how much you already finished. We plan only the rest over the weeks and put the study sessions in your free time. Your normal timetable does not change.'),
+      h('div', { class: 'bk-form' },
+        h('label', {}, h('span', {}, 'Subject'), subject, subjectOther),
+        h('label', {}, h('span', {}, 'Unit (optional)'), unitName),
+        h('label', {}, h('span', {}, 'Type'), kind),
+        h('label', {}, h('span', {}, 'Name'), title),
+        h('label', {}, h('span', {}, 'Size'), h('span', { class: 'bk-two' }, total, unit)),
+        h('label', {}, h('span', {}, 'Already finished'), doneNow),
+        h('label', {}, h('span', {}, 'Finish in'), months)),
+      h('details', { class: 'bk-more' }, h('summary', {}, 'More options (you can skip this)'),
+        h('p', { class: 'muted' }, 'A session is one sitting with this book. Sessions: how many times a week you sit with it. Each session: how long you sit each time. If you do not know, leave it: 3 times a week, 45 minutes each.'),
+        h('div', { class: 'bk-form' },
+          h('label', {}, h('span', {}, 'Sessions'), per),
+          h('label', {}, h('span', {}, 'Each session'), mins))),
+      plan,
+      h('div', { class: 'actions' }, add), msg);
+  } else {
+    box.append(h('h2', {}, 'What I am doing'),
+      h('p', { class: 'muted' }, 'Your books and tutes by subject and unit. Blue is what you finished. Green is where the plan says you should be by now. After you read more, change the number and press Save: the rest is planned again from today.'),
+      list,
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'big', onclick: goAdd }, 'Add a book or paper'), opt), msg);
+  }
+  fillSubjects(); showPlan();
   draw();
   return box;
 }
