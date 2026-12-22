@@ -1,9 +1,10 @@
 // AI providers. "openai" talks to the OpenAI Chat Completions API with strict JSON-schema output.
 // "mock" is a keyword-based stand-in so the whole quiz can be tried without an API key.
 import { CLARITY, DOMAINS, EFFORT_TYPES, GOAL_TYPES, RISK, TASK_CATEGORIES } from './constants.js';
-import { CATEGORIZE_SYSTEM, CLASSIFY_SYSTEM, FOLLOWUPS_SYSTEM, WISHES_SYSTEM, WEEK_SYSTEM, categorizeUser, classifyUser, followupsUser, weekUser, wishesUser } from './prompts.js';
+import { CATEGORIZE_SYSTEM, CLASSIFY_SYSTEM, FOLLOWUPS_SYSTEM, WISHES_SYSTEM, WEEK_SYSTEM, STUDY_SYSTEM, studyUser, categorizeUser, classifyUser, followupsUser, weekUser, wishesUser } from './prompts.js';
 import { cleanWishItems, fallbackWishes } from './weekplan.js';
 import { keywordCategory, overlapsGoal } from './tasks.js';
+import { fallbackStudy } from './study.js';
 import { fallbackPoints } from './runrules.js';
 import { AiError, sanitizeClassification, sanitizeFollowups } from './sanitize.js';
 
@@ -86,6 +87,8 @@ const WISHES_SCHEMA = {
 };
 const WEEK_SCHEMA = { type: 'object', additionalProperties: false, required: ['points'], properties: { points: { type: 'array', items: { type: 'string' } } } };
 const sanitizeWeek = (raw) => ({ points: (Array.isArray(raw?.points) ? raw.points : []).filter((x) => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 7) });
+const STUDY_SCHEMA = { type: 'object', additionalProperties: false, required: ['title', 'summary', 'gaps'], properties: { title: { type: 'string' }, summary: { type: 'array', items: { type: 'string' } }, gaps: { type: 'array', items: { type: 'string' } } } };
+const sanitizeStudy = (raw) => raw;
 const sanitizeWishes = (raw) => ({ items: cleanWishItems(raw?.items) });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -164,6 +167,7 @@ export function createOpenAI({
     followups: (input) => call(FOLLOWUPS_SYSTEM, followupsUser(input), 'goal_followups', FOLLOWUPS_SCHEMA, sanitizeFollowups),
     categorize: (input) => call(CATEGORIZE_SYSTEM, categorizeUser(input), 'task_category', CATEGORIZE_SCHEMA, sanitizeCategory),
     summarizeWeek: async (input) => (await call(WEEK_SYSTEM, weekUser(input), 'week_summary', WEEK_SCHEMA, sanitizeWeek)).points,
+    summarizeStudy: (input) => call(STUDY_SYSTEM, studyUser(input), 'study_summary', STUDY_SCHEMA, sanitizeStudy),
     extractWishes: async (input) => (await call(WISHES_SYSTEM, wishesUser(input), 'week_wishes', WISHES_SCHEMA, sanitizeWishes)).items,
   };
 }
@@ -186,6 +190,9 @@ export function createMock() {
     },
     async summarizeWeek({ facts }) {
       return fallbackPoints(facts);
+    },
+    async summarizeStudy({ transcript, hint }) {
+      return fallbackStudy({ transcript, hint });
     },
     async extractWishes({ text }) {
       return fallbackWishes(text);
