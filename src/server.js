@@ -32,6 +32,7 @@ import { addReadDay, learningStreak } from './streak.js';
 import { weeklyReport } from './weekly.js';
 import { inspectPaper } from './paperrules.js';
 import { MODES, clock, endState, fallbackPoints, isClock, startState, toMin, weekFacts } from './runrules.js';
+import { MAX_SESSIONS, cleanStudyResult, fallbackStudy, numbered, validateStudy } from './study.js';
 import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
@@ -49,7 +50,7 @@ const MIME = {
 };
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://lh3.googleusercontent.com " + cspImageHosts() + "; " +
+    "default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; media-src 'self' blob:; img-src 'self' data: https://lh3.googleusercontent.com " + cspImageHosts() + "; " +
     "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; " +
     "frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self' https://www.payhere.lk https://sandbox.payhere.lk; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
@@ -876,6 +877,36 @@ export function createApp({
       await needDb().saveUser(user.uid, { ownPapers: own });
       return send(res, 200, { ok: true, own });
     }],
+    ['GET', '/api/study', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      return send(res, 200, { ok: true, subjects: STREAMS[doc?.stream] || [], sessions: numbered(doc?.study || []).map(({ transcript, ...rest }) => rest) });
+    }],
+    ['POST', '/api/study', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const have = doc?.study || [];
+      const v = validateStudy(body, STREAMS[doc?.stream] || []);
+      if (have.length >= MAX_SESSIONS) v.errors.push({ field: 'transcript', message: 'You have saved the most lessons allowed. Remove an old one first.' });
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const x = v.value;
+      const fb = fallbackStudy(x);
+      let result = fb; let aiUsed = false;
+      if (ai?.summarizeStudy && allow(req.socket.remoteAddress)) {
+        try { result = cleanStudyResult(await ai.summarizeStudy({ subject: x.subject, hint: x.hint, language: x.lang, transcript: x.transcript }), fb); aiUsed = result !== fb; } catch (e) { log(`study summary fell back: ${e?.code || e?.name}`); }
+      }
+      const item = { id: crypto.randomBytes(5).toString('hex'), date: x.date, at: now().toISOString(), subject: x.subject, lang: x.lang, studyMin: x.studyMin, explainSec: x.explainSec, ...result, transcript: x.transcript };
+      await needDb().saveUser(user.uid, { study: [...have, item] });
+      const { transcript, ...shown } = numbered([...have, item]).find((s) => s.id === item.id);
+      return send(res, 201, { ok: true, session: shown, aiUsed });
+    }],
+    ['DELETE', /^\/api\/study\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const study = (doc?.study || []).filter((x) => x.id !== id);
+      await needDb().saveUser(user.uid, { study });
+      return send(res, 200, { ok: true, removed: (doc?.study || []).length - study.length });
+    }],
     ['DELETE', /^\/api\/books\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
       const user = await currentUser(req);
       const doc = await needDb().getUser(user.uid);
@@ -1351,6 +1382,31 @@ export function createApp({
       return send(res, 201, { ok: true, paper: await needDb().upsertPaper(v.value.paper, v.value.questions) });
     }],
 
+    // "I want this paper": a student asks for a year the app does not have yet. The admin sees which ones are asked most.
+    ['POST', '/api/paper-requests', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const database = needDb();
+      const subjects = [...new Set(Object.values(STREAMS).flat())];
+      const year = Number(body?.year);
+      const kind = body?.kind === 'structured' ? 'structured' : body?.kind === 'mcq' ? 'mcq' : '';
+      if (!subjects.includes(body?.subject) || !kind || !MEDIUMS.includes(body?.medium) || !Number.isInteger(year) || year < 2000 || year > 2100) return send(res, 400, { ok: false, error: 'bad_request' });
+      const have = await database.listPapers({ subject: body.subject, medium: body.medium, type: kind });
+      if (have.some((p) => p.year === year)) return send(res, 400, { ok: false, error: 'already_there' });
+      const all = await database.listPaperRequests();
+      if (all.filter((r) => r.uids.includes(user.uid)).length >= 60 && !all.some((r) => r.key === `${body.subject}|${year}|${kind}|${body.medium}` && r.uids.includes(user.uid))) return send(res, 400, { ok: false, error: 'too_many' });
+      await database.addPaperRequest(`${body.subject}|${year}|${kind}|${body.medium}`, { subject: body.subject, year, kind, medium: body.medium }, user.uid);
+      return send(res, 200, { ok: true });
+    }],
+    ['GET', '/api/paper-requests', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      return send(res, 200, { ok: true, mine: (await needDb().listPaperRequests()).filter((r) => r.uids.includes(user.uid)).map((r) => r.key) });
+    }],
+    ['GET', '/api/admin/paper-requests', false, async ({ req, res }) => {
+      needAdmin(req);
+      const rows = (await needDb().listPaperRequests()).map((r) => ({ subject: r.subject, year: r.year, kind: r.kind, medium: r.medium, count: r.uids.length }));
+      rows.sort((a, b) => b.count - a.count || b.year - a.year);
+      return send(res, 200, { ok: true, requests: rows.slice(0, 200) });
+    }],
     // Original paper and marking scheme PDFs. The admin attaches them to an uploaded paper; students open them in a new tab.
     ['POST', /^\/api\/admin\/papers\/([^/]+)\/pdf$/, 'pdf', async ({ req, res, body, id }) => {
       needAdmin(req);
@@ -1451,29 +1507,4 @@ export function createApp({
 }
 
 // ---- run directly: node src/server.js
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const env = process.env;
-  // A stray failed promise must not take the whole site down (Render would show 502 while it restarts). It is logged instead.
-  process.on('unhandledRejection', (e) => console.error(`unhandled rejection: ${e?.stack || e}`));
-  const ai = createAI(env, (m) => console.error(m));
-  let db = null;
-  if (env.MONGODB_URI) db = await (await import('./db/mongo.js')).createMongoDb({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB || undefined });
-  else if (env.DB === 'memory') db = (await import('./db/memory.js')).createMemoryDb();
-
-  const authMod = await import('./auth.js');
-  let auth = null;
-  let webConfig = null;
-  if (env.DEV_AUTH === '1' && env.NODE_ENV !== 'production') auth = authMod.createDevVerifier();
-  else if (env.FIREBASE_PROJECT_ID) {
-    auth = authMod.createFirebaseVerifier({ projectId: env.FIREBASE_PROJECT_ID });
-    webConfig = { apiKey: env.FIREBASE_API_KEY, authDomain: env.FIREBASE_AUTH_DOMAIN, projectId: env.FIREBASE_PROJECT_ID, appId: env.FIREBASE_APP_ID };
-  }
-  const port = Number(env.PORT) || 3000;
-  const host = env.HOST || '127.0.0.1';
-  const payhere = env.PAYHERE_MERCHANT_ID && env.PAYHERE_SECRET && env.PUBLIC_URL
-    ? { merchantId: env.PAYHERE_MERCHANT_ID, secret: env.PAYHERE_SECRET, publicUrl: env.PUBLIC_URL.replace(/\/$/, ''), sandbox: env.PAYHERE_SANDBOX === '1' } : null;
-  createApp({ ai, db, auth, webConfig, payhere, legalEnv: { OWNER_NAME: env.OWNER_NAME, CONTACT_EMAIL: env.CONTACT_EMAIL, CONTACT_PHONE: env.CONTACT_PHONE, PUBLIC_URL: env.PUBLIC_URL }, adminToken: env.ADMIN_TOKEN || '', supportToken: env.SUPPORT_TOKEN || '' }).listen(port, host, () => {
-    console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
-    console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
-  });
-}
+if (process.argv[1] && path.resolve(process.ar
