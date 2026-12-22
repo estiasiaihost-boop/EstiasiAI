@@ -481,3 +481,25 @@ p.good { color: var(--good, #5ec48a); font-weight: 600; }
 /* My week / Today fill the whole width, 2 equal buttons */
 .tt-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
 .tt-tabs button { width: 100%; white-space: normal; text-align: center; }
+button.big.more { width: 100%; margin: 10px 0 4px; text-align: left; }
+.bk-morebox { border: 1px dashed rgba(128, 128, 140, .5); border-radius: 12px; padding: 10px 12px; margin: 6px 0; }
+.pp-paper.soon { opacity: .9; border-style: dashed; }
+.pp-btn.want { font-size: .85rem; }
+.pp-paper.soon .pp-go { align-items: center; align-content: center; }
+.pp-paper.soon .pp-go button { height: auto; }
+
+/* Study session */
+.study-steps { margin: 4px 0 12px; padding-left: 20px; color: var(--muted, #9aa7b4); }
+.study-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; margin-bottom: 8px; }
+.study-form select, .study-form input { width: 100%; }
+.study-screen { gap: 16px; }
+.study-clock { font-size: clamp(64px, 18vw, 140px); font-variant-numeric: tabular-nums; }
+.study-text { width: min(640px, 92vw); min-height: 120px; background: #0b0f14; color: #e6edf3; border: 1px solid #2a3340; border-radius: 12px; padding: 12px; font: inherit; }
+.study-day { margin-top: 14px; }
+.study-day h3 { margin: 0 0 6px; }
+.study-lesson { border: 1px solid var(--line, #2a3340); border-radius: 12px; padding: 12px; margin: 8px 0; }
+.study-lhead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 6px; }
+.study-lesson audio { width: 100%; margin-top: 8px; }
+.study-sum { margin-top: 8px; }
+.study-sum ul { margin: 4px 0 8px; padding-left: 20px; }
+.study-done { border-left: 3px solid #f5a524; padding-left: 12px; margin-top: 12px; }
