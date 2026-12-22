@@ -75,3 +75,8 @@ ${DATA_RULE}
 Use only the numbers given. Never invent numbers, subjects or days. Write 4 to 6 short points in plain English, one short sentence each: what went well, what to improve (late starts, left pages, missed tasks), and last one small next step. Plain text only, no numbering, no emoji. Return only the JSON object.`;
 
 export const weekUser = ({ facts }) => JSON.stringify({ week: facts });
+
+export const STUDY_SYSTEM = `A student studied a lesson for 25 minutes and then explained it aloud for 5 minutes. You get what they said (speech to text, so it may have small mistakes) and the subject.
+Return: a short lesson title (2 to 6 words, the topic they explained), 3 to 5 summary points that only use what the student said (fix obvious speech mistakes, never add new facts), and up to 3 gaps: important things about this topic that the student did not mention.
+Write the title, summary and gaps in the language given in "language" (si = Sinhala, en = English, ta = Tamil). Keep scientific terms in English if the student did.`;
+export const studyUser = ({ subject, hint, language, transcript }) => JSON.stringify({ subject, hint: hint || '', language, transcript });
