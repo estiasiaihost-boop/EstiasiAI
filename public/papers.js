@@ -63,6 +63,8 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     return h('div', { class: 'pp-feedback' }, rows);
   }
 
+  let requested = new Set(); // papers this student already asked for
+  const REQUEST_FROM = 2015; // years shown as "not added yet" so a student can ask for them
   async function home() {
     stopTimers();
     if (view === 'lessons') return lessonsHome();
@@ -72,6 +74,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       const [p, s, st] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`), call('GET', `/api/structured?subject=${encodeURIComponent(ui.subject)}`).catch(() => ({ papers: [] }))]);
       if (my !== seq) return;
       papers = p.papers; summary = s; structuredPapers = st.papers || []; loadError = '';
+      requested = new Set((await call('GET', '/api/paper-requests').catch(() => ({ mine: [] }))).mine || []);
     } catch (e) { if (my !== seq) return; loadError = e.message; }
     drawHome();
   }
@@ -90,7 +93,9 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     if (mediums.length && !mediums.includes(ui.medium)) ui.medium = mediums.includes('English') ? 'English' : mediums[0];
     const mcqOf = (y) => forSubject.find((p) => p.medium === ui.medium && p.year === y);
     const p2Of = (y) => p2.find((p) => p.medium === ui.medium && p.year === y);
-    const years = [...new Set([...forSubject, ...p2].filter((p) => p.medium === ui.medium).map((p) => p.year))].sort((x, y) => y - x);
+    const have = [...forSubject, ...p2].filter((p) => p.medium === ui.medium).map((p) => p.year);
+    const lastYear = new Date().getFullYear() - 1;
+    const years = [...new Set([...have, ...Array.from({ length: Math.max(0, lastYear - REQUEST_FROM + 1) }, (_, i) => lastYear - i)])].sort((x, y) => y - x);
     const mine = summary?.bySubject?.[ui.subject];
     const byPaper = summary?.byPaper || {};
 
@@ -118,15 +123,29 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       } catch (e) { w?.close(); loadError = e.message; drawHome(); }
     };
     const pdfBtns = (x, tag) => [x?.pdfs?.paper ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'paper') }, `${tag} paper PDF`) : null, x?.pdfs?.scheme ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'scheme') }, `${tag} marking PDF`) : null].filter(Boolean);
+    // A year the app does not have: one tap tells the owner that you want it.
+    const wantBtn = (year, kind, label) => {
+      const key = `${ui.subject}|${year}|${kind}|${ui.medium}`;
+      return requested.has(key) ? h('button', { type: 'button', class: 'pp-btn ghost', disabled: true }, `${label} requested \u2713`)
+        : h('button', { type: 'button', class: 'pp-btn ghost want', onclick: async () => {
+          const r = await session.call('POST', '/api/paper-requests', { subject: ui.subject, year, kind, medium: ui.medium });
+          if (r.status === 200) requested.add(key); else loadError = r.data?.error === 'too_many' ? 'You asked for many papers already. Please wait.' : 'Could not send your request.';
+          drawHome();
+        } }, `I want ${label}`);
+    };
     const cards = years.map((year) => {
       const p = mcqOf(year); const t = p2Of(year);
+      if (!p && !t) {
+        return h('li', { class: 'pp-paper soon' }, h('div', { class: 'pp-year' }, year, h('small', {}, 'Not added yet')),
+          h('div', { class: 'pp-go' }, wantBtn(year, 'mcq', 'MCQ'), wantBtn(year, 'structured', 'Paper II')));
+      }
       const m = p ? byPaper[p.id] : null;
       return h('li', { class: `pp-paper${m?.done === 100 ? ' complete' : ''}` },
         h('div', { class: 'pp-year' }, year, m?.done === 100 ? h('span', { class: 'pp-tick', title: 'All correct' }, '\u2713') : null, h('small', {}, p ? `${p.questionCount} questions` : 'Paper II')),
         h('div', { class: 'pp-rings' }, miniRing(m ? m.mark : 0, 'Mark', m == null), miniRing(m?.done || 0, 'Done', false, true)),
         h('div', { class: 'pp-go' },
-          p ? h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ') : h('button', { type: 'button', class: 'pp-btn', disabled: true }, 'MCQ soon'),
-          t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : h('button', { type: 'button', class: 'pp-btn ghost', disabled: true }, 'Paper II soon'),
+          p ? h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ') : wantBtn(year, 'mcq', 'MCQ'),
+          t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : wantBtn(year, 'structured', 'Paper II'),
           ...pdfBtns(p, 'MCQ'), ...pdfBtns(t, 'Paper II')));
     });
     const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)

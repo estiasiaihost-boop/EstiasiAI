@@ -12,12 +12,8 @@ const TYPE_LABEL = {
   exam: 'Pass an exam', skill_learning: 'Learn a skill', habit: 'Build a habit',
   project: 'Make something', outcome: 'Reach a result', other: 'Other',
 };
-const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
-const DAY_FULL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
-const RATING_LABEL = ['', '1 - Never studied it', '2 - Weak', '3 - Okay', '4 - Good', '5 - Very good'];
 const FIELD_STEP = [
-  [/^profile/, 'profile'], [/^goal/, 'goal'], [/^classification/, 'confirm'], [/^skills/, 'basics'], [/^sleep/, 'sleep'],
-  [/^fixedBlocks/, 'fixed'], [/^(familyRestHours|essentialsHours)/, 'family'], [/^(focusTime|restDay|weeklyHoursWanted|deadline)/, 'prefs'],
+  [/^profile/, 'profile'], [/^goal/, 'goal'], [/^classification/, 'confirm'],
 ];
 
 const app = document.getElementById('app');
@@ -31,8 +27,9 @@ const fresh = () => ({
   goal: '', clarifyRounds: 0, classification: null, decision: null, aiFallback: false,
   questions: [], answers: {}, skills: [], ratings: {},
   life: {
-    sleep: { bed: '22:30', wake: '06:00' }, fixedBlocks: [], familyRestHours: '2', essentialsHours: '3',
-    focusTime: '', restDay: 'sun', weeklyHoursWanted: '', deadline: '',
+    // The short quiz no longer asks these. Sensible defaults keep the saved profile valid.
+    sleep: { bed: '23:00', wake: '06:30' }, fixedBlocks: [], familyRestHours: '2', essentialsHours: '3',
+    focusTime: 'evening', restDay: 'sun', weeklyHoursWanted: '7', deadline: '',
   },
   result: null,
 });
@@ -62,8 +59,7 @@ function order() {
   return [
     'profile', 'goal', ...(state.clarifyRounds ? ['clarify'] : []), 'confirm',
     ...state.questions.map((_, i) => `followup:${i}`),
-    ...(state.skills.length ? ['basics'] : []),
-    'sleep', 'fixed', 'family', 'prefs', 'summary',
+    'summary',
   ];
 }
 function go(step) { state.step = step; render(); window.scrollTo(0, 0); }
@@ -205,8 +201,8 @@ function renderConfirm() {
       btn.textContent = 'Preparing your questions...';
       const { status, data } = await api('/api/followups', { goal: state.goal, profile: aiProfile(), classification: state.classification });
       if (status !== 200 || !data.ok) return ['Could not prepare your questions. Try again.'];
-      state.questions = data.questions;
-      state.skills = data.skills;
+      state.questions = data.questions.slice(0, 3);
+      state.skills = [];
       state.answers = {};
       state.ratings = {};
       state.aiFallback = state.aiFallback || data.aiFallback;
@@ -223,7 +219,7 @@ function renderFollowup(index) {
   const body = h('div', {}, h('label', {}, q.text), input,
     state.aiFallback && index === 0 ? h('p', { class: 'notice' }, 'Our AI helper is busy, so we are asking a few simple questions instead.') : null,
     state.classification.risk === 'sensitive' ? h('p', { class: 'notice' }, 'This is a time plan, not medical, mental-health or financial advice.') : null);
-  return frame(`About your goal (${index + 1} of ${state.questions.length})`, 'You can skip any question.', body, {
+  return frame('A little more about your goal', 'You can skip any question.', body, {
     primary: 'Next',
     onNext: () => {
       state.answers[q.id] = q.type === 'choice' ? picked(body, 'ans') : val(body, 'ans').trim();
@@ -232,150 +228,16 @@ function renderFollowup(index) {
   });
 }
 
-function renderBasics() {
-  const body = h('div', {}, state.skills.map((s) => h('div', {}, ...field(s.name, h('select', { name: s.id },
-    h('option', { value: '' }, 'Choose'), [1, 2, 3, 4, 5].map((n) => h('option', { value: n, selected: String(state.ratings[s.id]) === String(n) }, RATING_LABEL[n]))))))
-  );
-  return frame('Where are you starting from?', 'Be honest. This only helps us start at the right level.', body, {
-    onNext: () => {
-      const missing = [];
-      for (const s of state.skills) {
-        const v = val(body, s.id);
-        if (!v) missing.push(`Rate "${s.name}".`);
-        state.ratings[s.id] = v;
-      }
-      if (missing.length) return missing;
-      next();
-    },
-  });
-}
-
-const sleepHours = (bed, wake) => {
-  const m = (t) => { const [a, b] = t.split(':').map(Number); return a * 60 + b; };
-  if (!bed || !wake) return null;
-  return ((m(wake) - m(bed) + 1440) % 1440) / 60;
-};
-
-function renderSleep() {
-  const s = state.life.sleep;
-  const live = h('p', { class: 'muted' });
-  const body = h('div', {},
-    h('div', { class: 'row' }, h('div', {}, ...field('Usual bedtime', h('input', { type: 'time', name: 'bed', value: s.bed }))),
-      h('div', {}, ...field('Usual wake-up time', h('input', { type: 'time', name: 'wake', value: s.wake })))),
-    live,
-    state.profile.ageGroup === 'under18' ? h('p', { class: 'notice' }, 'We always protect at least 8 hours of sleep for anyone under 18.') : null);
-  const update = () => {
-    const hrs = sleepHours(val(body, 'bed'), val(body, 'wake'));
-    live.textContent = hrs === null ? '' : `That is ${Math.round(hrs * 10) / 10} hours of sleep. We will never plan over it.`;
-  };
-  body.addEventListener('input', update);
-  update();
-  return frame('Your sleep', 'Sleep is protected. It is the first thing we put in your week.', body, {
-    onNext: () => {
-      state.life.sleep = { bed: val(body, 'bed'), wake: val(body, 'wake') };
-      if (!state.life.sleep.bed || !state.life.sleep.wake) return ['Enter both times.'];
-      if (state.life.sleep.bed === state.life.sleep.wake) return ['Bedtime and wake-up time cannot be the same.'];
-      next();
-    },
-  });
-}
-
-function renderFixed() {
-  const rows = state.life.fixedBlocks;
-  const list = h('div', {});
-  const sync = () => {
-    state.life.fixedBlocks = [...list.querySelectorAll('.fixed-row')].map((r) => ({
-      label: r.querySelector('[name="label"]').value.trim(),
-      days: [...r.querySelectorAll('[name="day"]:checked')].map((c) => c.value),
-      start: r.querySelector('[name="start"]').value,
-      end: r.querySelector('[name="end"]').value,
-    }));
-  };
-  const rowEl = (r) => {
-    const el = h('div', { class: 'fixed-row' },
-      ...field('What is it? (work, a class, travel...)', h('input', { type: 'text', name: 'label', value: r.label, maxlength: 40 })),
-      h('div', { class: 'days' }, DAYS.map(([v, t]) => h('label', { class: 'day' }, h('input', { type: 'checkbox', name: 'day', value: v, checked: r.days.includes(v) }), t))),
-      h('div', { class: 'row' }, h('div', {}, ...field('Starts', h('input', { type: 'time', name: 'start', value: r.start }))),
-        h('div', {}, ...field('Ends', h('input', { type: 'time', name: 'end', value: r.end })))),
-      h('div', { class: 'actions' },
-        h('button', { type: 'button', onclick: () => { el.querySelectorAll('[name="day"]').forEach((c) => { c.checked = ['mon', 'tue', 'wed', 'thu', 'fri'].includes(c.value); }); } }, 'Mon to Fri'),
-        h('button', { type: 'button', onclick: () => { sync(); state.life.fixedBlocks.splice([...list.children].indexOf(el), 1); render(); } }, 'Remove')));
-    return el;
-  };
-  rows.forEach((r) => list.append(rowEl(r)));
-  const add = h('button', { type: 'button', onclick: () => { sync(); state.life.fixedBlocks.push({ label: '', days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '08:00', end: '14:00' }); render(); } }, '+ Add a commitment');
-  const body = h('div', {}, list, h('div', { class: 'actions' }, add), h('p', { class: 'muted' }, 'Nothing fixed? You can continue without adding any.'));
-  return frame('Your fixed commitments', 'Things that cannot move: work, classes, travel.', body, {
-    onNext: () => { sync(); next(); },
-  });
-}
-
-function renderFamily() {
-  const l = state.life;
-  const body = h('div', {},
-    ...field('Family and rest time (hours per day)', h('input', { type: 'number', name: 'fam', min: 0, max: 8, step: 0.25, value: l.familyRestHours, inputmode: 'decimal' }),
-      'Time with family, friends and real rest. We protect this every day.'),
-    ...field('Meals, bathing and travel (hours per day)', h('input', { type: 'number', name: 'ess', min: 0, max: 8, step: 0.25, value: l.essentialsHours, inputmode: 'decimal' }),
-      'Most people need about 3.'));
-  return frame('Protected daily time', null, body, {
-    onNext: () => {
-      l.familyRestHours = val(body, 'fam');
-      l.essentialsHours = val(body, 'ess');
-      const problems = [];
-      for (const [v, t] of [[l.familyRestHours, 'Family and rest time'], [l.essentialsHours, 'Meals, bathing and travel']]) {
-        const n = Number(v);
-        if (v === '' || !Number.isFinite(n) || n < 0 || n > 8) problems.push(`${t} must be between 0 and 8 hours.`);
-      }
-      if (problems.length) return problems;
-      next();
-    },
-  });
-}
-
-function renderPrefs() {
-  const l = state.life;
-  const today = new Date().toLocaleDateString('en-CA');
-  const body = h('div', {},
-    h('label', {}, 'When do you focus best?'),
-    h('div', { class: 'choices' }, [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['night', 'Night']].map(([v, t]) => radio('focus', v, t, l.focusTime === v))),
-    ...field('Your weekly rest day', h('select', { name: 'rest' }, DAYS.map(([v]) => h('option', { value: v, selected: l.restDay === v }, DAY_FULL[v]))),
-      'No goal tasks will be planned on this day.'),
-    ...field('Hours per week you would like to spend on your goal', h('input', { type: 'number', name: 'weekly', min: 1, max: 168, step: 0.5, value: l.weeklyHoursWanted, inputmode: 'decimal' })),
-    ...field('Deadline (optional)', h('input', { type: 'date', name: 'deadline', min: today, value: l.deadline }), 'A deadline, an exam date, or the day you want to reach your goal.'));
-  return frame('Your preferences', null, body, {
-    onNext: () => {
-      l.focusTime = picked(body, 'focus');
-      l.restDay = val(body, 'rest');
-      l.weeklyHoursWanted = val(body, 'weekly');
-      l.deadline = val(body, 'deadline');
-      const problems = [];
-      if (!l.focusTime) problems.push('Choose when you focus best.');
-      const w = Number(l.weeklyHoursWanted);
-      if (l.weeklyHoursWanted === '' || !Number.isFinite(w) || w <= 0 || w > 168) problems.push('Weekly hours must be more than 0 and no more than 168.');
-      if (l.deadline && l.deadline < today) problems.push('That deadline is in the past.');
-      if (problems.length) return problems;
-      next();
-    },
-  });
-}
-
 function renderSummary() {
-  const l = state.life;
   const c = state.classification;
   const dl = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
   const body = h('dl', { class: 'summary' },
     ...dl('Goal', state.goal),
-    ...dl('Kind of goal', `${DOMAIN_LABEL[c.domain]} · ${TYPE_LABEL[c.goalType]}`),
-    ...dl('Sleep', `${l.sleep.bed} to ${l.sleep.wake}`),
-    ...dl('Fixed commitments', l.fixedBlocks.length ? l.fixedBlocks.map((b) => `${b.label || 'Commitment'} (${b.days.length} days, ${b.start}-${b.end})`).join('; ') : 'None'),
-    ...dl('Family and rest', `${l.familyRestHours} h per day`),
-    ...dl('Rest day', DAY_FULL[l.restDay]),
-    ...dl('Goal time wanted', `${l.weeklyHoursWanted} h per week`),
-    ...dl('Deadline', l.deadline || 'None'));
-  return frame('Check your answers', 'If everything looks right, we will build your plan profile.', body, {
-    primary: 'Build my plan profile',
+    ...dl('Kind of goal', `${DOMAIN_LABEL[c.domain]} · ${TYPE_LABEL[c.goalType]}`));
+  return frame('You are ready', 'We will use your goal to show how much of your time goes towards it.', body, {
+    primary: 'Start tracking',
     onNext: async (btn) => {
-      btn.textContent = 'Working...';
+      btn.textContent = 'Saving...';
       const payload = {
         profile: state.profile, goal: state.goal, classification: state.classification, classificationConfirmed: true,
         details: state.questions.map((q) => ({ question: q.text, answer: state.answers[q.id] || '' })).filter((d) => d.answer),
@@ -409,8 +271,7 @@ function render() {
   let view;
   if (state.step.startsWith('followup:')) view = renderFollowup(Number(state.step.split(':')[1]));
   else {
-    view = ({ profile: renderProfile, goal: renderGoal, clarify: renderClarify, confirm: renderConfirm, basics: renderBasics,
-      sleep: renderSleep, fixed: renderFixed, family: renderFamily, prefs: renderPrefs, summary: renderSummary })[state.step]();
+    view = ({ profile: renderProfile, goal: renderGoal, clarify: renderClarify, confirm: renderConfirm, summary: renderSummary })[state.step]();
   }
   app.replaceChildren(view);
   const focusable = view.querySelector('input:not([type=radio]):not([type=checkbox]), textarea, select');

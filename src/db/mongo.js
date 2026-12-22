@@ -12,6 +12,7 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
   const stories = db.collection('stories');
   const research = db.collection('research');
   const pdfs = db.collection('paper_pdfs');
+  const paperRequests = db.collection('paper_requests');
   const papers = db.collection('papers');
   const questions = db.collection('questions');
   const attempts = db.collection('attempts');
@@ -149,6 +150,8 @@ export async function createMongoDb({ uri, dbName = 'estiasiai' }) {
     async listStories() { return (await stories.find({}).limit(1000).toArray()).map(({ _id, ...r }) => ({ id: String(_id), ...r })); },
     async deleteStory(id) { return (await stories.deleteOne({ _id: id })).deletedCount > 0; },
     async listResearchRequests() { return (await users.find({ 'research.request.status': 'waiting' }).limit(500).toArray()).map((u) => ({ uid: String(u._id), name: u.profile?.name || '', research: u.research })); },
+    async addPaperRequest(key, meta, uid) { await paperRequests.updateOne({ _id: key }, { $set: meta, $addToSet: { uids: uid } }, { upsert: true }); },
+    async listPaperRequests() { return (await paperRequests.find({}).limit(5000).toArray()).map(({ _id, ...r }) => ({ key: String(_id), ...r, uids: r.uids || [] })); },
     async savePaperPdf(paperId, kind, file) { await pdfs.updateOne({ _id: `${paperId}|${kind}` }, { $set: { paperId, kind, ...file, at: new Date().toISOString() } }, { upsert: true }); },
     async getPaperPdf(paperId, kind) { const f = await pdfs.findOne({ _id: `${paperId}|${kind}` }); return f ? { ...f, data: Buffer.from(f.data.buffer ?? f.data) } : null; },
     async listPaperPdfs() { return (await pdfs.find({}, { projection: { data: 0 } }).limit(5000).toArray()).map(({ _id, ...m }) => m); },

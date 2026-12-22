@@ -133,3 +133,15 @@ async function loadList() {
   }
 }
 document.getElementById('refresh').addEventListener('click', loadList);
+
+// Papers that students asked for, most wanted first.
+async function loadAsked() {
+  const ul = document.getElementById('asked'); if (!ul) return;
+  const r = await fetch('/api/admin/paper-requests', { headers: { 'x-admin-token': token() } }).catch(() => null);
+  ul.replaceChildren();
+  if (!r || !r.ok) return;
+  const d = await r.json().catch(() => ({}));
+  for (const q of d.requests || []) { const li = document.createElement('li'); li.textContent = `${q.count} student${q.count > 1 ? 's' : ''} \u00b7 ${q.subject} ${q.year} ${q.kind === 'mcq' ? 'MCQ' : 'Paper II'} (${q.medium})`; ul.append(li); }
+  if (!(d.requests || []).length) { const li = document.createElement('li'); li.textContent = 'No requests yet.'; ul.append(li); }
+}
+document.getElementById('refresh')?.addEventListener('click', loadAsked);

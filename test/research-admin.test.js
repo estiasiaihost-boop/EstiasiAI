@@ -118,3 +118,29 @@ test('original PDFs: admin attaches, students get a short link, bad files are re
   assert.equal(await db.getPaperPdf('bio-2020-en', 'paper'), null);
   app.close();
 });
+
+test('"I want this paper": counted once per student, ranked for the admin', async () => {
+  const db = createMemoryDb();
+  const app = createApp({ ai: {}, db, auth: { verify: async (t) => ({ uid: `dev-${t.replace('dev:', '')}`, name: 'x' }) }, adminToken: 'tok', now: () => new Date('2026-12-19T10:00:00Z'), log: () => {} });
+  await new Promise((r) => app.listen(0, r));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const as = (n) => ({ 'content-type': 'application/json', authorization: `Bearer dev:${n}` });
+  const ask = (n, b) => fetch(`${base}/api/paper-requests`, { method: 'POST', headers: as(n), body: JSON.stringify(b) }).then((r) => r.status);
+  await db.upsertPaper({ id: 'bio-2020-en', subject: 'Biology', year: 2020, medium: 'English', type: 'mcq', questionCount: 0, lessons: [] }, []);
+  const want = { subject: 'Biology', year: 2019, kind: 'mcq', medium: 'English' };
+  assert.equal(await ask('kamal', want), 200);
+  assert.equal(await ask('kamal', want), 200); // again by the same student: still one
+  assert.equal(await ask('nimal', want), 200);
+  assert.equal(await ask('nimal', { ...want, year: 2018, kind: 'structured' }), 200);
+  assert.equal(await ask('nimal', { ...want, year: 2020 }), 400); // the app already has it
+  assert.equal(await ask('nimal', { ...want, subject: 'Cooking' }), 400);
+  assert.equal(await ask('nimal', { ...want, year: 1800 }), 400);
+  assert.equal(await ask('nimal', { ...want, medium: 'French' }), 400);
+  assert.equal((await fetch(`${base}/api/paper-requests`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(want) })).status, 401);
+  const mine = await fetch(`${base}/api/paper-requests`, { headers: as('kamal') }).then((r) => r.json());
+  assert.deepEqual(mine.mine, ['Biology|2019|mcq|English']);
+  const list = await fetch(`${base}/api/admin/paper-requests`, { headers: { 'x-admin-token': 'tok' } }).then((r) => r.json());
+  assert.deepEqual(list.requests.map((r) => [r.year, r.kind, r.count]), [[2019, 'mcq', 2], [2018, 'structured', 1]]);
+  assert.equal((await fetch(`${base}/api/admin/paper-requests`)).status, 401);
+  app.close();
+});

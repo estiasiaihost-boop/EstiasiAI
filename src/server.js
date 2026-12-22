@@ -1507,4 +1507,29 @@ export function createApp({
 }
 
 // ---- run directly: node src/server.js
-if (process.argv[1] && path.resolve(process.ar
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const env = process.env;
+  // A stray failed promise must not take the whole site down (Render would show 502 while it restarts). It is logged instead.
+  process.on('unhandledRejection', (e) => console.error(`unhandled rejection: ${e?.stack || e}`));
+  const ai = createAI(env, (m) => console.error(m));
+  let db = null;
+  if (env.MONGODB_URI) db = await (await import('./db/mongo.js')).createMongoDb({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB || undefined });
+  else if (env.DB === 'memory') db = (await import('./db/memory.js')).createMemoryDb();
+
+  const authMod = await import('./auth.js');
+  let auth = null;
+  let webConfig = null;
+  if (env.DEV_AUTH === '1' && env.NODE_ENV !== 'production') auth = authMod.createDevVerifier();
+  else if (env.FIREBASE_PROJECT_ID) {
+    auth = authMod.createFirebaseVerifier({ projectId: env.FIREBASE_PROJECT_ID });
+    webConfig = { apiKey: env.FIREBASE_API_KEY, authDomain: env.FIREBASE_AUTH_DOMAIN, projectId: env.FIREBASE_PROJECT_ID, appId: env.FIREBASE_APP_ID };
+  }
+  const port = Number(env.PORT) || 3000;
+  const host = env.HOST || '127.0.0.1';
+  const payhere = env.PAYHERE_MERCHANT_ID && env.PAYHERE_SECRET && env.PUBLIC_URL
+    ? { merchantId: env.PAYHERE_MERCHANT_ID, secret: env.PAYHERE_SECRET, publicUrl: env.PUBLIC_URL.replace(/\/$/, ''), sandbox: env.PAYHERE_SANDBOX === '1' } : null;
+  createApp({ ai, db, auth, webConfig, payhere, legalEnv: { OWNER_NAME: env.OWNER_NAME, CONTACT_EMAIL: env.CONTACT_EMAIL, CONTACT_PHONE: env.CONTACT_PHONE, PUBLIC_URL: env.PUBLIC_URL }, adminToken: env.ADMIN_TOKEN || '', supportToken: env.SUPPORT_TOKEN || '' }).listen(port, host, () => {
+    console.log(`EstiasiAI running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
+    console.log(`AI: ${ai ? ai.provider : 'not configured'} | database: ${db ? db.kind : 'not configured'} | login: ${auth ? auth.mode : 'not configured'}`);
+  });
+}

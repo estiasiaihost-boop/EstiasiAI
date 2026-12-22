@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>EstiasiAI subscriptions</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/Adminpage/admin.css">
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Activate a subscription</h1>
+      <p class="muted">When a student pays and sends the slip, enter the ID shown on their locked Ideas screen and press Activate. Each press adds days to their paid time.</p>
+      <label for="token">Helper token</label>
+      <input type="password" id="token" autocomplete="off">
+      <label for="uid">Student ID</label>
+      <input type="text" id="uid" autocomplete="off" spellcheck="false">
+      <label for="days">Days to add</label>
+      <input type="number" id="days" min="1" max="366" value="30">
+      <div class="actions"><button type="button" id="look">Look up</button> <button class="primary" id="grant" type="button">Activate</button></div>
+      <div id="out" class="muted" role="status"></div>
+    </section>
+  </main>
+  <script type="module" src="/Adminpage/subscriptions.js"></script>
+</body>
+</html>

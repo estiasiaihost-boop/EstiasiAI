@@ -14,6 +14,8 @@ export function computeStats(tasks, { today, days }) {
 
   // 2. time by category: estimated minutes of tasks that were completed
   const minutes = new Map();
+  let goalMin = 0; // finished minutes tagged "on my goal"
+  let otherMin = 0; // finished minutes tagged "not on my goal" (untagged old tasks are left out)
   // 3. completion %: done / (done + missed). Tasks still pending today or later are not counted against you.
   let done = 0;
   let missed = 0;
@@ -28,6 +30,8 @@ export function computeStats(tasks, { today, days }) {
     if (t.eff === 'done') {
       done += 1;
       minutes.set(t.category, (minutes.get(t.category) || 0) + t.minutes);
+      if (t.onGoal === true) goalMin += t.minutes;
+      else if (t.onGoal === false) otherMin += t.minutes;
     } else if (t.eff === 'missed') missed += 1;
     else pending += 1;
   }
@@ -58,5 +62,6 @@ export function computeStats(tasks, { today, days }) {
     timeByCategory,
     completion: { done, missed, pending, total: done + missed + pending, percent: resolved ? Math.round((done / resolved) * 100) : null },
     streak: { current, longest },
+    goalAlignment: { goalMinutes: goalMin, otherMinutes: otherMin, percent: goalMin + otherMin ? Math.round((goalMin / (goalMin + otherMin)) * 100) : null },
   };
 }

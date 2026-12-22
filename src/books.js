@@ -7,7 +7,7 @@ import { addDaysIso, dayCodeOf, mondayOf, weekDates, plainEvents } from './overr
 import { generateEvents } from './weekplan.js';
 
 export const KINDS = ['book', 'tute', 'paperbook', 'extra'];
-export const BOOK_LIMITS = { books: 40, titleMax: 40, subjectMax: 30, unitMax: 24, totalMax: 5000, minutes: [15, 180], sessions: [1, 7], months: [1, 12] };
+export const BOOK_LIMITS = { books: 40, titleMax: 40, subjectMax: 30, unitMax: 50, totalMax: 5000, minutes: [15, 180], sessions: [1, 7], months: [1, 12] };
 const addMonths = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
 const diffDays = (a, b) => Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
 
