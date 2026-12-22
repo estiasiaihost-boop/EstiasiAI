@@ -1,5 +1,6 @@
 // The daily screen: add a task, tick it off, focus timer, sponsored posts and the four graphs.
 import { h } from './dom.js';
+import { studyCard } from './study.js';
 import { barChart, cap, categoryBars, duration, ring, streak } from './charts.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -177,7 +178,7 @@ export function renderDashboard(root, { session, config, name, goalText = '', vi
   const greeting = h('section', { class: 'card wide' }, h('h1', {}, view === 'analyze' ? 'Analyze' : view === 'post' ? 'Posts' : `Hi ${name.split(' ')[0]}`),
     h('p', { class: 'muted' }, `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.`), errorBox);
   const parts = {
-    task: [greeting, h('section', { class: 'card' }, h('h2', {}, 'Add a task'), addForm), h('section', { class: 'card' }, h('h2', {}, "Today's tasks"), summary, list), timer, weekCard],
+    task: [greeting, studyCard({ session }), weekCard],
     post: [greeting, posts],
     analyze: [greeting, h('div', { class: 'wide rangebar' }, h('h2', {}, 'Your progress'), h('div', { class: 'ranges' }, rangeBtns)), graphs],
   }[view];
