@@ -47,7 +47,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   };
 
   const ui = { subject, medium: 'English', year: '', mode: 'full', lesson: '' };
-  let papers = []; let structuredPapers = [];
+  let papers = []; let structuredPapers = []; let pdfPapers = []; // pdfPapers: papers that are only a PDF link (no questions)
   let summary = null;
   let loadError = '';
   let seq = 0; // a slow old answer must not draw over the screen the student is on now
@@ -74,6 +74,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       const [p, s, st] = await Promise.all([call('GET', '/api/papers'), call('GET', `/api/papers-summary?today=${today}`), call('GET', `/api/structured?subject=${encodeURIComponent(ui.subject)}`).catch(() => ({ papers: [] }))]);
       if (my !== seq) return;
       papers = p.papers; summary = s; structuredPapers = st.papers || []; loadError = '';
+      pdfPapers = (await call('GET', `/api/pdf-papers?subject=${encodeURIComponent(ui.subject)}`).catch(() => ({ papers: [] }))).papers || [];
       requested = new Set((await call('GET', '/api/paper-requests').catch(() => ({ mine: [] }))).mine || []);
     } catch (e) { if (my !== seq) return; loadError = e.message; }
     drawHome();
@@ -89,11 +90,12 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
   function drawHome() {
     const forSubject = papers.filter((p) => p.subject === ui.subject);
     const p2 = structuredPapers.filter((p) => p.subject === ui.subject);
-    const mediums = [...new Set([...forSubject, ...p2].map((p) => p.medium))];
+    const mediums = [...new Set([...forSubject, ...p2, ...pdfPapers.filter((x) => x.subject === ui.subject)].map((p) => p.medium))];
     if (mediums.length && !mediums.includes(ui.medium)) ui.medium = mediums.includes('English') ? 'English' : mediums[0];
     const mcqOf = (y) => forSubject.find((p) => p.medium === ui.medium && p.year === y);
     const p2Of = (y) => p2.find((p) => p.medium === ui.medium && p.year === y);
-    const have = [...forSubject, ...p2].filter((p) => p.medium === ui.medium).map((p) => p.year);
+    const pdfOnly = pdfPapers.filter((x) => x.subject === ui.subject && x.medium === ui.medium);
+    const have = [...forSubject, ...p2, ...pdfOnly].filter((p) => p.medium === ui.medium).map((p) => p.year);
     const lastYear = new Date().getFullYear() - 1;
     const years = [...new Set([...have, ...Array.from({ length: Math.max(0, lastYear - REQUEST_FROM + 1) }, (_, i) => lastYear - i)])].sort((x, y) => y - x);
     const mine = summary?.bySubject?.[ui.subject];
@@ -123,6 +125,13 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
       } catch (e) { w?.close(); loadError = e.message; drawHome(); }
     };
     const pdfBtns = (x, tag) => [x?.pdfs?.paper ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'paper') }, `${tag} paper PDF`) : null, x?.pdfs?.scheme ? h('button', { type: 'button', class: 'pp-btn ghost pdf', onclick: () => openPdf(x.id, 'scheme') }, `${tag} marking PDF`) : null].filter(Boolean);
+    // PDF-only papers: plain links to the original paper / marking scheme PDF, opened in a new tab.
+    const linkBtns = (year, kind, tag) => {
+      const e = pdfOnly.find((x) => x.year === year && x.kind === kind);
+      if (!e) return [];
+      const a = (url, label) => (url ? h('a', { class: 'pp-btn ghost pdf', href: url, target: '_blank', rel: 'noopener noreferrer' }, `${tag} ${label}`) : null);
+      return [a(e.paperUrl, 'paper PDF'), a(e.schemeUrl, 'marking PDF')].filter(Boolean);
+    };
     // A year the app does not have: one tap tells the owner that you want it.
     const wantBtn = (year, kind, label) => {
       const key = `${ui.subject}|${year}|${kind}|${ui.medium}`;
@@ -136,8 +145,9 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
     const cards = years.map((year) => {
       const p = mcqOf(year); const t = p2Of(year);
       if (!p && !t) {
-        return h('li', { class: 'pp-paper soon' }, h('div', { class: 'pp-year' }, year, h('small', {}, 'Not added yet')),
-          h('div', { class: 'pp-go' }, wantBtn(year, 'mcq', 'MCQ'), wantBtn(year, 'structured', 'Paper II')));
+        const links = [...linkBtns(year, 'mcq', 'MCQ'), ...linkBtns(year, 'structured', 'Paper II')];
+        return h('li', { class: 'pp-paper soon' }, h('div', { class: 'pp-year' }, year, h('small', {}, links.length ? 'PDF only' : 'Not added yet')),
+          h('div', { class: 'pp-go' }, ...links, wantBtn(year, 'mcq', 'MCQ'), wantBtn(year, 'structured', 'Paper II')));
       }
       const m = p ? byPaper[p.id] : null;
       return h('li', { class: `pp-paper${m?.done === 100 ? ' complete' : ''}` },
@@ -146,7 +156,7 @@ export function renderPapers(root, { session, subject = 'Biology', view = 'paper
         h('div', { class: 'pp-go' },
           p ? h('button', { type: 'button', class: 'pp-btn', onclick: () => begin({ paper: p, title: `${p.year} ${p.subject}`, url: `/api/papers/${encodeURIComponent(p.id)}/questions` }) }, 'MCQ') : wantBtn(year, 'mcq', 'MCQ'),
           t ? h('button', { type: 'button', class: 'pp-btn ghost', onclick: () => openStructured(year) }, 'Paper II') : wantBtn(year, 'structured', 'Paper II'),
-          ...pdfBtns(p, 'MCQ'), ...pdfBtns(t, 'Paper II')));
+          ...pdfBtns(p, 'MCQ'), ...pdfBtns(t, 'Paper II'), ...linkBtns(year, 'mcq', 'MCQ'), ...linkBtns(year, 'structured', 'Paper II')));
     });
     const list = loadError ? h('div', { class: 'error', role: 'alert' }, loadError)
       : cards.length ? h('ul', { class: 'pp-grid' }, cards)

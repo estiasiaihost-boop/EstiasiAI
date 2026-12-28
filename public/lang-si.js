@@ -801,4 +801,5 @@ export const DICT = {
 "Could not delete.": "Delete කරන්න බැරි වුණා.",
 "Choose the subject.": "විෂය තෝරන්න.",
 "Date is missing.": "දිනය නැහැ.",
+"PDF only": "PDF පමණයි",
 };

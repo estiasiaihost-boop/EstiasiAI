@@ -34,6 +34,25 @@
       <ul id="notes" class="muted"></ul>
     </section>
     <section class="card">
+      <h2>PDF-only papers (links)</h2>
+      <p class="muted">For a paper that has no questions yet: upload the PDF to your R2 bucket yourself, copy its public link (ends with .pdf) and paste it here. Students see "paper PDF" and "marking PDF" buttons for that year. Saving the same subject, year, medium and type again replaces the links. Type the admin token above first.</p>
+      <label for="pdSubject">Subject</label>
+      <select id="pdSubject"></select>
+      <label for="pdYear">Year</label>
+      <input type="number" id="pdYear" min="1990" max="2100" placeholder="2019">
+      <label for="pdMedium">Medium</label>
+      <select id="pdMedium"><option>Sinhala</option><option>English</option><option>Tamil</option></select>
+      <label for="pdKind">Type</label>
+      <select id="pdKind"><option value="mcq">MCQ (Paper I)</option><option value="structured">Paper II</option></select>
+      <label for="pdPaper">Paper PDF link</label>
+      <input type="text" id="pdPaper" autocomplete="off" placeholder="https://pub-xxxx.r2.dev/2019-biology-sinhala.pdf">
+      <label for="pdScheme">Marking scheme PDF link</label>
+      <input type="text" id="pdScheme" autocomplete="off" placeholder="https://pub-xxxx.r2.dev/2019-biology-sinhala-marking.pdf">
+      <div class="actions"><button type="button" id="pdSave" class="primary">Save PDF-only paper</button> <button type="button" id="pdRefresh">Refresh list</button></div>
+      <p id="pdOut" class="muted"></p>
+      <ul id="pdList" class="adminlist"></ul>
+    </section>
+    <section class="card">
       <h2>Papers students asked for</h2>
       <p class="muted">When a student taps "I want MCQ / Paper II" on a year that is not added, it is counted here. Make the ones with the biggest numbers first. Press Refresh with the token typed.</p>
       <ul id="asked" class="adminlist"></ul>

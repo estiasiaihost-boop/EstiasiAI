@@ -145,3 +145,36 @@ async function loadAsked() {
   if (!(d.requests || []).length) { const li = document.createElement('li'); li.textContent = 'No requests yet.'; ul.append(li); }
 }
 document.getElementById('refresh')?.addEventListener('click', loadAsked);
+
+// PDF-only papers: links to PDFs kept in the R2 bucket (no questions, no JSON).
+const pdSubjects = ['Biology', 'Physics', 'Chemistry', 'Combined Maths', 'SFT', 'ET', 'ICT', 'Accounting', 'Business Studies', 'Economics'];
+const pdSel = document.getElementById('pdSubject');
+if (pdSel) for (const sName of pdSubjects) { const o = document.createElement('option'); o.textContent = sName; o.value = sName; pdSel.append(o); }
+const pdOut = document.getElementById('pdOut');
+const pdSay = (t, bad = false) => { if (pdOut) { pdOut.textContent = t; pdOut.className = bad ? 'error' : 'muted'; } };
+async function loadPdfPapers() {
+  const ul = document.getElementById('pdList'); if (!ul) return;
+  const r = await fetch('/api/admin/pdf-papers', { headers: { 'x-admin-token': token() } }).catch(() => null);
+  ul.replaceChildren();
+  if (!r || !r.ok) { pdSay('Could not load. Check the token.', true); return; }
+  const d = await r.json().catch(() => ({}));
+  for (const e of d.papers || []) {
+    const li = document.createElement('li');
+    li.textContent = `${e.subject} ${e.year} ${e.medium} ${e.kind === 'mcq' ? 'MCQ' : 'Paper II'} \u00b7 ${e.paperUrl ? 'paper' : ''}${e.paperUrl && e.schemeUrl ? ' + ' : ''}${e.schemeUrl ? 'marking' : ''} `;
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
+    del.addEventListener('click', async () => {
+      if (!window.confirm('Remove this PDF-only paper?')) return;
+      await fetch(`/api/admin/pdf-papers/${encodeURIComponent(e.id)}`, { method: 'DELETE', headers: { 'x-admin-token': token() } }).catch(() => null);
+      loadPdfPapers();
+    });
+    li.append(del); ul.append(li);
+  }
+  if (!(d.papers || []).length) { const li = document.createElement('li'); li.textContent = 'No PDF-only papers yet.'; ul.append(li); }
+}
+document.getElementById('pdRefresh')?.addEventListener('click', loadPdfPapers);
+document.getElementById('pdSave')?.addEventListener('click', async () => {
+  const body = { subject: pdSel.value, year: Number(document.getElementById('pdYear').value), medium: document.getElementById('pdMedium').value, kind: document.getElementById('pdKind').value, paperUrl: document.getElementById('pdPaper').value.trim(), schemeUrl: document.getElementById('pdScheme').value.trim() };
+  const r = await fetch('/api/admin/pdf-papers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-token': token() }, body: JSON.stringify(body) }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (r && r.ok) { pdSay('Saved.'); document.getElementById('pdPaper').value = ''; document.getElementById('pdScheme').value = ''; loadPdfPapers(); } else pdSay(d.errors?.map((e) => e.message).join(' ') || 'Could not save. Check the token and the links.', true);
+});

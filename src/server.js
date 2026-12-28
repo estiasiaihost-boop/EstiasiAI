@@ -1,6 +1,6 @@
 // Dependency-free Node server. It serves the quiz page and holds the OpenAI key (never sent to the browser).
 import { STREAMS } from './streams.js';
-import { cspImageHosts } from './images.js';
+import { cleanPdfLink, cspImageHosts } from './images.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -1406,6 +1406,43 @@ export function createApp({
       const rows = (await needDb().listPaperRequests()).map((r) => ({ subject: r.subject, year: r.year, kind: r.kind, medium: r.medium, count: r.uids.length }));
       rows.sort((a, b) => b.count - a.count || b.year - a.year);
       return send(res, 200, { ok: true, requests: rows.slice(0, 200) });
+    }],
+    // PDF-only papers: no questions, just the link to an original paper and/or marking scheme PDF kept in a storage bucket (R2).
+    ['GET', '/api/pdf-papers', false, async ({ req, res }) => {
+      await currentUser(req);
+      const subject = query(req).get('subject') || undefined;
+      const list = await needDb().listPdfPapers({ subject });
+      return send(res, 200, { ok: true, papers: list.map(({ id, subject: s, year, medium, kind, paperUrl, schemeUrl }) => ({ id, subject: s, year, medium, kind, paperUrl: paperUrl || '', schemeUrl: schemeUrl || '' })) });
+    }],
+    ['GET', '/api/admin/pdf-papers', false, async ({ req, res }) => {
+      needAdmin(req);
+      const list = await needDb().listPdfPapers({});
+      list.sort((a, b) => a.subject.localeCompare(b.subject) || b.year - a.year);
+      return send(res, 200, { ok: true, papers: list });
+    }],
+    ['POST', '/api/admin/pdf-papers', true, async ({ req, res, body }) => {
+      needAdmin(req);
+      const subjects = [...new Set(Object.values(STREAMS).flat())];
+      const year = Number(body?.year);
+      const kind = body?.kind === 'structured' ? 'structured' : body?.kind === 'mcq' ? 'mcq' : '';
+      const extra = String(process.env.PDF_HOSTS || '').split(',');
+      const paperUrl = cleanPdfLink(body?.paperUrl, extra); const schemeUrl = cleanPdfLink(body?.schemeUrl, extra);
+      const errors = [];
+      if (!subjects.includes(body?.subject)) errors.push({ field: 'subject', message: 'Choose the subject.' });
+      if (!MEDIUMS.includes(body?.medium)) errors.push({ field: 'medium', message: 'Choose the medium.' });
+      if (!kind) errors.push({ field: 'kind', message: 'Choose MCQ or Paper II.' });
+      if (!Number.isInteger(year) || year < 1990 || year > 2100) errors.push({ field: 'year', message: 'Write the year (for example 2019).' });
+      if (paperUrl === null) errors.push({ field: 'paperUrl', message: 'Paper link: use an https link to a .pdf on your R2 bucket (r2.dev).' });
+      if (schemeUrl === null) errors.push({ field: 'schemeUrl', message: 'Marking link: use an https link to a .pdf on your R2 bucket (r2.dev).' });
+      if (!paperUrl && !schemeUrl) errors.push({ field: 'paperUrl', message: 'Add at least one link (paper or marking scheme).' });
+      if (errors.length) return send(res, 400, { ok: false, errors });
+      const id = crypto.createHash('sha1').update(`${body.subject}|${year}|${body.medium}|${kind}`).digest('hex').slice(0, 10);
+      await needDb().upsertPdfPaper({ id, subject: body.subject, year, medium: body.medium, kind, paperUrl, schemeUrl });
+      return send(res, 200, { ok: true, id });
+    }],
+    ['DELETE', /^\/api\/admin\/pdf-papers\/([a-f0-9]{10})$/, false, async ({ req, res, id }) => {
+      needAdmin(req);
+      return send(res, 200, { ok: await needDb().deletePdfPaper(id) });
     }],
     // Original paper and marking scheme PDFs. The admin attaches them to an uploaded paper; students open them in a new tab.
     ['POST', /^\/api\/admin\/papers\/([^/]+)\/pdf$/, 'pdf', async ({ req, res, body, id }) => {
