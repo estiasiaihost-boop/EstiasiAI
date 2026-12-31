@@ -33,6 +33,7 @@ import { weeklyReport } from './weekly.js';
 import { inspectPaper } from './paperrules.js';
 import { MODES, clock, endState, fallbackPoints, isClock, startState, toMin, weekFacts } from './runrules.js';
 import { MAX_SESSIONS, cleanStudyResult, fallbackStudy, numbered, validateStudy } from './study.js';
+import { MAX_HOMEWORK, homeworkView, setDone, validateHomework } from './homework.js';
 import { LEGAL_PAGES, renderLegal } from './legal.js';
 import { addDays, categorizeTask, effectiveStatus, isIsoDate, resolveToday, validateTaskInput } from './tasks.js';
 import { validateGoalText, validateProfile, clean } from './validate.js';
@@ -906,6 +907,43 @@ export function createApp({
       const study = (doc?.study || []).filter((x) => x.id !== id);
       await needDb().saveUser(user.uid, { study });
       return send(res, 200, { ok: true, removed: (doc?.study || []).length - study.length });
+    }],
+    // Class homework (tuition class): every week or this week only. Done is remembered per week.
+    ['GET', '/api/homework', false, async ({ req, res }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const today = resolveToday(query(req).get('today'), now());
+      return send(res, 200, { ok: true, subjects: STREAMS[doc?.stream] || [], ...homeworkView(doc?.homework || [], today) });
+    }],
+    ['POST', '/api/homework', true, async ({ req, res, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const have = doc?.homework || [];
+      const v = validateHomework(body, STREAMS[doc?.stream] || []);
+      if (have.length >= MAX_HOMEWORK) v.errors.push({ field: 'title', message: 'You have the most homework items allowed. Remove an old one first.' });
+      if (v.errors.length) return send(res, 400, { ok: false, errors: v.errors });
+      const today = resolveToday(body?.today, now());
+      const item = { id: crypto.randomBytes(5).toString('hex'), ...v.value, from: today, doneWeeks: [] };
+      const list = [...have, item];
+      await needDb().saveUser(user.uid, { homework: list });
+      return send(res, 201, { ok: true, ...homeworkView(list, today) });
+    }],
+    ['POST', /^\/api\/homework\/([a-f0-9]{1,20})\/done$/, true, async ({ req, res, id, body }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const today = resolveToday(body?.today, now());
+      const list = setDone(doc?.homework || [], id, body?.done !== false, today);
+      if (!list) return send(res, 404, { ok: false, error: 'Homework not found.' });
+      await needDb().saveUser(user.uid, { homework: list });
+      return send(res, 200, { ok: true, ...homeworkView(list, today) });
+    }],
+    ['DELETE', /^\/api\/homework\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
+      const user = await currentUser(req);
+      const doc = await needDb().getUser(user.uid);
+      const today = resolveToday(query(req).get('today'), now());
+      const list = (doc?.homework || []).filter((x) => x.id !== id);
+      await needDb().saveUser(user.uid, { homework: list });
+      return send(res, 200, { ok: true, removed: (doc?.homework || []).length - list.length, ...homeworkView(list, today) });
     }],
     ['DELETE', /^\/api\/books\/([a-f0-9]{1,20})$/, false, async ({ req, res, id }) => {
       const user = await currentUser(req);

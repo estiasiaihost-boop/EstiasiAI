@@ -503,3 +503,14 @@ button.big.more { width: 100%; margin: 10px 0 4px; text-align: left; }
 .study-sum { margin-top: 8px; }
 .study-sum ul { margin: 4px 0 8px; padding-left: 20px; }
 .study-done { border-left: 3px solid #f5a524; padding-left: 12px; margin-top: 12px; }
+
+.hw-list { margin-top: 10px; }
+.hw-list h3 { margin: 14px 0 6px; }
+.hw-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line, #2a3340); border-radius: 12px; padding: 10px 12px; margin: 6px 0; }
+.hw-row input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+.hw-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hw-main b { overflow-wrap: anywhere; }
+.hw-done .hw-main b { text-decoration: line-through; opacity: .6; }
+.hw-late { border-left: 3px solid #e5484d; }
+.hw-today { border-left: 3px solid #f5a524; }
+.hw-miss { color: #e5484d; font-weight: 600; font-size: 13px; flex: none; }
