@@ -414,3 +414,31 @@ a.pp-btn { text-decoration: none; display: inline-block; text-align: center; }
 .pp-card, .pp-paper { border-radius: 22px; background: var(--card); box-shadow: none; }
 .pp-paper:hover { box-shadow: 0 0 0 1px #fff; transform: none; }
 .pp-hero.subject { border-radius: 26px; box-shadow: none; }
+
+/* ---- Compact density (papers) ---- */
+.pp h1 { font-size: 22px; }
+.pp h2 { font-size: 15px; }
+.pp-stat b { font-size: 20px; }
+.pp-paper .pp-year { font-size: 26px; }
+.pp-paper { padding: 14px; gap: 10px; border-radius: 16px; }
+.pp-card { padding: 14px; border-radius: 16px; }
+.pp-hero.subject { padding: 20px 22px; gap: 18px; grid-template-columns: 200px minmax(0, 1fr); border-radius: 20px; }
+.pp-hero.subject h1 { font-size: 28px; }
+.pp-hero .motto, .pp-hero .motto { font-size: 14.5px; }
+.pp-hero-art .art { max-width: 190px; }
+.pp-hero.subject .pp-stat b { font-size: 19px; }
+.pp-hero.subject .pp-stat { padding: 7px 13px; min-width: 96px; border-radius: 12px; }
+.pp-btn { min-height: 38px; font-size: 13.5px; }
+.side-item { min-height: 36px; font-size: 14px; }
+.pp-lname { font-size: 15px; min-height: 2.4em; }
+.pp-n { font-size: 17px; }
+.pp-qtext { font-size: 16px; }
+.an-big { font-size: 28px; }
+.st-total { font-size: 38px; }
+body.has-side .shell { grid-template-columns: 212px minmax(0, 1fr); }
+body.has-side .side { gap: 2px; padding: 10px 8px 20px 12px; }
+@media (pointer: coarse) { .pp-btn { min-height: 44px; } .side-item { min-height: 44px; } }
+.side-item { padding: 6px 10px; font-weight: 500; border-radius: 10px; }
+.side-item.on { font-weight: 600; }
+.side-sub .side-item { padding: 5px 10px; min-height: 32px; }
+@media (pointer: coarse) { .side-item, .side-sub .side-item { min-height: 44px; } }

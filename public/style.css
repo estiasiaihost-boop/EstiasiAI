@@ -5,7 +5,7 @@
   --card: #0a0a0a; --surface: #0a0a0a; --surface-2: #141414; --soft: #141414;
   --ink: #f5f5f5; --fg: #f5f5f5;
   --muted: #a3a3a3;
-  --line: #262626;
+  --line: #2a2a2a;
   --accent: #ffffff; --gold: #ffffff;
   --accent-ink: #000000; --on-accent: #000000;
   --teal: #ffffff;
@@ -21,7 +21,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.5 var(--font-body);
+  font: 14px/1.5 var(--font-body);
 }
 .top { max-width: 640px; margin: 0 auto; padding: 20px 16px 8px; }
 .brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; color: var(--ink); }
@@ -537,3 +537,28 @@ button.big.more { width: 100%; margin: 10px 0 4px; text-align: left; }
 :where(body:not(.landing)) .muted, :where(body:not(.landing)) .tagline { color: var(--muted); }
 :where(body:not(.landing)) .stream-card { border-radius: 20px; }
 :where(body:not(.landing)) .stream-card:hover:not(:disabled) { border-color: #fff; }
+
+/* ---- Compact density (smaller type, tighter spacing). Touch screens keep bigger tap targets. ---- */
+html { -webkit-text-size-adjust: 100%; }
+:where(body:not(.landing)) { font-size: 14px; }
+:where(body:not(.landing)) h1 { font-size: clamp(20px, 3vw, 24px); }
+:where(body:not(.landing)) h2 { font-size: 16px; margin-top: 18px; }
+:where(body:not(.landing)) h3 { font-size: 14.5px; }
+:where(body:not(.landing)) .card { border-radius: 16px; padding: 16px 16px; margin-top: 10px; border-color: var(--line); }
+:where(body:not(.landing)) label { margin: 10px 0 5px; font-size: 13px; }
+:where(body:not(.landing)) button { padding: 7px 14px; border-radius: 10px; font-weight: 600; font-size: 13.5px; }
+:where(body:not(.landing)) button.mini { padding: 4px 10px; font-size: 12.5px; border-radius: 8px; }
+:where(body:not(.landing)) input[type=text], :where(body:not(.landing)) input[type=email], :where(body:not(.landing)) input[type=password], :where(body:not(.landing)) input[type=time], :where(body:not(.landing)) input[type=number], :where(body:not(.landing)) input[type=date], :where(body:not(.landing)) select, :where(body:not(.landing)) textarea { padding: 7px 10px; border-radius: 10px; font-size: 14px; }
+:where(body:not(.landing)) .muted { font-size: 13px; }
+:where(body:not(.landing)) .badge { font-size: 11px; padding: 1px 9px; }
+:where(body:not(.landing)) .choice { padding: 8px 10px; border-radius: 10px; }
+:where(body:not(.landing)) .side-item { padding: 7px 10px; font-weight: 500; font-size: 14px; border-radius: 10px; gap: 10px; }
+:where(body:not(.landing)) .side-item.on { font-weight: 600; }
+:where(body:not(.landing)) .side-sub .side-item { padding: 6px 10px; }
+:where(body:not(.landing)) .brand { font-size: 18px; }
+:where(body:not(.landing)) .stream-card { padding: 14px; }
+:where(body:not(.landing)) .stream-card b { font-size: 15px; }
+:where(body:not(.landing)) .clock { font-size: 36px; }
+:where(body:not(.landing)) .streak-num b, :where(body:not(.landing)) .alignnum b { font-size: 34px; }
+:where(body:not(.landing)) .dash, :where(body:not(.landing)) .graphs { gap: 0 12px; }
+:where(body:not(.landing)) .top { padding-top: 12px; }
