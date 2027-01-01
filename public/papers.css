@@ -132,8 +132,8 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .pp-hero.subject { grid-template-columns: 240px minmax(0, 1fr); gap: 22px; padding: 26px 28px; position: relative; overflow: hidden;
   background: radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 46%), linear-gradient(135deg, var(--card), var(--surface-2)); box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
 .hero-physics { background: radial-gradient(circle at 12% 30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 46%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
-.hero-chemistry { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ff8a3d 22%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
-.hero-combinedmaths { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ffd27a 18%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
+.hero-chemistry { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ffffff 12%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
+.hero-combinedmaths { background: radial-gradient(circle at 12% 20%, color-mix(in srgb, #ffffff 12%, transparent), transparent 48%), linear-gradient(135deg, var(--card), var(--surface-2)) !important; }
 .pp-hero.subject h1 { font-size: 38px; letter-spacing: -.01em; margin: 4px 0 6px; }
 .pp-hero .motto { font-size: 18px; font-style: italic; }
 .pp-hero-art .art { max-width: 240px; margin: 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
@@ -144,10 +144,10 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 
 .pp-paper { padding: 18px; gap: 14px; transition: transform .15s, box-shadow .15s; }
 .pp-paper:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 0, 0, .35); }
-.pp-paper.complete { border-color: var(--accent); background: linear-gradient(180deg, var(--soft), var(--card)); }
+.pp-paper.complete { border-color: var(--good); background: linear-gradient(180deg, var(--soft), var(--card)); }
 .pp-paper .pp-year { font-size: 34px; line-height: 1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pp-paper .pp-year small { font-size: 12px; font-weight: 500; color: var(--muted); }
-.pp-tick { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.pp-tick { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--good); color: #000; font-size: 14px; }
 .pp-rings { display: flex; gap: 20px; }
 .pp-mr { display: grid; justify-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
 .mr { width: 68px; height: 68px; } .mr-track { fill: none; stroke: var(--soft); stroke-width: 7; } .mr-fill { fill: none; stroke: var(--accent); stroke-width: 7; } .mr-fill.gold { stroke: var(--gold); }
@@ -179,9 +179,9 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .an-row:has(.an-label:empty) { grid-template-columns: 1fr 48px; }
 .an-label { font-size: 14px; } .an-val { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .pp-bar.slim i.gray { background: var(--muted); } .pp-bar.slim i.mid { background: var(--gold); } .pp-bar.slim i.low { background: var(--bad); }
-.an-ok { fill: var(--accent); } .an-no { fill: rgba(255, 139, 126, .5); }
+.an-ok { fill: var(--good); } .an-no { fill: rgba(255, 139, 126, .5); }
 .an-line { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; } .an-dot { fill: var(--card); stroke: var(--accent); stroke-width: 2.5; }
-.sw.an-ok-sw { background: var(--accent); } .sw.an-no-sw { background: rgba(255, 139, 126, .5); }
+.sw.an-ok-sw { background: var(--good); } .sw.an-no-sw { background: rgba(255, 139, 126, .5); }
 .an-trend { margin: 6px 0 0; font-weight: 600; } .an-trend.up, .an-chg.up { color: var(--good); } .an-trend.down, .an-chg.down { color: var(--bad); }
 .an-big { margin: 0; font-size: 34px; font-weight: 800; color: var(--accent); }
 .an-weak { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
@@ -217,7 +217,7 @@ body.has-side .side { display: flex; flex-direction: column; gap: 4px; padding: 
 .st-steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.7; }
 .st-sumlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .st-sumrow { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; min-height: 46px; font-weight: 600; }
-.st-sumrow.full { border-color: var(--accent); background: var(--good-bg); } .st-sumrow.none { background: var(--bad-bg); border-color: rgba(255, 139, 126, .4); }
+.st-sumrow.full { border-color: var(--good); background: var(--good-bg); } .st-sumrow.none { background: var(--bad-bg); border-color: rgba(255, 139, 126, .4); }
 .st-sec { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
 .st-ring { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
 .st-ring::before { content: ""; position: absolute; inset: 9px; background: var(--card); border-radius: 50%; }
@@ -409,3 +409,8 @@ html[lang="ta"] button, html[lang="ta"] input, html[lang="si"] button, html[lang
 @media (max-width: 700px) { .sub-packs { grid-template-columns: minmax(0, 1fr); } }
 
 a.pp-btn { text-decoration: none; display: inline-block; text-align: center; }
+
+/* ---- Black and white theme (papers) ---- */
+.pp-card, .pp-paper { border-radius: 22px; background: var(--card); box-shadow: none; }
+.pp-paper:hover { box-shadow: 0 0 0 1px #fff; transform: none; }
+.pp-hero.subject { border-radius: 26px; box-shadow: none; }

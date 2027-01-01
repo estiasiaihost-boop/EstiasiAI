@@ -1,19 +1,19 @@
 :root {
-  /* Estiasi look: dark teal + amber (same tokens as the landing page) */
+  /* Estiasi look: monochrome (black, white, grey). Colour is kept only for meaning: right / wrong / warning and the timetable categories. */
   color-scheme: dark;
-  --bg: #0d1117;
-  --card: #161b22; --surface: #161b22; --surface-2: #21262d; --soft: #21262d;
-  --ink: #e6edf3; --fg: #e6edf3;
-  --muted: #8b949e;
-  --line: #30363d;
-  --accent: #ffb84d; --gold: #ffb84d;
-  --accent-ink: #0d1117; --on-accent: #0d1117;
-  --teal: #ffb84d;
-  --good: #4fe3c8; --warn: #ffb84d; --bad: #ff8b7e;
-  --good-bg: #0f2a27; --warn-bg: #2b2210; --bad-bg: #3a1c19;
-  --sleep: #6b7bd6; --fixed: #e0a33a; --family: #e0708f; --ess: #8fa3b8; --rest: #5fb89a; --free: #ffb84d;
-  --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif;
-  --font-body: 'Manrope', 'Noto Sans Sinhala', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bg: #000000;
+  --card: #0a0a0a; --surface: #0a0a0a; --surface-2: #141414; --soft: #141414;
+  --ink: #f5f5f5; --fg: #f5f5f5;
+  --muted: #a3a3a3;
+  --line: #262626;
+  --accent: #ffffff; --gold: #ffffff;
+  --accent-ink: #000000; --on-accent: #000000;
+  --teal: #ffffff;
+  --good: #4ade80; --warn: #ffb84d; --bad: #ff8b7e;
+  --good-bg: #0c2416; --warn-bg: #2b2210; --bad-bg: #3a1c19;
+  --sleep: #6b7bd6; --fixed: #e0a33a; --family: #e0708f; --ess: #8fa3b8; --rest: #5fb89a; --free: #d4d4d4;
+  --font-display: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', system-ui, sans-serif;
+  --font-body: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -223,14 +223,14 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .wk-axis span:first-child { transform: none; }
 .wk-col { position: relative; height: 576px; border-right: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 23px, var(--line) 23px, var(--line) 24px); }
 .wk-col:last-child { border-right: 0; }
-.wk-col.today { background-color: rgba(255, 184, 77, .05); }
+.wk-col.today { background-color: rgba(255, 255, 255, .05); }
 .wk-b { position: absolute; left: 3px; right: 3px; border-radius: 8px; padding: 2px 6px; overflow: hidden; font-size: 12px; line-height: 1.25; border: 1px solid; }
 .wk-b b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-b small { display: block; color: var(--muted); font: 10px var(--font-mono); }
 .wk-b.sleep { background: rgba(107, 123, 214, .14); border-color: rgba(107, 123, 214, .35); color: var(--muted); }
 .wk-b.clash { outline: 2px solid var(--bad); }
 .wk-b.auto { border-style: dashed; }
-.wk-c0 { background: rgba(255, 184, 77, .22); border-color: #ffb84d; }
+.wk-c0 { background: rgba(212, 212, 212, .2); border-color: #d4d4d4; }
 .wk-c1 { background: rgba(79, 227, 200, .18); border-color: #4fe3c8; }
 .wk-c2 { background: rgba(224, 112, 143, .2); border-color: #e0708f; }
 .wk-c3 { background: rgba(107, 123, 214, .28); border-color: #8c9aee; }
@@ -290,7 +290,7 @@ button.mini.good { color: var(--good); border-color: var(--good); }
 .tt-hours { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin-top: 8px; }
 .tt-hours i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--muted); }
 .tt-hours i.on { background: var(--teal); border-color: var(--teal); }
-.tt-hours i.now { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(255, 184, 77, .35); }
+.tt-hours i.now { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(255, 255, 255, .3); }
 .tt-glasslabels { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--muted); margin-top: 6px; }
 .tt-glassnote { margin: 4px 0 0; font-size: 12px; }
 .tt-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 0 14px; align-items: start; }
@@ -502,7 +502,7 @@ button.big.more { width: 100%; margin: 10px 0 4px; text-align: left; }
 .study-lesson audio { width: 100%; margin-top: 8px; }
 .study-sum { margin-top: 8px; }
 .study-sum ul { margin: 4px 0 8px; padding-left: 20px; }
-.study-done { border-left: 3px solid #f5a524; padding-left: 12px; margin-top: 12px; }
+.study-done { border-left: 3px solid #ffffff; padding-left: 12px; margin-top: 12px; }
 
 .hw-list { margin-top: 10px; }
 .hw-list h3 { margin: 14px 0 6px; }
@@ -512,5 +512,28 @@ button.big.more { width: 100%; margin: 10px 0 4px; text-align: left; }
 .hw-main b { overflow-wrap: anywhere; }
 .hw-done .hw-main b { text-decoration: line-through; opacity: .6; }
 .hw-late { border-left: 3px solid #e5484d; }
-.hw-today { border-left: 3px solid #f5a524; }
+.hw-today { border-left: 3px solid #ffffff; }
 .hw-miss { color: #e5484d; font-weight: 600; font-size: 13px; flex: none; }
+
+/* ---- Black and white theme (app only; the landing page keeps its own look) ---- */
+ body:not(.landing) {
+  background-color: var(--bg);
+  background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-font-smoothing: antialiased;
+}
+:where(body:not(.landing)) h1, :where(body:not(.landing)) h2, :where(body:not(.landing)) h3 { font-weight: 800; letter-spacing: -.025em; }
+:where(body:not(.landing)) h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
+:where(body:not(.landing)) .card { border-radius: 22px; padding: 22px 20px; background: var(--card); }
+:where(body:not(.landing)) button { border-radius: 14px; padding: 11px 20px; background: transparent; color: var(--ink); border-color: #3a3a3a; }
+:where(body:not(.landing)) button.primary { background: #fff; color: #000; border-color: #fff; }
+:where(body:not(.landing)) button.mini { border-radius: 10px; padding: 5px 11px; }
+:where(body:not(.landing)) input[type=text], :where(body:not(.landing)) input[type=email], :where(body:not(.landing)) input[type=password], :where(body:not(.landing)) input[type=time], :where(body:not(.landing)) input[type=number], :where(body:not(.landing)) input[type=date], :where(body:not(.landing)) select, :where(body:not(.landing)) textarea { border-radius: 14px; background: #050505; border-color: #2a2a2a; }
+:where(body:not(.landing)) input:focus-visible, :where(body:not(.landing)) select:focus-visible, :where(body:not(.landing)) textarea:focus-visible, :where(body:not(.landing)) button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:where(body:not(.landing)) .badge, :where(body:not(.landing)) .chip { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; background: transparent; }
+:where(body:not(.landing)) .brand { font-weight: 800; letter-spacing: -.03em; }
+:where(body:not(.landing)) .brand small { color: var(--ink); letter-spacing: .12em; }
+:where(body:not(.landing)) .side-item { border-radius: 14px; }
+:where(body:not(.landing)) .muted, :where(body:not(.landing)) .tagline { color: var(--muted); }
+:where(body:not(.landing)) .stream-card { border-radius: 20px; }
+:where(body:not(.landing)) .stream-card:hover:not(:disabled) { border-color: #fff; }

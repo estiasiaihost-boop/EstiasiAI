@@ -10,8 +10,8 @@ const el = (tag, attrs = {}, ...kids) => {
 const anim = (attrs) => el('animate', { repeatCount: 'indefinite', ...attrs });
 const spin = (dur, from = 0, to = 360, cx = 0, cy = 0) => el('animateTransform', { attributeName: 'transform', type: 'rotate', from: `${from} ${cx} ${cy}`, to: `${to} ${cx} ${cy}`, dur: `${dur}s`, repeatCount: 'indefinite' });
 const W = '#ffffff';
-const SOFT = '#f0e2c0';
-const GOLD = '#f2b43c';
+const SOFT = '#a3a3a3';
+const GOLD = '#d4d4d4';
 
 function dna(cx = 100, cy = 100, h = 150, a = 34, rungs = 11) {
   const g = el('g', { fill: 'none', 'stroke-linecap': 'round' });

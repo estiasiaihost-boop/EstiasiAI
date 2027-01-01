@@ -1,5 +1,5 @@
 /* Landing page (before login). Everything is scoped with the lp- prefix so it cannot clash with the app styles. */
-body.landing { color-scheme: light; --bg: #f1f6f5; --card: #ffffff; --surface: #ffffff; --surface-2: #e6efed; --soft: #e6efed; --ink: #0d1f22; --fg: #0d1f22; --line: #d3e0de; --muted: #4a6064; --accent: #f5a623; --on-accent: #1a1204; --teal: #0f7b6c; --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif; background: var(--bg); overflow-x: clip; }
+body.landing { color-scheme: light; --font-body: 'Manrope', 'Noto Sans Sinhala', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --bg: #f1f6f5; --card: #ffffff; --surface: #ffffff; --surface-2: #e6efed; --soft: #e6efed; --ink: #0d1f22; --fg: #0d1f22; --line: #d3e0de; --muted: #4a6064; --accent: #f5a623; --on-accent: #1a1204; --teal: #0f7b6c; --font-display: 'Syne', 'Noto Sans Sinhala', system-ui, sans-serif; background: var(--bg); overflow-x: clip; }
 body.landing > .top, body.landing > .progress, body.landing > .shell { display: none; }
 #landing[hidden] { display: none; }
 .lp { color: var(--fg); font-family: var(--font-body); line-height: 1.6; }
